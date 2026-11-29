@@ -6,6 +6,7 @@ import android.os.ParcelFileDescriptor
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -74,11 +75,15 @@ private val AiRed = Color(0xFFC62828)
 @Composable
 fun AiQuestionsScreen(
     books: List<Book>,
-    bookName: String,
-    chapter: String,
+    fixedBook: String,
+    fixedChapter: String,
     onBooksChange: (List<Book>) -> Unit,
     onDone: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    initialPdf: File? = null,
+    initialPages: Int = 0,
+    initialFrom: Int = 1,
+    initialTo: Int = 0
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -94,10 +99,15 @@ fun AiQuestionsScreen(
     var job by remember { mutableStateOf<Job?>(null) }
     var round by remember { mutableIntStateOf(0) }
     val generated = remember { mutableStateListOf<Question>() }
-    var pdfFile by remember { mutableStateOf<File?>(null) }
-    var pdfPages by remember { mutableIntStateOf(0) }
-    var fromText by remember { mutableStateOf("1") }
-    var toText by remember { mutableStateOf("") }
+    // اگر از صفحهٔ جستجو آمده باشیم، PDF و بازهٔ صفحه‌ها از قبل انتخاب شده و کتاب/فصل را همین‌جا می‌پرسیم
+    val askWhere = fixedBook.isBlank()
+    var bookName by remember { mutableStateOf(fixedBook) }
+    var chapter by remember { mutableStateOf(fixedChapter) }
+    val hasInitial = initialPdf != null && initialPdf.exists() && initialPages > 0
+    var pdfFile by remember { mutableStateOf<File?>(if (hasInitial) initialPdf else null) }
+    var pdfPages by remember { mutableIntStateOf(if (hasInitial) initialPages else 0) }
+    var fromText by remember { mutableStateOf(if (hasInitial) initialFrom.toString() else "1") }
+    var toText by remember { mutableStateOf(if (hasInitial) initialTo.toString() else "") }
 
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -175,7 +185,7 @@ fun AiQuestionsScreen(
             .padding(16.dp)
     ) {
         TextButton(onClick = onBack) { Text("→ بازگشت") }
-        Text("کتاب: $bookName" + if (chapter.isBlank()) "" else " — فصل: $chapter", color = Color.Gray)
+        if (!askWhere) Text("کتاب: $bookName" + if (chapter.isBlank()) "" else " — فصل: $chapter", color = Color.Gray)
         Text("🤖 ساخت سوال با هوش مصنوعی", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(6.dp))
         Text(
@@ -443,6 +453,32 @@ fun AiQuestionsScreen(
                 Spacer(Modifier.height(8.dp))
             }
             Spacer(Modifier.height(8.dp))
+            if (askWhere) {
+                OutlinedTextField(
+                    value = bookName,
+                    onValueChange = { bookName = it },
+                    label = { Text("درس (مثلاً ریاضی)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (books.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        books.forEach { b -> OutlinedButton(onClick = { bookName = b.name }) { Text(b.name, fontSize = 12.sp) } }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = chapter,
+                    onValueChange = { chapter = it },
+                    label = { Text("فصل (مثلاً فصل ۲)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+            }
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
@@ -455,16 +491,18 @@ fun AiQuestionsScreen(
                 onClick = {
                     val newTitle = title.trim()
                     val minutes = ExamSearch.normalize(timeText).ifEmpty { "0" }.toIntOrNull() ?: -1
-                    val book = books.firstOrNull { it.name == bookName }
-                    if (newTitle.isEmpty()) {
+                    val book = books.firstOrNull { it.name == bookName.trim() }
+                    if (askWhere && (bookName.isBlank() || chapter.isBlank())) {
+                        Toast.makeText(context, "درس و فصل را بنویسید", Toast.LENGTH_SHORT).show()
+                    } else if (newTitle.isEmpty()) {
                         Toast.makeText(context, "نام آزمون را بنویسید", Toast.LENGTH_SHORT).show()
                     } else if (minutes !in 0..600) {
                         Toast.makeText(context, "زمان باید بین ۰ تا ۶۰۰ دقیقه باشد", Toast.LENGTH_SHORT).show()
-                    } else if (book?.exams?.any { it.key == Exam.keyOf(chapter, newTitle) } == true) {
+                    } else if (book?.exams?.any { it.key == Exam.keyOf(chapter.trim(), newTitle) } == true) {
                         Toast.makeText(context, "آزمونی با این نام در این فصل هست", Toast.LENGTH_SHORT).show()
                     } else {
-                        val exam = Exam(newTitle, generated.toList(), chapter = chapter, timeLimitMin = minutes)
-                        onBooksChange(ExamStore.saveExam(books, bookName, null, exam))
+                        val exam = Exam(newTitle, generated.toList(), chapter = chapter.trim(), timeLimitMin = minutes)
+                        onBooksChange(ExamStore.saveExam(books, bookName.trim(), null, exam))
                         Toast.makeText(context, "آزمون ذخیره شد. برای ارسال، «ارسال و نتایج» را بزنید.", Toast.LENGTH_LONG).show()
                         onDone()
                     }

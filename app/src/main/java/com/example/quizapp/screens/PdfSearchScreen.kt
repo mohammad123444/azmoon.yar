@@ -7,6 +7,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -46,7 +48,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.quizapp.PdfInbox
@@ -113,7 +117,12 @@ private fun metaLine(m: PdfMeta?): String {
  * «نمایش» (دیدن فایل پیش از ذخیره) و «دانلود» (رفتن به مرحلهٔ مشخص کردن صفحه‌های سوال و پاسخ).
  */
 @Composable
-fun PdfSearchScreen(state: PdfSearchState, onPdfReady: () -> Unit, onBack: () -> Unit) {
+fun PdfSearchScreen(
+    state: PdfSearchState,
+    onPdfReady: () -> Unit,
+    onAiRange: (from: Int, to: Int, pages: Int) -> Unit,
+    onBack: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pdf = remember { PdfInbox.file(context) }
@@ -131,6 +140,9 @@ fun PdfSearchScreen(state: PdfSearchState, onPdfReady: () -> Unit, onBack: () ->
     var pageCount by remember { mutableStateOf(0) }
     var page by remember { mutableStateOf(1) }
     var bmp by remember { mutableStateOf<Bitmap?>(null) }
+    // بازهٔ صفحه‌هایی که برای هوش مصنوعی یا برنامهٔ دیگر فرستاده می‌شود (نه کل فایل)
+    var rangeFrom by remember { mutableStateOf("") }
+    var rangeTo by remember { mutableStateOf("") }
 
     LaunchedEffect(previewing, page) {
         if (previewing && pageCount > 0) {
@@ -229,6 +241,8 @@ fun PdfSearchScreen(state: PdfSearchState, onPdfReady: () -> Unit, onBack: () ->
                 if (show) {
                     page = 1
                     bmp = null
+                    rangeFrom = "1"
+                    rangeTo = pageCount.toString()
                     previewing = true
                 } else {
                     onPdfReady()
@@ -308,14 +322,87 @@ fun PdfSearchScreen(state: PdfSearchState, onPdfReady: () -> Unit, onBack: () ->
                     colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
                 ) { Text("⬇️ دانلود و انتخاب صفحه‌ها", fontSize = 17.sp) }
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = {
-                        scope.launch {
-                            shareLooseFile(context, pdf, PdfInbox.suggestedName.ifBlank { "azmoon" }, "ارسال PDF")
+                Spacer(Modifier.height(8.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text("📑 فقط بخشی از فایل را بفرست", fontWeight = FontWeight.Bold)
+                        Text(
+                            "صفحه‌های از … تا … را بنویسید؛ فقط همین صفحه‌ها فرستاده می‌شود، نه کل فایل.",
+                            color = Color.Gray,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            RangeField("از صفحه", rangeFrom, { rangeFrom = it }, Modifier.weight(1f))
+                            RangeField("تا صفحه", rangeTo, { rangeTo = it }, Modifier.weight(1f))
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) { Text("📤 ارسال این PDF به برنامه‌های دیگر") }
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            TextButton(onClick = {
+                                rangeFrom = page.toString()
+                                rangeTo = page.toString()
+                            }) { Text("فقط صفحهٔ $page", fontSize = 12.sp) }
+                            TextButton(onClick = { rangeFrom = page.toString() }) { Text("شروع از صفحهٔ $page", fontSize = 12.sp) }
+                            TextButton(onClick = { rangeTo = page.toString() }) { Text("پایان در صفحهٔ $page", fontSize = 12.sp) }
+                            TextButton(onClick = {
+                                rangeFrom = "1"
+                                rangeTo = pageCount.toString()
+                            }) { Text("همهٔ صفحه‌ها", fontSize = 12.sp) }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        val rf = rangeFrom.toIntOrNull()
+                        val rt = rangeTo.toIntOrNull()
+                        val rangeOk = rf != null && rt != null && rf >= 1 && rt <= pageCount && rf <= rt
+                        Button(
+                            onClick = {
+                                if (!rangeOk) {
+                                    Toast.makeText(context, "صفحه‌ها را درست بنویسید (۱ تا $pageCount)", Toast.LENGTH_LONG).show()
+                                } else {
+                                    // فقط صفحه‌های انتخاب‌شده به هوش مصنوعی می‌روند؛ فایل به محل ثابت کپی می‌شود تا با پاک شدن فایل موقت از بین نرود
+                                    scope.launch {
+                                        val ok = withContext(Dispatchers.IO) {
+                                            try {
+                                                pdf.copyTo(java.io.File(context.cacheDir, "ai_book.pdf"), overwrite = true)
+                                                true
+                                            } catch (e: Exception) {
+                                                false
+                                            }
+                                        }
+                                        if (ok) onAiRange(rf!!, rt!!, pageCount)
+                                        else Toast.makeText(context, "آماده‌سازی فایل انجام نشد", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            },
+                            enabled = busyText == null,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                        ) { Text("🤖 ساخت سوال با هوش مصنوعی برنامه", fontSize = 15.sp) }
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedButton(
+                            onClick = {
+                                if (!rangeOk) {
+                                    Toast.makeText(context, "صفحه‌ها را درست بنویسید (۱ تا $pageCount)", Toast.LENGTH_LONG).show()
+                                } else if (busyText == null) {
+                                    scope.launch {
+                                        busyText = "در حال آماده‌سازی صفحه‌های $rf تا $rt..."
+                                        val name = PdfInbox.suggestedName.ifBlank { "azmoon" }
+                                        val err = sharePdfRange(context, pdf, rf!!, rt!!, "ارسال صفحه‌های $rf تا $rt", name)
+                                        busyText = null
+                                        if (err != null) Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            },
+                            enabled = busyText == null,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) { Text("📤 ارسال این صفحه‌ها به برنامهٔ دیگر") }
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = {
@@ -413,4 +500,16 @@ fun PdfSearchScreen(state: PdfSearchState, onPdfReady: () -> Unit, onBack: () ->
             }
         }
     }
+}
+
+@Composable
+private fun RangeField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onChange(it.filter { ch -> ch.isDigit() }.take(5)) },
+        label = { Text(label) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = modifier
+    )
 }

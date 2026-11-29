@@ -18,6 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +77,9 @@ fun OnlineExamScreen(
     var previewBmp by remember { mutableStateOf<Bitmap?>(null) }
     var busyText by remember { mutableStateOf<String?>(null) }
 
+    // بازهٔ صفحه‌هایی که برای برنامهٔ دیگر فرستاده می‌شود (جدا از صفحه‌های سوال و پاسخ آزمون)
+    var sendFrom by remember { mutableStateOf("") }
+    var sendTo by remember { mutableStateOf("") }
     var qFrom by remember { mutableStateOf("") }
     var qTo by remember { mutableStateOf("") }
     var aFrom by remember { mutableStateOf("") }
@@ -98,6 +103,8 @@ fun OnlineExamScreen(
             // حالت پیش‌فرض: همهٔ صفحه‌ها سوال است
             qFrom = "1"
             qTo = count.toString()
+            sendFrom = "1"
+            sendTo = count.toString()
             title = PdfInbox.suggestedName
         }
         loaded = true
@@ -153,14 +160,75 @@ fun OnlineExamScreen(
                 CircularProgressIndicator(modifier = Modifier.padding(16.dp))
             }
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = {
-                    scope.launch {
-                        shareLooseFile(context, pdf, PdfInbox.suggestedName.ifBlank { "azmoon" }, "ارسال PDF")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text("📤 ارسال صفحه‌ها به برنامهٔ دیگر", fontWeight = FontWeight.Bold)
+                    Text(
+                        "فقط صفحه‌های از … تا … ساخته و فرستاده می‌شود (مثلاً به Gemini، تلگرام یا ایتا)، نه کل فایل.",
+                        color = Color.Gray,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NumberField("از صفحه", sendFrom, { sendFrom = it }, Modifier.weight(1f))
+                        NumberField("تا صفحه", sendTo, { sendTo = it }, Modifier.weight(1f))
                     }
-                },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) { Text("📤 ارسال این PDF به برنامه‌های دیگر") }
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TextButton(onClick = {
+                            sendFrom = qFrom
+                            sendTo = qTo
+                        }) { Text("صفحه‌های سوال", fontSize = 12.sp) }
+                        TextButton(
+                            onClick = {
+                                sendFrom = aFrom
+                                sendTo = aTo
+                            },
+                            enabled = aFrom.isNotBlank() && aTo.isNotBlank()
+                        ) { Text("صفحه‌های پاسخ", fontSize = 12.sp) }
+                        TextButton(onClick = {
+                            sendFrom = "1"
+                            sendTo = pageCount.toString()
+                        }) { Text("همهٔ صفحه‌ها", fontSize = 12.sp) }
+                        TextButton(onClick = {
+                            sendFrom = previewPage.toString()
+                            sendTo = previewPage.toString()
+                        }) { Text("فقط صفحهٔ $previewPage", fontSize = 12.sp) }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Button(
+                        onClick = {
+                            val f = sendFrom.toIntOrNull()
+                            val t = sendTo.toIntOrNull()
+                            if (f == null || t == null || f < 1 || t > pageCount || f > t) {
+                                Toast.makeText(context, "صفحه‌ها را درست بنویسید (۱ تا $pageCount)", Toast.LENGTH_LONG).show()
+                            } else if (busyText == null) {
+                                scope.launch {
+                                    busyText = "در حال آماده‌سازی صفحه‌های $f تا $t..."
+                                    val name = PdfInbox.suggestedName.ifBlank { "azmoon" }
+                                    val err = sharePdfRange(context, pdf, f, t, "ارسال صفحه‌های $f تا $t", name)
+                                    busyText = null
+                                    if (err != null) Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        },
+                        enabled = busyText == null,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                    ) { Text("📤 ارسال این صفحه‌ها", fontSize = 15.sp) }
+                    TextButton(onClick = {
+                        scope.launch {
+                            shareLooseFile(context, pdf, PdfInbox.suggestedName.ifBlank { "azmoon" }, "ارسال PDF")
+                        }
+                    }) { Text("یا ارسال کل فایل PDF", fontSize = 12.sp) }
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick = {

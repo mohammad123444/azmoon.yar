@@ -182,6 +182,8 @@ sealed interface Screen {
     data class FileExamEditor(val bookName: String, val chapter: String, val examKey: String?) : Screen
     data class TestEditor(val bookName: String, val chapter: String, val examKey: String?) : Screen
     data class AiGen(val bookName: String, val chapter: String) : Screen
+    /** ساخت سوال با هوش مصنوعی از بازهٔ صفحه‌های PDFِ جستجو (کتاب/فصل را همان‌جا انتخاب می‌کنید) */
+    data class AiPdf(val from: Int, val to: Int, val pages: Int) : Screen
     data class TeacherResults(val bookName: String, val chapter: String, val examKey: String) : Screen
 }
 
@@ -216,6 +218,7 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
                 arrayListOf("ted", s.bookName, s.chapter).also { l -> s.examKey?.let { l.add(it) } }
             is Screen.TeacherResults -> arrayListOf("tres", s.bookName, s.chapter, s.examKey)
             is Screen.AiGen -> arrayListOf("aig", s.bookName, s.chapter)
+            is Screen.AiPdf -> arrayListOf("aipdf", s.from.toString(), s.to.toString(), s.pages.toString())
         }
     },
     restore = { l ->
@@ -242,6 +245,7 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
                 "ted" -> Screen.TestEditor(l[1], l[2], l.getOrNull(3))
                 "tres" -> Screen.TeacherResults(l[1], l[2], l[3])
                 "aig" -> Screen.AiGen(l[1], l[2])
+                "aipdf" -> Screen.AiPdf(l[1].toInt(), l[2].toInt(), l[3].toInt())
                 else -> Screen.Home
             }
         } catch (e: Exception) {
@@ -462,6 +466,7 @@ fun AppRoot(
         is Screen.TestEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
         is Screen.TeacherResults -> Screen.TeacherChapter(s.bookName, s.chapter)
         is Screen.AiGen -> Screen.TeacherChapter(s.bookName, s.chapter)
+        is Screen.AiPdf -> Screen.Search
     }
 
     BackHandler(enabled = screen !is Screen.Home) {
@@ -591,6 +596,7 @@ fun AppRoot(
                             onlineParent = Screen.Search
                             screen = Screen.Online
                         },
+                        onAiRange = { f, t, n -> screen = Screen.AiPdf(f, t, n) },
                         onBack = { screen = Screen.Import() }
                     )
                     is Screen.Online -> OnlineExamScreen(
@@ -641,10 +647,22 @@ fun AppRoot(
                         onDone = { screen = Screen.TeacherChapter(s.bookName, s.chapter) },
                         onBack = { screen = Screen.TeacherChapter(s.bookName, s.chapter) }
                     )
+                    is Screen.AiPdf -> AiQuestionsScreen(
+                        books = books,
+                        fixedBook = "",
+                        fixedChapter = "",
+                        initialPdf = remember { java.io.File(context.cacheDir, "ai_book.pdf") },
+                        initialPages = s.pages,
+                        initialFrom = s.from,
+                        initialTo = s.to,
+                        onBooksChange = { updateBooks(it) },
+                        onDone = { screen = Screen.Home },
+                        onBack = { screen = Screen.Search }
+                    )
                     is Screen.AiGen -> AiQuestionsScreen(
                         books = books,
-                        bookName = s.bookName,
-                        chapter = s.chapter,
+                        fixedBook = s.bookName,
+                        fixedChapter = s.chapter,
                         onBooksChange = { updateBooks(it) },
                         onDone = { screen = Screen.TeacherChapter(s.bookName, s.chapter) },
                         onBack = { screen = Screen.TeacherChapter(s.bookName, s.chapter) }
