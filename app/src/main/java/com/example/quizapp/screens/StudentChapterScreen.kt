@@ -1,12 +1,12 @@
 package com.example.quizapp.screens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -22,21 +22,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.quizapp.Book
 import com.example.quizapp.Exam
-import com.example.quizapp.examLabel
 import com.example.quizapp.ui.theme.BlueSecondary
 
 /**
- * انتخاب آزمون از یک فصل.
- * - زدن روی نام آزمون: شروع همان آزمون
- * - تیک زدن چند آزمونِ نوشتاری و زدن «ترکیب»: سوال‌ها از مجموع آن‌ها تصادفی انتخاب می‌شوند
- *   (آزمون‌های فایل‌دار PDF/عکس قابل ترکیب نیستند)
+ * پنل دانش‌آموز — آزمون‌های یک فصل، دسته‌بندی‌شده بر اساس نوع (تستی، ترکیبی، تشریحی، فایل).
+ * روی آزمون بزنید تا شروع شود؛ برای ترکیب چند آزمونِ متنی، تیک بزنید.
  */
 @Composable
 fun StudentChapterScreen(book: Book, chapter: String, onSelect: (Exam) -> Unit, onBack: () -> Unit) {
@@ -52,58 +48,51 @@ fun StudentChapterScreen(book: Book, chapter: String, onSelect: (Exam) -> Unit, 
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            TextButton(onClick = onBack) { Text("→ بازگشت") }
-            Text(
-                if (chapter.isBlank()) "کتاب: ${book.name}" else "کتاب: ${book.name} — فصل: $chapter",
-                color = Color.Gray
+            PageHeader(
+                title = if (chapter.isBlank()) "آزمون‌های بدون فصل" else chapter,
+                crumb = "کتاب: ${book.name}",
+                subtitle = if (exams.isEmpty()) null
+                else "روی آزمون بزنید تا شروع شود." +
+                    if (textExams.size >= 2) " برای ترکیب چند آزمون، تیک بزنید." else "",
+                onBack = onBack
             )
-            Spacer(Modifier.height(8.dp))
-            Text("آزمون را انتخاب کنید", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(8.dp))
 
             if (exams.isEmpty()) {
-                Text("این فصل هنوز آزمونی ندارد.", color = Color.Gray)
-            } else {
-                Text(
-                    "روی آزمون بزنید تا شروع شود." +
-                        if (textExams.size >= 2) " برای ترکیب چند آزمون، تیک بزنید." else "",
-                    color = Color.Gray,
-                    fontSize = 13.sp,
-                    lineHeight = 20.sp
-                )
-                if (textExams.size >= 2) {
-                    TextButton(onClick = {
-                        selected = if (allSelected) emptySet() else textExams.map { it.key }.toSet()
-                    }) {
-                        Text(if (allSelected) "لغو انتخاب همه" else "انتخاب همه")
-                    }
+                Text("این فصل هنوز آزمونی ندارد.", color = MaterialTheme.colorScheme.outline)
+            }
+            if (textExams.size >= 2) {
+                TextButton(onClick = {
+                    selected = if (allSelected) emptySet() else textExams.map { it.key }.toSet()
+                }) {
+                    Text(if (allSelected) "لغو انتخاب همه" else "انتخاب همه")
+                }
+            }
+
+            groupExams(exams).forEach { (groupTitle, group) ->
+                SectionLabel(groupTitle, group.size)
+                group.forEach { exam ->
+                    ItemCard(
+                        icon = examKindIcon(exam),
+                        title = exam.title,
+                        chips = examChips(exam),
+                        onClick = { onSelect(exam) },
+                        leading = {
+                            if (!exam.isFileExam) {
+                                Checkbox(
+                                    checked = exam.key in selected,
+                                    onCheckedChange = { checked ->
+                                        selected = if (checked) selected + exam.key else selected - exam.key
+                                    }
+                                )
+                            }
+                        }
+                    )
                 }
             }
             Spacer(Modifier.height(8.dp))
-
-            exams.forEach { exam ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (exam.isFileExam) {
-                        Spacer(Modifier.width(48.dp))
-                    } else {
-                        Checkbox(
-                            checked = exam.key in selected,
-                            onCheckedChange = { checked ->
-                                selected = if (checked) selected + exam.key else selected - exam.key
-                            }
-                        )
-                    }
-                    Button(
-                        onClick = { onSelect(exam) },
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp)
-                    ) {
-                        Text(examLabel(exam))
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-            }
         }
 
         // ترکیب چند آزمون

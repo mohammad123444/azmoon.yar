@@ -1,0 +1,209 @@
+package com.example.quizapp.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.quizapp.Exam
+
+/** اجزای مشترک ظاهر برنامه: عنوان صفحه، عنوان بخش، برچسب کوچک، کارت فهرست و کارت اقدام */
+
+/** عنوان صفحه با مسیر (مثلاً «کتاب: ...») و دکمهٔ بازگشت اختیاری */
+@Composable
+fun PageHeader(title: String, crumb: String? = null, subtitle: String? = null, onBack: (() -> Unit)? = null) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (onBack != null) TextButton(onClick = onBack) { Text("→ بازگشت") }
+        if (crumb != null) Text(crumb, color = MaterialTheme.colorScheme.outline, fontSize = 13.sp)
+        Text(title, style = MaterialTheme.typography.headlineSmall)
+        if (subtitle != null) {
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 20.sp)
+        }
+    }
+}
+
+/** برچسب کوچک گرد (تعداد سوال، نوع آزمون، ...) */
+@Composable
+fun Pill(
+    text: String,
+    container: Color = MaterialTheme.colorScheme.surfaceVariant,
+    content: Color = MaterialTheme.colorScheme.onSurfaceVariant
+) {
+    Surface(shape = RoundedCornerShape(50), color = container) {
+        Text(
+            text,
+            color = content,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+        )
+    }
+}
+
+/** عنوان یک دسته (بخش) همراه با تعداد و خط جداکننده */
+@Composable
+fun SectionLabel(text: String, count: Int? = null) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        if (count != null) {
+            Spacer(Modifier.width(8.dp))
+            Pill(count.toString(), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        Spacer(Modifier.width(10.dp))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant)
+        )
+    }
+}
+
+/** نشان گرد با شکلک */
+@Composable
+fun IconBadge(icon: String, size: Int = 44) {
+    Box(
+        modifier = Modifier
+            .size(size.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center
+    ) { Text(icon, fontSize = (size / 2).sp) }
+}
+
+/**
+ * کارت فهرست: شکلک، عنوان، توضیح، برچسب‌ها و (اختیاری) نوار دکمه‌ها در پایین کارت.
+ * onClick خالی باشد، کارت فقط نمایشی است.
+ */
+@Composable
+fun ItemCard(
+    icon: String,
+    title: String,
+    subtitle: String? = null,
+    chips: List<String> = emptyList(),
+    onClick: (() -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    footer: (@Composable ColumnScope.() -> Unit)? = null
+) {
+    val shape = MaterialTheme.shapes.medium
+    val clickMod = if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier
+    Card(
+        modifier = Modifier.fillMaxWidth().then(clickMod),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (leading != null) {
+                    leading()
+                    Spacer(Modifier.width(6.dp))
+                }
+                IconBadge(icon)
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, maxLines = 2)
+                    }
+                    if (chips.isNotEmpty()) {
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { chips.forEach { Pill(it) } }
+                    }
+                }
+                if (trailing != null) trailing()
+                else if (onClick != null) Text("‹", fontSize = 26.sp, color = MaterialTheme.colorScheme.outline)
+            }
+            if (footer != null) footer()
+        }
+    }
+}
+
+/** کارت اقدام (مثلاً «ساخت آزمون»): شکلک، عنوان و توضیح کوتاه. primary = رنگ اصلی */
+@Composable
+fun ActionCard(icon: String, title: String, desc: String, onClick: () -> Unit, primary: Boolean = false) {
+    val shape = MaterialTheme.shapes.medium
+    val bg = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+    val fg = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val sub = if (primary) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+    Card(
+        modifier = Modifier.fillMaxWidth().clip(shape).clickable(onClick = onClick),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = bg),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (primary) 3.dp else 1.dp),
+        border = if (primary) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(icon, fontSize = 26.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(desc, color = sub, fontSize = 12.sp, lineHeight = 18.sp)
+            }
+            Text("‹", fontSize = 26.sp, color = sub)
+        }
+    }
+}
+
+// ---------- دسته‌بندی آزمون‌ها ----------
+
+fun examKindIcon(e: Exam): String = when {
+    e.isFileExam -> "📎"
+    e.isTest -> "☑️"
+    e.questions.any { it.isTest } -> "🔀"
+    else -> "✍️"
+}
+
+fun examKindName(e: Exam): String = when {
+    e.isFileExam -> "PDF و عکس"
+    e.isTest -> "تستی"
+    e.questions.any { it.isTest } -> "ترکیبی"
+    else -> "تشریحی"
+}
+
+/** برچسب‌های کارت آزمون: نوع، تعداد سوال یا فایل، زمان */
+fun examChips(e: Exam): List<String> {
+    val out = ArrayList<String>()
+    out.add(examKindName(e))
+    if (e.isFileExam) out.add("${e.questionFiles.size} فایل") else out.add("${e.questions.size} سوال")
+    if (e.timeLimitMin > 0) out.add("⏱ ${e.timeLimitMin} دقیقه")
+    return out
+}
+
+/** آزمون‌ها را دسته‌بندی می‌کند: تستی، ترکیبی، تشریحی، فایل (دسته‌های خالی نمی‌آیند) */
+fun groupExams(exams: List<Exam>): List<Pair<String, List<Exam>>> = listOf(
+    "آزمون‌های تستی" to exams.filter { !it.isFileExam && it.isTest },
+    "آزمون‌های ترکیبی (تستی و تشریحی)" to exams.filter { !it.isFileExam && !it.isTest && it.questions.any { q -> q.isTest } },
+    "آزمون‌های تشریحی" to exams.filter { !it.isFileExam && !it.isTest && it.questions.none { q -> q.isTest } },
+    "آزمون‌های PDF و عکس" to exams.filter { it.isFileExam }
+).filter { it.second.isNotEmpty() }

@@ -1,6 +1,7 @@
 package com.example.quizapp.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,7 +57,7 @@ fun TeacherChapterScreen(
     var shareTarget by remember { mutableStateOf<Exam?>(null) }
     var deleteTarget by remember { mutableStateOf<Exam?>(null) }
     var moveTarget by remember { mutableStateOf<Exam?>(null) }
-    var showOtherNew by remember { mutableStateOf(false) }
+    var showNew by remember { mutableStateOf(exams.isEmpty()) }
     var moreFor by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
 
@@ -66,102 +67,109 @@ fun TeacherChapterScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        TextButton(onClick = onBack) { Text("→ بازگشت") }
-        Text("کتاب: $bookName", color = Color.Gray)
-        Text(
-            if (chapter.isBlank()) "آزمون‌های بدون فصل" else "فصل: $chapter",
-            style = MaterialTheme.typography.headlineSmall
+        PageHeader(
+            title = if (chapter.isBlank()) "آزمون‌های بدون فصل" else chapter,
+            crumb = "کتاب: $bookName",
+            subtitle = "${exams.size} آزمون در این " + if (chapter.isBlank()) "بخش" else "فصل",
+            onBack = onBack
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
 
-        Button(
-            onClick = { onEdit(null) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = GreenPrimary,
-                contentColor = Color.White
-            )
-        ) {
-            Text("➕ ساخت آزمون (سوال‌ها، پاسخ‌ها و تحلیل)", fontSize = 16.sp)
-        }
-        Text(
-            "سوال‌های گزینه‌دار خودکار چهارگزینه‌ای می‌شوند؛ بقیه تشریحی‌اند.",
-            color = Color.Gray,
-            fontSize = 12.sp
+        // ساخت آزمون جدید: نوع آزمون را انتخاب کنید
+        ActionCard(
+            icon = if (showNew) "➖" else "➕",
+            title = "ساخت آزمون جدید",
+            desc = if (showNew) "نوع آزمون را انتخاب کنید (برای بستن دوباره بزنید)" else "برای دیدن روش‌های ساخت آزمون بزنید",
+            onClick = { showNew = !showNew },
+            primary = true
         )
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = onAi,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-        ) { Text("🤖 ساخت سوال از متن کتاب (هوش مصنوعی)", fontSize = 16.sp) }
-        TextButton(onClick = { showOtherNew = !showOtherNew }) {
-            Text(if (showOtherNew) "▲ پنهان" else "▼ روش‌های دیگر ساخت آزمون")
+        if (showNew) {
+            Spacer(Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionCard(
+                    "📝", "سوال‌ها و پاسخ‌ها یکجا",
+                    "سوال‌ها، پاسخ‌ها و تحلیل را بچسبانید؛ سوال چهارگزینه‌ای خودکار تشخیص داده می‌شود",
+                    { onEdit(null) }
+                )
+                ActionCard(
+                    "☑️", "آزمون تستی (گزینه‌به‌گزینه)",
+                    "هر سوال را با چهار گزینه و گزینهٔ درست وارد کنید",
+                    { onEditTest(null) }
+                )
+                ActionCard(
+                    "📎", "آزمون از PDF یا عکس",
+                    "فایل سوال‌ها را بدهید و پاسخ را فایل یا متن بنویسید",
+                    { onEditFile(null) }
+                )
+                ActionCard(
+                    "🤖", "ساخت سوال با هوش مصنوعی",
+                    "از متن یا PDF کتاب، سوال تستی بسازید",
+                    onAi
+                )
+            }
         }
-        if (showOtherNew) {
-            OutlinedButton(
-                onClick = { onEditTest(null) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) { Text("📝 آزمون تستی با فرم (هر گزینه جدا)", fontSize = 15.sp) }
-            Spacer(Modifier.height(6.dp))
-            OutlinedButton(
-                onClick = { onEditFile(null) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) { Text("📎 آزمون از PDF یا عکس", fontSize = 15.sp) }
-        }
-        Spacer(Modifier.height(16.dp))
 
         if (exams.isEmpty()) {
-            Text("هنوز آزمونی در این فصل نیست. با دکمهٔ بالا اولین آزمون را بسازید.", color = Color.Gray)
+            Spacer(Modifier.height(16.dp))
+            Text("هنوز آزمونی در این فصل نیست. با دکمهٔ بالا اولین آزمون را بسازید.", color = MaterialTheme.colorScheme.outline)
         }
-        exams.forEach { exam ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(examLabel(exam), fontSize = 16.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        TextButton(onClick = {
-                            if (exam.isFileExam) onEditFile(exam.key)
-                            else onEdit(exam.key)
-                        }) { Text("✏️ ویرایش") }
-                        if (exam.isTest) {
-                            TextButton(onClick = { onResults(exam.key) }) { Text("📤 ارسال و نتایج") }
-                        } else {
-                            TextButton(onClick = { shareTarget = exam }) { Text("📤 ارسال") }
-                        }
-                        TextButton(onClick = { moreFor = if (moreFor == exam.key) null else exam.key }) { Text("⋯ بیشتر") }
-                    }
-                    if (moreFor == exam.key) {
-                        val pos = exams.indexOf(exam)
+
+        groupExams(exams).forEach { (groupTitle, group) ->
+            SectionLabel(groupTitle, group.size)
+            group.forEach { exam ->
+                val pos = exams.indexOf(exam)
+                ItemCard(
+                    icon = examKindIcon(exam),
+                    title = exam.title,
+                    chips = examChips(exam),
+                    onClick = {
+                        if (exam.isFileExam) onEditFile(exam.key)
+                        else if (exam.isTest) onEditTest(exam.key)
+                        else onEdit(exam.key)
+                    },
+                    footer = {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            TextButton(
-                                onClick = { onBooksChange(ExamStore.moveExam(books, bookName, exam.key, -1)) },
-                                enabled = pos > 0
-                            ) { Text("▲") }
-                            TextButton(
-                                onClick = { onBooksChange(ExamStore.moveExam(books, bookName, exam.key, 1)) },
-                                enabled = pos < exams.lastIndex
-                            ) { Text("▼") }
-                            TextButton(onClick = { moveTarget = exam }) { Text("📁 انتقال") }
+                            TextButton(onClick = {
+                                if (exam.isFileExam) onEditFile(exam.key)
+                                else if (exam.isTest) onEditTest(exam.key)
+                                else onEdit(exam.key)
+                            }) { Text("✏️ ویرایش") }
                             if (exam.isTest) {
-                                TextButton(onClick = { shareTarget = exam }) { Text("📎 فایل") }
+                                TextButton(onClick = { onResults(exam.key) }) { Text("📤 ارسال و نتایج") }
+                            } else {
+                                TextButton(onClick = { shareTarget = exam }) { Text("📤 ارسال") }
                             }
-                            TextButton(onClick = { deleteTarget = exam }) { Text("🗑 حذف", color = Color(0xFFC62828)) }
+                            TextButton(onClick = { moreFor = if (moreFor == exam.key) null else exam.key }) { Text("⋯ بیشتر") }
+                        }
+                        if (moreFor == exam.key) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                TextButton(
+                                    onClick = { onBooksChange(ExamStore.moveExam(books, bookName, exam.key, -1)) },
+                                    enabled = pos > 0
+                                ) { Text("▲") }
+                                TextButton(
+                                    onClick = { onBooksChange(ExamStore.moveExam(books, bookName, exam.key, 1)) },
+                                    enabled = pos < exams.lastIndex
+                                ) { Text("▼") }
+                                TextButton(onClick = { moveTarget = exam }) { Text("📁 انتقال") }
+                                if (exam.isTest) {
+                                    TextButton(onClick = { shareTarget = exam }) { Text("📎 فایل") }
+                                }
+                                TextButton(onClick = { deleteTarget = exam }) { Text("🗑 حذف", color = Color(0xFFC62828)) }
+                            }
                         }
                     }
-                }
+                )
+                Spacer(Modifier.height(10.dp))
             }
-            Spacer(Modifier.height(10.dp))
         }
     }
 

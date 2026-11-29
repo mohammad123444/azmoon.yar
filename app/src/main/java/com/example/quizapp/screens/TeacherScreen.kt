@@ -1,6 +1,12 @@
 package com.example.quizapp.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,68 +60,73 @@ fun TeacherScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("👨‍🏫 پنل معلم", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "۱) کتاب بسازید   ۲) فصل بسازید   ۳) آزمون اضافه کنید",
-            color = Color.Gray,
-            fontSize = 13.sp
+        PageHeader(
+            title = "👨‍🏫 پنل معلم",
+            subtitle = "مرحلهٔ ۱: کتاب بسازید  ←  مرحلهٔ ۲: فصل بسازید  ←  مرحلهٔ ۳: آزمون اضافه کنید"
         )
         Spacer(Modifier.height(12.dp))
         TeacherAccountCard()
-        Spacer(Modifier.height(16.dp))
 
-        OutlinedTextField(
-            value = newBook,
-            onValueChange = { newBook = it },
-            label = { Text("نام کتاب (مثلاً عربی هفتم)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = {
-                val name = newBook.trim()
-                if (books.any { it.name == name }) {
-                    Toast.makeText(context, "این کتاب قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
-                } else {
-                    onBooksChange(ExamStore.addBook(books, name))
-                    newBook = ""
-                }
-            },
-            enabled = newBook.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = GreenPrimary,
-                contentColor = Color.White
-            )
+        SectionLabel("کتاب جدید")
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Text("➕ افزودن کتاب", fontSize = 16.sp)
+            Column(modifier = Modifier.padding(12.dp)) {
+                OutlinedTextField(
+                    value = newBook,
+                    onValueChange = { newBook = it },
+                    label = { Text("نام کتاب (مثلاً عربی هفتم)") },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        val name = newBook.trim()
+                        if (books.any { it.name == name }) {
+                            Toast.makeText(context, "این کتاب قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
+                        } else {
+                            onBooksChange(ExamStore.addBook(books, name))
+                            newBook = ""
+                        }
+                    },
+                    enabled = newBook.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = GreenPrimary,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("➕ افزودن کتاب", fontSize = 16.sp)
+                }
+            }
         }
 
-        Spacer(Modifier.height(24.dp))
-        if (books.isNotEmpty()) {
-            Text("کتاب‌های شما — برای ادامه روی کتاب بزنید", color = Color.Gray, fontSize = 13.sp)
-            Spacer(Modifier.height(8.dp))
+        SectionLabel("کتاب‌های شما", books.size)
+        if (books.isEmpty()) {
+            Text("هنوز کتابی نساخته‌اید. اول یک کتاب بسازید.", color = MaterialTheme.colorScheme.outline, fontSize = 13.sp)
         }
         books.forEach { book ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(
-                    onClick = { onOpenBook(book.name) },
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp)
-                ) {
-                    Text("${book.name} (${book.exams.size} آزمون)")
+            ItemCard(
+                icon = "📚",
+                title = book.name,
+                subtitle = "${book.exams.size} آزمون",
+                onClick = { onOpenBook(book.name) },
+                footer = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            renameTarget = book
+                            renameText = book.name
+                        }) { Text("✏️ ویرایش نام") }
+                        TextButton(onClick = { deleteTarget = book }) { Text("🗑 حذف", color = Color(0xFFC62828)) }
+                    }
                 }
-                TextButton(onClick = {
-                    renameTarget = book
-                    renameText = book.name
-                }) { Text("✏️") }
-                TextButton(onClick = { deleteTarget = book }) { Text("🗑") }
-            }
-            Spacer(Modifier.height(8.dp))
+            )
+            Spacer(Modifier.height(10.dp))
         }
     }
 

@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -29,15 +31,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.quizapp.Book
 import com.example.quizapp.Exam
 import com.example.quizapp.PersianDate
-import com.example.quizapp.ExamSearch
 import com.example.quizapp.ExamStore
 import com.example.quizapp.ExamText
+import com.example.quizapp.OptionParser
 import com.example.quizapp.Question
 import com.example.quizapp.QuestionParser
 import com.example.quizapp.ui.theme.GreenPrimary
@@ -59,18 +60,10 @@ fun ExamEditorScreen(
 
     var title by rememberSaveable(originalKey) { mutableStateOf(original?.title ?: "") }
     var questionsText by rememberSaveable(originalKey) {
-        mutableStateOf(original?.let { ExamText.numbered(it.questions.map { q -> q.displayText }) } ?: "")
+        mutableStateOf(original?.let { ExamText.numbered(it.questions.map { q -> OptionParser.editorQuestionText(q) }) } ?: "")
     }
-    // سوال گزینه‌دار: شمارهٔ گزینهٔ درست نوشته می‌شود؛ سوال تشریحی: متن پاسخ
     var answersText by rememberSaveable(originalKey) {
-        mutableStateOf(
-            original?.let {
-                ExamText.numbered(it.questions.map { q -> if (q.isTest) (q.correct + 1).toString() else q.a })
-            } ?: ""
-        )
-    }
-    var timeText by rememberSaveable(originalKey) {
-        mutableStateOf(original?.timeLimitMin?.takeIf { it > 0 }?.toString() ?: "")
+        mutableStateOf(original?.let { ExamText.numbered(it.questions.map { q -> OptionParser.editorAnswerText(q) }) } ?: "")
     }
 
     var analysisText by rememberSaveable(originalKey) {
@@ -80,17 +73,23 @@ fun ExamEditorScreen(
     val questionItems = QuestionParser.parseItems(questionsText)
     val answerItems = QuestionParser.parseItems(answersText, compact = true)
     // جفت‌کردن بر اساس شماره: پاسخ n فقط به سوال n وصل می‌شود
-    // سوالی که گزینه‌هایش داخل متنش باشد «چندگزینه‌ای» می‌شود؛ بقیه تشریحی‌اند (کادر پاسخ خالی هنگام آزمون)
-    val built = QuestionParser.build(questionItems, answerItems)
-    val items = built.items
-    val pairError = built.error
+    val pairing = QuestionParser.pair(questionItems, answerItems)
+    val pairs = pairing.pairs
+    val pairError = pairing.error
     // پاسخ تحلیلی اختیاری: به شمارهٔ سوال وصل می‌شود
     val aligned = QuestionParser.alignOptional(questionItems, QuestionParser.parseItems(analysisText))
     val analysisError = aligned.error
-    val canSave = title.isNotBlank() && items.isNotEmpty() && pairError == null && analysisError == null
+    val canSave = title.isNotBlank() && pairs.isNotEmpty() && pairError == null && analysisError == null
+
+    // سوالِ دارای چهار گزینه (الف ب ج د / A B C D / 1 2 3 4) که پاسخش مشخص باشد «تستی» می‌شود؛ بقیه تشریحی‌اند
+    val built = pairs.map { (q, a) -> OptionParser.build(q, a) }
+    val testCount = built.count { it.isTest }
+    val unresolvedCount = built.count { it.unresolved }
 
     // تاریخ بارگذاری: سوالی که قبلاً ذخیره شده تاریخ خودش را نگه می‌دارد، سوال تازه «جدید» است
     fun savedDate(q: String): Long? = original?.questions?.firstOrNull { it.q == q }?.addedAt
+    val clipboard = LocalClipboardManager.current
+    var showPrompt by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -112,14 +111,56 @@ fun ExamEditorScreen(
         Text(
             "۱) نام آزمون را بنویسید.\n" +
                 "۲) سوال‌ها را در کادر اول و پاسخ‌ها را در کادر دوم بنویسید (هر مورد با شماره: ۱. ۲. ...).\n" +
-                "• اگر زیر سوال گزینه‌ها (۱) ۲) ۳) ۴) یا الف) ب) ج) د)) نوشتید، سوال «چهارگزینه‌ای» می‌شود و در امتحان انتخابی است؛ پاسخ آن را فقط شمارهٔ گزینه بنویسید (مثلاً ۲ یا ب).\n" +
-                "• سوالی که گزینه ندارد «تشریحی» است و در امتحان یک کادر خالی برای نوشتن پاسخ دارد.\n" +
-                "۳) پاسخ تحلیلی اختیاری است. پیش‌نمایش پایین را ببینید و ذخیره کنید.",
+                "۳) سوالی که چهار گزینه (الف ب ج د) داشته باشد خودکار «تستی» می‌شود و در آزمون گزینه‌ها را انتخاب می‌کنند؛ سوال بدون گزینه یک کادر خالی برای نوشتن پاسخ دارد. پاسخ سوال تستی را فقط با حرف گزینه بنویسید (مثل «۲. ب»).\n" +
+                "۴) پیش‌نمایش پایین را ببینید و ذخیره کنید.",
             color = Color.Gray,
             fontSize = 13.sp,
             lineHeight = 20.sp
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
+        TextButton(onClick = { showPrompt = !showPrompt }) {
+            Text(if (showPrompt) "▲ ساخت سوال با Gemini (چت)" else "▼ ساخت سوال با Gemini (چت) و چسباندن یکجا")
+        }
+        if (showPrompt) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        "۱) دستور زیر را کپی کنید، در Gemini (همراه PDF یا متن کتاب) بفرستید و N را با تعداد سوال عوض کنید.\n" +
+                            "۲) جواب Gemini را کامل کپی کنید و «چسباندن خروجی Gemini» را بزنید؛ سه کادر خودکار پر می‌شود.",
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(OptionParser.GEMINI_PROMPT))
+                            Toast.makeText(context, "دستور کپی شد", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) { Text("📋 کپی دستور برای Gemini") }
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = {
+                            val clip = clipboard.getText()?.text.orEmpty()
+                            val parts = OptionParser.splitSections(clip)
+                            if (parts == null) {
+                                Toast.makeText(context, "خروجی با قالب «=== سوالات ===» پیدا نشد. ابتدا جواب Gemini را کپی کنید.", Toast.LENGTH_LONG).show()
+                            } else {
+                                questionsText = parts.first
+                                answersText = parts.second
+                                analysisText = parts.third
+                                Toast.makeText(context, "کادرها پر شد؛ پیش‌نمایش را بررسی کنید", Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) { Text("📥 چسباندن خروجی Gemini") }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
 
         OutlinedTextField(
             value = title,
@@ -131,20 +172,9 @@ fun ExamEditorScreen(
         Spacer(Modifier.height(12.dp))
 
         OutlinedTextField(
-            value = timeText,
-            onValueChange = { timeText = it.filter { ch -> ch.isDigit() }.take(3) },
-            label = { Text("زمان آزمون (دقیقه) — اختیاری") },
-            supportingText = { Text("خالی یعنی بدون محدودیت زمان") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(12.dp))
-
-        OutlinedTextField(
             value = questionsText,
             onValueChange = { questionsText = it },
-            label = { Text("همهٔ سوال‌ها (با گزینه‌ها، اگر چهارگزینه‌ای است)") },
+            label = { Text("همهٔ سوال‌ها") },
             minLines = 6,
             maxLines = 12,
             modifier = Modifier.fillMaxWidth()
@@ -155,7 +185,6 @@ fun ExamEditorScreen(
             value = answersText,
             onValueChange = { answersText = it },
             label = { Text("همهٔ پاسخ‌ها") },
-            supportingText = { Text("چهارگزینه‌ای: فقط شمارهٔ گزینه (۲ یا ب). تشریحی: متن پاسخ.") },
             minLines = 6,
             maxLines = 12,
             modifier = Modifier.fillMaxWidth()
@@ -176,7 +205,8 @@ fun ExamEditorScreen(
         Spacer(Modifier.height(12.dp))
 
         Text(
-            "تعداد سوال‌ها: ${questionItems.size} | تعداد پاسخ‌ها: ${answerItems.size}",
+            "تعداد سوال‌ها: ${questionItems.size} | تعداد پاسخ‌ها: ${answerItems.size}" +
+                if (pairs.isNotEmpty()) " | تستی: $testCount | تشریحی: ${pairs.size - testCount}" else "",
             color = if (pairError == null) GreenPrimary else Color(0xFFC62828),
             fontSize = 14.sp
         )
@@ -186,40 +216,46 @@ fun ExamEditorScreen(
         if (analysisError != null) {
             Text(analysisError, color = Color(0xFFC62828), fontSize = 13.sp)
         }
+        if (unresolvedCount > 0) {
+            Text(
+                "⚠️ در $unresolvedCount سوال گزینه هست ولی پاسخ به یکی از گزینه‌ها وصل نشد (مثلاً «ب»)؛ این سوال‌ها تشریحی ذخیره می‌شوند.",
+                color = Color(0xFFE65100),
+                fontSize = 13.sp,
+                lineHeight = 20.sp
+            )
+        }
         Spacer(Modifier.height(12.dp))
 
-        // پیش‌نمایش سوال‌ها (نوع هر سوال مشخص است) + تاریخ بارگذاری
-        if (items.isNotEmpty()) {
-            val mcq = items.count { it.options.isNotEmpty() }
+        // پیش‌نمایش جفت سوال و پاسخ + تاریخ بارگذاری
+        if (pairs.isNotEmpty()) {
             Text(
-                "پیش‌نمایش: $mcq سوال چهارگزینه‌ای • ${items.size - mcq} سوال تشریحی. بررسی کنید پاسخ هر سوال درست باشد:",
+                "پیش‌نمایش (بررسی کنید پاسخ زیر هر سوال، پاسخ همان سوال باشد):",
                 fontSize = 13.sp,
                 color = Color.Gray
             )
             Spacer(Modifier.height(8.dp))
-            items.forEachIndexed { i, b ->
-                val date = savedDate(b.q)
+            built.forEachIndexed { i, bq ->
+                val date = savedDate(bq.stem)
                 val note = aligned.values.getOrElse(i) { "" }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5))
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        RichText("${i + 1}. ${b.q}", Color.Black, 14.sp)
+                        RichText("${i + 1}. ${bq.stem}", Color.Black, 14.sp)
                         Spacer(Modifier.height(4.dp))
-                        if (b.options.isNotEmpty()) {
-                            Text("🔘 چهارگزینه‌ای", fontSize = 11.sp, color = Color.Gray)
-                            b.options.forEachIndexed { oi, o ->
-                                val right = oi == b.correct
+                        if (bq.isTest) {
+                            bq.options.forEachIndexed { oi, o ->
                                 RichText(
-                                    (if (right) "✔ " else "◯ ") + "${oi + 1}) $o",
-                                    if (right) GreenPrimary else Color.DarkGray,
-                                    14.sp
+                                    (if (oi == bq.correct) "✔ " else "   ") + "${OptionParser.label(oi)}) $o",
+                                    if (oi == bq.correct) GreenPrimary else Color.DarkGray,
+                                    13.sp
                                 )
                             }
+                            Text("نوع: تستی (انتخاب گزینه)", fontSize = 11.sp, color = Color.Gray)
                         } else {
-                            Text("✍️ تشریحی — در امتحان کادر پاسخِ خالی دارد", fontSize = 11.sp, color = Color.Gray)
-                            RichText("پاسخ: ${b.a}", GreenPrimary, 14.sp)
+                            RichText("پاسخ: ${bq.answer}", GreenPrimary, 14.sp)
+                            Text("نوع: تشریحی (کادر خالی برای نوشتن پاسخ)", fontSize = 11.sp, color = Color.Gray)
                         }
                         Spacer(Modifier.height(4.dp))
                         if (note.isNotBlank()) {
@@ -243,20 +279,23 @@ fun ExamEditorScreen(
                 val newTitle = title.trim()
                 val newKey = Exam.keyOf(chapter, newTitle)
                 val duplicate = book?.exams?.any { it.key == newKey && it.key != originalKey } == true
-                val minutes = ExamSearch.normalize(timeText).ifEmpty { "0" }.toIntOrNull()
                 if (duplicate) {
                     Toast.makeText(context, "آزمونی با این نام در این فصل هست", Toast.LENGTH_LONG).show()
-                } else if (minutes == null || minutes !in 0..600) {
-                    Toast.makeText(context, "زمان آزمون باید بین ۰ تا ۶۰۰ دقیقه باشد", Toast.LENGTH_LONG).show()
                 } else {
                     val now = System.currentTimeMillis()
                     val exam = Exam(
                         newTitle,
-                        items.mapIndexed { i, b ->
-                            Question(b.q, b.a, savedDate(b.q) ?: now, aligned.values.getOrElse(i) { "" }, b.options, b.correct)
+                        built.mapIndexed { i, bq ->
+                            Question(
+                                bq.stem,
+                                bq.answer,
+                                savedDate(bq.stem) ?: now,
+                                aligned.values.getOrElse(i) { "" },
+                                if (bq.isTest) bq.options else emptyList(),
+                                if (bq.isTest) bq.correct else -1
+                            )
                         },
-                        chapter = chapter,
-                        timeLimitMin = minutes
+                        chapter = chapter
                     )
                     onBooksChange(ExamStore.saveExam(books, bookName, originalKey, exam))
                     Toast.makeText(context, "ذخیره شد", Toast.LENGTH_SHORT).show()

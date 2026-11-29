@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -252,7 +253,10 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
 @Composable
 private fun AppHeader(onSettings: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Spacer(Modifier.width(48.dp))
@@ -273,6 +277,7 @@ private fun AppHeader(onSettings: () -> Unit) {
             Text("⚙️", fontSize = 22.sp)
         }
     }
+    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
 }
 
 /** سه تب پایین صفحه: آزمون‌ها (دانش‌آموز)، دریافت آزمون، معلم. تنظیمات با ⚙️ بالای صفحه است. */
@@ -473,7 +478,7 @@ fun AppRoot(
         if (screen is Screen.Home) SessionLogic.latestValid(SessionStore.loadAll(context), books) else null
     }
 
-    Surface(modifier = Modifier.fillMaxSize()) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
             if (showChrome && !keyboardOpen) AppHeader(onSettings = { screen = Screen.Settings })
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {

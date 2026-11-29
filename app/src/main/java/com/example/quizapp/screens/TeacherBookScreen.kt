@@ -1,6 +1,12 @@
 package com.example.quizapp.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,76 +67,86 @@ fun TeacherBookScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        TextButton(onClick = onBack) { Text("→ بازگشت") }
-        Text("کتاب: $bookName", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "مرحلهٔ ۲: فصل بسازید. بعد داخل هر فصل آزمون اضافه کنید.",
-            color = Color.Gray,
-            fontSize = 13.sp
+        PageHeader(
+            title = bookName,
+            crumb = "پنل معلم ‹ کتاب",
+            subtitle = "فصل بسازید؛ بعد داخل هر فصل آزمون اضافه کنید.",
+            onBack = onBack
         )
-        Spacer(Modifier.height(16.dp))
 
-        OutlinedTextField(
-            value = newChapter,
-            onValueChange = { newChapter = it },
-            label = { Text("نام فصل (مثلاً فصل ۱)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = {
-                val name = newChapter.trim()
-                if (name in chapters) {
-                    Toast.makeText(context, "این فصل قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
-                } else {
-                    onBooksChange(ExamStore.addChapter(books, bookName, name))
-                    newChapter = ""
-                }
-            },
-            enabled = newChapter.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-        ) { Text("➕ افزودن فصل", fontSize = 16.sp) }
-        Spacer(Modifier.height(20.dp))
+        SectionLabel("فصل جدید")
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                OutlinedTextField(
+                    value = newChapter,
+                    onValueChange = { newChapter = it },
+                    label = { Text("نام فصل (مثلاً فصل ۱)") },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        val name = newChapter.trim()
+                        if (name in chapters) {
+                            Toast.makeText(context, "این فصل قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
+                        } else {
+                            onBooksChange(ExamStore.addChapter(books, bookName, name))
+                            newChapter = ""
+                        }
+                    },
+                    enabled = newChapter.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                ) { Text("➕ افزودن فصل", fontSize = 16.sp) }
+            }
+        }
 
+        SectionLabel("فصل‌ها", chapters.size)
         if (chapters.isEmpty() && unsorted.isEmpty()) {
-            Text("هنوز فصلی در این کتاب نیست.", color = Color.Gray)
-        } else {
-            Text("فصل‌ها — برای ادامه روی فصل بزنید", color = Color.Gray, fontSize = 13.sp)
-            Spacer(Modifier.height(8.dp))
+            Text("هنوز فصلی در این کتاب نیست.", color = MaterialTheme.colorScheme.outline, fontSize = 13.sp)
         }
         chapters.forEach { chapter ->
             val count = book?.examsIn(chapter)?.size ?: 0
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = { onOpenChapter(chapter) },
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp)
-                ) { Text("$chapter ($count آزمون)") }
-                TextButton(onClick = {
-                    renameTarget = chapter
-                    renameText = chapter
-                }) { Text("✏️") }
-                TextButton(onClick = { deleteTarget = chapter }) { Text("🗑") }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(
-                    onClick = { onBooksChange(ExamStore.moveChapter(books, bookName, chapter, -1)) },
-                    enabled = chapter != chapters.first()
-                ) { Text("▲ بالا") }
-                TextButton(
-                    onClick = { onBooksChange(ExamStore.moveChapter(books, bookName, chapter, 1)) },
-                    enabled = chapter != chapters.last()
-                ) { Text("▼ پایین") }
-            }
-            Spacer(Modifier.height(8.dp))
+            ItemCard(
+                icon = "📖",
+                title = chapter,
+                subtitle = "$count آزمون",
+                onClick = { onOpenChapter(chapter) },
+                footer = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = { onBooksChange(ExamStore.moveChapter(books, bookName, chapter, -1)) },
+                            enabled = chapter != chapters.first()
+                        ) { Text("▲") }
+                        TextButton(
+                            onClick = { onBooksChange(ExamStore.moveChapter(books, bookName, chapter, 1)) },
+                            enabled = chapter != chapters.last()
+                        ) { Text("▼") }
+                        TextButton(onClick = {
+                            renameTarget = chapter
+                            renameText = chapter
+                        }) { Text("✏️ نام") }
+                        TextButton(onClick = { deleteTarget = chapter }) { Text("🗑 حذف", color = Color(0xFFC62828)) }
+                    }
+                }
+            )
+            Spacer(Modifier.height(10.dp))
         }
         if (unsorted.isNotEmpty()) {
-            OutlinedButton(
-                onClick = { onOpenChapter("") },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-            ) { Text("📂 آزمون‌های بدون فصل (${unsorted.size} آزمون)") }
+            SectionLabel("سایر")
+            ItemCard(
+                icon = "📂",
+                title = "آزمون‌های بدون فصل",
+                subtitle = "${unsorted.size} آزمون",
+                onClick = { onOpenChapter("") }
+            )
         }
     }
 
