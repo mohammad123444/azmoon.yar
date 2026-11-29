@@ -78,14 +78,14 @@ object FileInspector {
                 if (n <= 0) {
                     return@use bad(name, size, "فایل خالی است. از فرستنده بخواهید دوباره بفرستد.")
                 }
+                if (!name.lowercase().endsWith(".json")) {
+                    return@use bad(name, size, "فقط فایل آزمونی با پسوند json پذیرفته می‌شود (فایلی که در آزمون‌یار ساخته شده است).")
+                }
                 val isPdf = n == 4 && head[0] == 0x25.toByte() && head[1] == 0x50.toByte() &&
                     head[2] == 0x44.toByte() && head[3] == 0x46.toByte()
                 val isZip = n >= 2 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()
                 when {
-                    isPdf -> {
-                        FileInspection(name, size, FileKind.PDF, detail = "فایل PDF سالم است و برای ساخت آزمون آماده است.")
-                    }
-                    isZip -> inspectZip(name, size, input)
+                    isPdf || isZip -> bad(name, size, "فقط فایل آزمونی با پسوند json پذیرفته می‌شود.")
                     else -> inspectText(name, size, input)
                 }
             }
@@ -169,15 +169,6 @@ object FileInspector {
                 detail = "آزمون «${exam.exam.title}» در کتاب «${exam.book}» — ${exam.exam.questions.size} سوال"
             )
         }
-        if (text.contains("\"books\"")) {
-            val books = ExamStore.fromBackupJson(text)
-            if (books != null) {
-                return FileInspection(
-                    name, size, FileKind.BACKUP,
-                    detail = "پشتیبان قدیمی: ${books.size} کتاب، ${books.sumOf { it.exams.size }} آزمون"
-                )
-            }
-        }
-        return bad(name, size, "این فایل، فایل آزمون‌یار نیست. «فایل آزمون» یا «پشتیبان» یا PDF انتخاب کنید.")
+        return bad(name, size, "این فایل، فایل آزمون‌یار نیست. فقط فایل آزمون (json) ساخته‌شده در آزمون‌یار پذیرفته می‌شود.")
     }
 }

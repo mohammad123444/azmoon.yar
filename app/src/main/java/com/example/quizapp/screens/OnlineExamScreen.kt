@@ -87,9 +87,9 @@ fun OnlineExamScreen(
     var title by remember { mutableStateOf("") }
     var bookName by remember { mutableStateOf("") }
     var chapterName by remember { mutableStateOf("") }
-    // پاسخِ پیدا‌شده برای فایلی که فقط سوال دارد: عکس صفحه‌های پاسخنامه، یا متن ساخته‌شده با هوش مصنوعی
+    // پاسخِ پیدا‌شده برای فایلی که فقط سوال دارد: عکس صفحه‌های پاسخنامه، یا متن پاسخ
     var webAnswerFiles by remember { mutableStateOf<List<String>>(emptyList()) }
-    var aiQuestions by remember { mutableStateOf<List<Question>>(emptyList()) }
+    var typedAnswers by remember { mutableStateOf<List<Question>>(emptyList()) }
 
     // فایل موقت هنگام خروج از این صفحه پاک می‌شود
     DisposableEffect(Unit) { onDispose { pdf.delete() } }
@@ -167,7 +167,7 @@ fun OnlineExamScreen(
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text("📤 ارسال صفحه‌ها به برنامهٔ دیگر", fontWeight = FontWeight.Bold)
                     Text(
-                        "فقط صفحه‌های از … تا … ساخته و فرستاده می‌شود (مثلاً به Gemini، تلگرام یا ایتا)، نه کل فایل.",
+                        "فقط صفحه‌های از … تا … ساخته و فرستاده می‌شود (مثلاً به تلگرام یا ایتا)، نه کل فایل.",
                         color = Color.Gray,
                         fontSize = 13.sp,
                         lineHeight = 19.sp
@@ -277,18 +277,18 @@ fun OnlineExamScreen(
                     qTo = qTo.toIntOrNull(),
                     examTitle = title,
                     webCount = webAnswerFiles.size,
-                    aiCount = aiQuestions.count { it.a.isNotBlank() },
+                    typedCount = typedAnswers.count { it.a.isNotBlank() },
                     onWebAnswers = {
                         webAnswerFiles = it
-                        aiQuestions = emptyList()
+                        typedAnswers = emptyList()
                     },
-                    onAiAnswers = {
-                        aiQuestions = it
+                    onTypedAnswers = {
+                        typedAnswers = it
                         webAnswerFiles = emptyList()
                     },
                     onClear = {
                         webAnswerFiles = emptyList()
-                        aiQuestions = emptyList()
+                        typedAnswers = emptyList()
                     }
                 )
                 Spacer(Modifier.height(14.dp))
@@ -363,7 +363,7 @@ fun OnlineExamScreen(
                                 try {
                                     val q = WebSearch.extractPages(context, pdf, qf!!, qt!!)
                                     val a = if (hasAnswers) WebSearch.extractPages(context, pdf, af!!, at!!) else webAnswerFiles
-                                    val written = if (hasAnswers || webAnswerFiles.isNotEmpty()) emptyList() else aiQuestions
+                                    val written = if (hasAnswers || webAnswerFiles.isNotEmpty()) emptyList() else typedAnswers
                                     Exam(name, written, q, a, chapter)
                                 } catch (e: Throwable) {
                                     null

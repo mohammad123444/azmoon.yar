@@ -50,7 +50,6 @@ fun TeacherChapterScreen(
     onEditFile: (String?) -> Unit,
     onEditTest: (String?) -> Unit,
     onResults: (String) -> Unit,
-    onAi: () -> Unit,
     onBack: () -> Unit
 ) {
     val exams = books.firstOrNull { it.name == bookName }?.examsIn(chapter) ?: emptyList()
@@ -100,11 +99,6 @@ fun TeacherChapterScreen(
                     "📎", "آزمون از PDF یا عکس",
                     "فایل سوال‌ها را بدهید و پاسخ را فایل یا متن بنویسید",
                     { onEditFile(null) }
-                )
-                ActionCard(
-                    "🤖", "ساخت سوال با هوش مصنوعی",
-                    "از متن یا PDF کتاب، سوال تستی بسازید",
-                    onAi
                 )
             }
         }

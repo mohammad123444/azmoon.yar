@@ -9,7 +9,7 @@ import java.io.File
 
 /**
  * فقط صفحه‌های from..to یک PDF را در یک PDF تازه می‌گذارد و منوی اشتراک‌گذاری را باز می‌کند
- * (تلگرام، ایتا، واتساپ، برنامهٔ Gemini و ...). خروجی: پیام خطا، یا null اگر همه‌چیز درست بود.
+ * (تلگرام، ایتا، واتساپ، و ...). خروجی: پیام خطا، یا null اگر همه‌چیز درست بود.
  */
 suspend fun sharePdfRange(context: Context, pdf: File, from: Int, to: Int, title: String, name: String): String? {
     val out: File? = withContext(Dispatchers.IO) {

@@ -62,8 +62,7 @@ private const val IMPORT_FAILED =
     "وارد کردن انجام نشد. فایل را دوباره انتخاب کنید؛ اگر باز هم نشد، از فرستنده بخواهید دوباره بفرستد. آزمون‌های شما بدون تغییر ماندند."
 
 /**
- * دریافت آزمون. چهار راه جدا:
- * فایل آزمون، فایل PDF، متن آزمون و فایل پشتیبان (+ جست‌وجو در اینترنت).
+ * دریافت آزمون: فقط فایل json ساخته‌شده در آزمون‌یار (+ کد آنلاین در صورت تنظیم، و جست‌وجو در اینترنت).
  * هر فایل ابتدا فقط بررسی می‌شود (نام، نوع، اندازه، سالم بودن) و بعد از تأیید دانش‌آموز وارد می‌شود؛
  * فایل نامعتبر هیچ چیزی را تغییر نمی‌دهد.
  */
@@ -71,9 +70,7 @@ private const val IMPORT_FAILED =
 fun ImportScreen(
     initialText: String = "",
     onImported: (SharedExam) -> Unit,
-    onBackupFound: (List<Book>) -> Unit,
-    onOpenSearch: () -> Unit,
-    onPdfReady: () -> Unit
+    onOpenSearch: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -83,10 +80,8 @@ fun ImportScreen(
     var pickedUri by remember { mutableStateOf<Uri?>(null) }
     var inspection by remember { mutableStateOf<FileInspection?>(null) }
     var importError by remember { mutableStateOf<String?>(null) }
-    var showText by remember(initialText) { mutableStateOf(initialText.isNotBlank()) }
-    var text by remember(initialText) { mutableStateOf(initialText) }
     var onlineCode by remember { mutableStateOf("") }
-    var showMore by remember(initialText) { mutableStateOf(initialText.isNotBlank() && !initialText.startsWith("azmoon://exam?c=")) }
+    var showMore by remember { mutableStateOf(false) }
     var onlineMsg by remember { mutableStateOf<String?>(null) }
     var onlineBusy by remember { mutableStateOf(false) }
 
@@ -111,7 +106,6 @@ fun ImportScreen(
     // اگر لینک azmoon://exam?c=کد باز شده باشد، خودکار دریافت می‌شود
     LaunchedEffect(initialText) {
         if (initialText.startsWith("azmoon://exam?c=") && OnlineApi.configured && OnlineApi.codeFromText(initialText) != null) {
-            showText = false
             onlineCode = OnlineApi.codeFromText(initialText).orEmpty()
             fetchOnline(initialText)
         }
@@ -151,16 +145,7 @@ fun ImportScreen(
             }
             busy = false
             val shared = incoming?.exam
-            val backup = incoming?.backup
-            if (incoming == null) {
-                importError = IMPORT_FAILED
-            } else if (incoming.pdf) {
-                clearPicked()
-                onPdfReady()
-            } else if (backup != null) {
-                clearPicked()
-                onBackupFound(backup)
-            } else if (shared != null) {
+            if (shared != null) {
                 clearPicked()
                 onImported(shared)
             } else {
@@ -170,12 +155,6 @@ fun ImportScreen(
     }
 
     val examPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        inspectPicked(uri)
-    }
-    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        inspectPicked(uri)
-    }
-    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         inspectPicked(uri)
     }
 
@@ -193,7 +172,7 @@ fun ImportScreen(
     ) {
         Text("📥 دریافت آزمون", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(4.dp))
-        Text("کد یا فایلی که معلم فرستاده را وارد کنید.", color = Color.Gray, fontSize = 14.sp)
+        Text("فایل آزمون (json) که معلم فرستاده را وارد کنید.", color = Color.Gray, fontSize = 14.sp)
         Spacer(Modifier.height(12.dp))
 
         val info = inspection
@@ -247,7 +226,7 @@ fun ImportScreen(
 
         RouteCard(
             title = "📁 فایل آزمون",
-            desc = "فایلی که معلم فرستاده است (zip یا json).",
+            desc = "فایل آزمونی با پسوند json که در آزمون‌یار ساخته شده است.",
             button = "انتخاب فایل آزمون",
             enabled = !busy,
             primary = true,
@@ -256,38 +235,9 @@ fun ImportScreen(
         Spacer(Modifier.height(10.dp))
 
         TextButton(onClick = { showMore = !showMore }) {
-            Text(if (showMore) "▲ پنهان کردن" else "▼ راه‌های دیگر (PDF، متن، پشتیبان، جست‌وجو)")
+            Text(if (showMore) "▲ پنهان کردن" else "▼ راه‌های دیگر (جست‌وجو)")
         }
         if (showMore) {
-        RouteCard(
-            title = "📄 فایل PDF",
-            desc = "PDF سوال‌ها را انتخاب کنید و صفحه‌ها را به آزمون تبدیل کنید.",
-            button = "انتخاب فایل PDF",
-            enabled = !busy,
-            primary = false,
-            onClick = { pdfPicker.launch(arrayOf("application/pdf")) }
-        )
-        Spacer(Modifier.height(10.dp))
-
-        TextRoute(
-            open = showText,
-            onToggle = { showText = !showText },
-            text = text,
-            onTextChange = { text = it },
-            onSave = onImported
-        )
-        Spacer(Modifier.height(10.dp))
-
-        RouteCard(
-            title = "♻️ فایل پشتیبان",
-            desc = "پشتیبانی که قبلاً از آزمون‌یار گرفته‌اید. همهٔ کتاب‌ها و آزمون‌ها برمی‌گردد.",
-            button = "انتخاب فایل پشتیبان",
-            enabled = !busy,
-            primary = false,
-            onClick = { backupPicker.launch(arrayOf("*/*")) }
-        )
-        Spacer(Modifier.height(10.dp))
-
         RouteCard(
             title = "🔎 جست‌وجو در اینترنت",
             desc = "PDF آزمون را پیدا و دریافت کنید. فقط این راه اینترنت می‌خواهد.",
@@ -377,8 +327,6 @@ private fun InspectionCard(
                     Text(
                         when {
                             busy -> "در حال وارد کردن..."
-                            info.kind == FileKind.PDF -> "ادامه: انتخاب صفحه‌ها"
-                            info.kind == FileKind.BACKUP -> "ادامه: بازیابی پشتیبان"
                             else -> "ذخیرهٔ آزمون"
                         },
                         fontSize = 16.sp
@@ -391,95 +339,6 @@ private fun InspectionCard(
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) { Text(if (ok) "انصراف" else "بستن") }
-        }
-    }
-}
-
-/** وارد کردن متن یا لینک آزمون؛ پیش از ذخیره، معتبر بودن متن نشان داده می‌شود */
-@Composable
-private fun TextRoute(
-    open: Boolean,
-    onToggle: () -> Unit,
-    text: String,
-    onTextChange: (String) -> Unit,
-    onSave: (SharedExam) -> Unit
-) {
-    val context = LocalContext.current
-    val parsed = remember(text) { if (text.isBlank()) null else ExamText.fromShareText(text) }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text("📝 متن یا لینک آزمون", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Spacer(Modifier.height(2.dp))
-            Text("متنی که معلم در پیام‌رسان فرستاده را بچسبانید.", fontSize = 13.sp, lineHeight = 19.sp)
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = onToggle,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-            ) { Text(if (open) "▲ بستن" else "وارد کردن متن", fontSize = 16.sp) }
-
-            if (open) {
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = {
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val clip = cm.primaryClip
-                        val pasted = if (clip != null && clip.itemCount > 0) {
-                            clip.getItemAt(0).coerceToText(context)?.toString().orEmpty()
-                        } else ""
-                        if (pasted.isBlank()) {
-                            Toast.makeText(context, "چیزی کپی نشده است", Toast.LENGTH_SHORT).show()
-                        } else {
-                            onTextChange(pasted)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) { Text("📋 چسباندن از کلیپ‌بورد") }
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = onTextChange,
-                    label = { Text("متن آزمون") },
-                    minLines = 5,
-                    maxLines = 10,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                if (text.isNotBlank()) {
-                    if (parsed != null) {
-                        Text(
-                            "✅ آزمون «${parsed.exam.title}» در کتاب «${parsed.book}» — ${parsed.exam.questions.size} سوال",
-                            color = GreenDark,
-                            fontSize = 14.sp,
-                            lineHeight = 21.sp
-                        )
-                    } else if (ResultCodec.fromText(text) != null) {
-                        Text(
-                            "ℹ️ این «نتیجهٔ دانش‌آموز» است، نه آزمون. در بخش 👨‍🏫 معلم ← کتاب ← فصل ← «📊 نتایج» همان آزمون، آن را وارد کنید.",
-                            color = ImportRed,
-                            fontSize = 14.sp,
-                            lineHeight = 21.sp
-                        )
-                    } else {
-                        Text(
-                            "❌ این متن آزمون معتبر نیست یا ناقص کپی شده. از معلم بخواهید «فایل آزمون» بفرستد.",
-                            color = ImportRed,
-                            fontSize = 14.sp,
-                            lineHeight = 21.sp
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                Button(
-                    onClick = { if (parsed != null) onSave(parsed) },
-                    enabled = parsed != null,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                ) { Text("ذخیرهٔ آزمون", fontSize = 16.sp) }
-            }
         }
     }
 }

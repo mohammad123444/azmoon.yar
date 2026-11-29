@@ -120,7 +120,6 @@ private fun metaLine(m: PdfMeta?): String {
 fun PdfSearchScreen(
     state: PdfSearchState,
     onPdfReady: () -> Unit,
-    onAiRange: (from: Int, to: Int, pages: Int) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -140,7 +139,7 @@ fun PdfSearchScreen(
     var pageCount by remember { mutableStateOf(0) }
     var page by remember { mutableStateOf(1) }
     var bmp by remember { mutableStateOf<Bitmap?>(null) }
-    // بازهٔ صفحه‌هایی که برای هوش مصنوعی یا برنامهٔ دیگر فرستاده می‌شود (نه کل فایل)
+    // بازهٔ صفحه‌هایی که برای برنامهٔ دیگر فرستاده می‌شود (نه کل فایل)
     var rangeFrom by remember { mutableStateOf("") }
     var rangeTo by remember { mutableStateOf("") }
 
@@ -359,31 +358,6 @@ fun PdfSearchScreen(
                         val rf = rangeFrom.toIntOrNull()
                         val rt = rangeTo.toIntOrNull()
                         val rangeOk = rf != null && rt != null && rf >= 1 && rt <= pageCount && rf <= rt
-                        Button(
-                            onClick = {
-                                if (!rangeOk) {
-                                    Toast.makeText(context, "صفحه‌ها را درست بنویسید (۱ تا $pageCount)", Toast.LENGTH_LONG).show()
-                                } else {
-                                    // فقط صفحه‌های انتخاب‌شده به هوش مصنوعی می‌روند؛ فایل به محل ثابت کپی می‌شود تا با پاک شدن فایل موقت از بین نرود
-                                    scope.launch {
-                                        val ok = withContext(Dispatchers.IO) {
-                                            try {
-                                                pdf.copyTo(java.io.File(context.cacheDir, "ai_book.pdf"), overwrite = true)
-                                                true
-                                            } catch (e: Exception) {
-                                                false
-                                            }
-                                        }
-                                        if (ok) onAiRange(rf!!, rt!!, pageCount)
-                                        else Toast.makeText(context, "آماده‌سازی فایل انجام نشد", Toast.LENGTH_LONG).show()
-                                    }
-                                }
-                            },
-                            enabled = busyText == null,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                        ) { Text("🤖 ساخت سوال با هوش مصنوعی برنامه", fontSize = 15.sp) }
-                        Spacer(Modifier.height(6.dp))
                         OutlinedButton(
                             onClick = {
                                 if (!rangeOk) {

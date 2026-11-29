@@ -7,23 +7,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// کلید Gemini: از متغیر محیطی GEMINI_API_KEY (در GitHub: Secret هم‌نام) یا از فایل local.properties خوانده می‌شود.
-// کلید داخل کد منبع/مخزن نوشته نمی‌شود؛ فقط هنگام بیلد داخل BuildConfig می‌رود.
-val geminiKeyRaw: String = (System.getenv("GEMINI_API_KEY")?.takeIf { it.isNotBlank() }
-    ?: rootProject.file("local.properties").takeIf { it.exists() }?.let { f ->
-        Properties().also { p -> f.inputStream().use { p.load(it) } }.getProperty("GEMINI_API_KEY")
-    }
-    ?: "").trim()
-
-// اگر به‌جای فقط کلید، کل دستور curl را در Secret گذاشته باشند، کلید از داخل آن بیرون کشیده می‌شود
-val geminiKey: String = when {
-    geminiKeyRaw.isEmpty() -> ""
-    !geminiKeyRaw.any { it.isWhitespace() || it == '"' || it == '\'' || it == '\\' } -> geminiKeyRaw
-    else -> Regex("(?i)api-key:\\s*([A-Za-z0-9_.\\-]+)").find(geminiKeyRaw)?.groupValues?.get(1)
-        ?: Regex("AIza[A-Za-z0-9_\\-]{20,}|AQ\\.[A-Za-z0-9_.\\-]{20,}").find(geminiKeyRaw)?.value
-        ?: "".also { logger.warn("GEMINI_API_KEY خالی یا نامعتبر است؛ فقط خود کلید را بنویسید.") }
-}
-
 android {
     namespace = "com.example.quizapp"
     compileSdk = 34
@@ -35,7 +18,6 @@ android {
         // در GitHub Actions با هر بیلد خودکار بالا می‌رود تا نسخهٔ جدید روی قبلی نصب شود
         versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1) + 1000
         versionName = "2.1"
-        buildConfigField("String", "GEMINI_API_KEY", "\"$geminiKey\"")
     }
 
     // امضای ثابت: بدون آن، هر بیلد با کلید متفاوت امضا می‌شود و به‌روزرسانی ممکن نیست

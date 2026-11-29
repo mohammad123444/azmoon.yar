@@ -197,27 +197,18 @@ object ExamPackage {
         }
     }
 
-    /** فایلی که از بیرون رسیده یا انتخاب شده: آزمون یا پشتیبان؛ اگر هیچ‌کدام نبود null */
+    /** فایلی که از بیرون رسیده یا انتخاب شده: فقط فایل آزمونِ json پذیرفته می‌شود؛ وگرنه null */
     fun readIncomingFromUri(context: Context, uri: Uri): Incoming? {
-        // فایل PDF: برای انتخاب صفحه‌های سوال و پاسخ به صندوق PDF می‌رود
-        if (PdfInbox.importFromUri(context, uri)) return Incoming(pdf = true)
-        if (firstEntryName(context, uri) == BACKUP_ENTRY) {
-            val books = context.contentResolver.openInputStream(uri)?.use { readBackup(context, it) } ?: return null
-            return Incoming(backup = books)
-        }
-        val exam = readSharedFromUri(context, uri)
-        if (exam != null) return Incoming(exam = exam)
-        // پشتیبانِ قدیمیِ JSON
         val text = try {
-            context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+            context.contentResolver.openInputStream(uri)?.use { ins ->
+                val b = BufferedInputStream(ins)
+                if (isZip(b)) null else b.readBytes().toString(Charsets.UTF_8)
+            }
         } catch (e: Exception) {
             null
-        }
-        if (text != null && text.contains("\"books\"")) {
-            val books = ExamStore.fromBackupJson(text)
-            if (books != null) return Incoming(backup = books)
-        }
-        return null
+        } ?: return null
+        val exam = ExamText.fromShareText(text) ?: return null
+        return Incoming(exam = exam)
     }
 
     /** آزمونِ ارسالی (zip، JSON یا متن) را از یک فایل می‌خواند */

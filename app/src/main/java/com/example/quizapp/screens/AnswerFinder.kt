@@ -60,9 +60,9 @@ fun AnswerFinder(
     qTo: Int?,
     examTitle: String,
     webCount: Int,
-    aiCount: Int,
+    typedCount: Int,
     onWebAnswers: (List<String>) -> Unit,
-    onAiAnswers: (List<Question>) -> Unit,
+    onTypedAnswers: (List<Question>) -> Unit,
     onClear: () -> Unit
 ) {
     val context = LocalContext.current
@@ -166,7 +166,7 @@ fun AnswerFinder(
         }
         val byN = keyed.toMap()
         val now = System.currentTimeMillis()
-        onAiAnswers((1..maxN).map { n -> Question("", byN[n].orEmpty(), now, "") })
+        onTypedAnswers((1..maxN).map { n -> Question("", byN[n].orEmpty(), now, "") })
         Toast.makeText(context, "پاسخ ${keyed.size} سوال اضافه شد", Toast.LENGTH_SHORT).show()
         answerText = ""
         mode = 0
@@ -194,7 +194,7 @@ fun AnswerFinder(
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
             ) { Text("📤 ارسال PDF سوال‌ها", fontSize = 14.sp) }
 
-            if (webCount > 0 || aiCount > 0) {
+            if (webCount > 0 || typedCount > 0) {
                 Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -203,7 +203,7 @@ fun AnswerFinder(
                 ) {
                     Text(
                         if (webCount > 0) "✅ پاسخ اضافه شد ($webCount فایل)"
-                        else "✅ پاسخ $aiCount سوال اضافه شد",
+                        else "✅ پاسخ $typedCount سوال اضافه شد",
                         fontSize = 14.sp,
                         color = Color(0xFF1B5E20),
                         modifier = Modifier.weight(1f)

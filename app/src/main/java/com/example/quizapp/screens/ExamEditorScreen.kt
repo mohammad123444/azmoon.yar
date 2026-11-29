@@ -88,8 +88,6 @@ fun ExamEditorScreen(
 
     // تاریخ بارگذاری: سوالی که قبلاً ذخیره شده تاریخ خودش را نگه می‌دارد، سوال تازه «جدید» است
     fun savedDate(q: String): Long? = original?.questions?.firstOrNull { it.q == q }?.addedAt
-    val clipboard = LocalClipboardManager.current
-    var showPrompt by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -118,48 +116,6 @@ fun ExamEditorScreen(
             lineHeight = 20.sp
         )
         Spacer(Modifier.height(10.dp))
-        TextButton(onClick = { showPrompt = !showPrompt }) {
-            Text(if (showPrompt) "▲ ساخت سوال با Gemini (چت)" else "▼ ساخت سوال با Gemini (چت) و چسباندن یکجا")
-        }
-        if (showPrompt) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        "۱) دستور زیر را کپی کنید، در Gemini (همراه PDF یا متن کتاب) بفرستید و N را با تعداد سوال عوض کنید.\n" +
-                            "۲) جواب Gemini را کامل کپی کنید و «چسباندن خروجی Gemini» را بزنید؛ سه کادر خودکار پر می‌شود.",
-                        fontSize = 13.sp,
-                        lineHeight = 20.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = {
-                            clipboard.setText(AnnotatedString(OptionParser.GEMINI_PROMPT))
-                            Toast.makeText(context, "دستور کپی شد", Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) { Text("📋 کپی دستور برای Gemini") }
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(
-                        onClick = {
-                            val clip = clipboard.getText()?.text.orEmpty()
-                            val parts = OptionParser.splitSections(clip)
-                            if (parts == null) {
-                                Toast.makeText(context, "خروجی با قالب «=== سوالات ===» پیدا نشد. ابتدا جواب Gemini را کپی کنید.", Toast.LENGTH_LONG).show()
-                            } else {
-                                questionsText = parts.first
-                                answersText = parts.second
-                                analysisText = parts.third
-                                Toast.makeText(context, "کادرها پر شد؛ پیش‌نمایش را بررسی کنید", Toast.LENGTH_LONG).show()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) { Text("📥 چسباندن خروجی Gemini") }
-                }
-            }
-        }
         Spacer(Modifier.height(12.dp))
 
         OutlinedTextField(
