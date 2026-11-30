@@ -25,7 +25,9 @@ data class LibBook(
     val desc: String,
     val url: String,
     val size: Long,
-    val rev: Int
+    val rev: Int,
+    /** سال تحصیلی (پایه)؛ اگر در library.json نباشد از روی نام کتاب حدس زده می‌شود */
+    val year: String = ""
 )
 
 /** کتابی که روی گوشی ذخیره شده و تا وقتی خودِ کاربر حذف نکند می‌ماند */
@@ -97,7 +99,8 @@ object LibraryStore {
             val url = o.optString("url")
             val title = o.optString("title").trim()
             if (!validId(id) || title.isEmpty() || !url.startsWith("https://") || !seen.add(id)) continue
-            out.add(LibBook(id, title, o.optString("desc").trim(), url, o.optLong("size", 0L), o.optInt("rev", 0)))
+            out.add(LibBook(id, title, o.optString("desc").trim(), url, o.optLong("size", 0L), o.optInt("rev", 0),
+                LibraryYears.of(o.optString("year").trim(), title, o.optString("desc"))))
         }
         return out
     }
@@ -204,5 +207,42 @@ object LibraryStore {
         } finally {
             c.disconnect()
         }
+    }
+}
+
+/**
+ * سال تحصیلی کتاب‌ها. اگر در library.json برای کتاب فیلد "year" نوشته شده باشد همان استفاده می‌شود
+ * (مثلاً "هفتم")؛ وگرنه نامِ پایه از عنوان و توضیح کتاب پیدا می‌شود. اگر پیدا نشد: «سایر».
+ */
+object LibraryYears {
+    const val OTHER = "سایر"
+
+    /** ترتیب نمایش پایه‌ها */
+    val ORDER = listOf(
+        "اول", "دوم", "سوم", "چهارم", "پنجم", "ششم",
+        "هفتم", "هشتم", "نهم", "دهم", "یازدهم", "دوازدهم"
+    )
+
+    private fun normalize(t: String): String =
+        t.replace('ي', 'ی').replace('ك', 'ک').replace("\u200c", " ")
+
+    /** نام پایه را از یک متن (نام کتاب) پیدا می‌کند؛ هر واژه باید دقیقاً نام پایه باشد */
+    fun guess(text: String): String? {
+        val tokens = normalize(text).split(Regex("[^\\p{L}]+")).filter { it.isNotEmpty() }
+        return ORDER.firstOrNull { it in tokens }
+    }
+
+    fun of(explicit: String, title: String, desc: String): String {
+        val e = normalize(explicit).trim()
+        if (e.isNotEmpty()) return ORDER.firstOrNull { it == e } ?: e
+        return guess(title) ?: guess(desc) ?: OTHER
+    }
+
+    /** پایه‌های موجود به ترتیب (پایه‌های ناشناخته بعد از آن‌ها و «سایر» آخر) */
+    fun sorted(years: Collection<String>): List<String> {
+        val set = years.toSet()
+        val known = ORDER.filter { it in set }
+        val unknown = set.filter { it !in ORDER && it != OTHER }.sorted()
+        return known + unknown + (if (OTHER in set) listOf(OTHER) else emptyList())
     }
 }

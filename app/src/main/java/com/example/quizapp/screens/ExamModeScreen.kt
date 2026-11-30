@@ -178,11 +178,17 @@ fun ExamModeScreen(
     // ذخیرهٔ خودکار (با کمی تأخیر تا با هر حرف نوشتن ذخیره نشود) و ذخیره هنگام خروج از صفحه
     LaunchedEffect(index, finished, answers.toMap(), marks.toMap()) {
         delay(500)
-        if (!discarded && total > 0) onSave(snapshot.value.copy(updatedAt = System.currentTimeMillis()))
+        if (!discarded && total > 0) {
+            // آزمونِ تمام‌شده دیگر «نیمه‌تمام» نیست؛ ذخیره نمی‌شود و وضعیتش پاک می‌شود
+            if (snapshot.value.finished) onClear() else onSave(snapshot.value.copy(updatedAt = System.currentTimeMillis()))
+        }
     }
     DisposableEffect(Unit) {
         onDispose {
-            if (!discarded && total > 0) onSave(snapshot.value.copy(updatedAt = System.currentTimeMillis()))
+            if (!discarded && total > 0) {
+            // آزمونِ تمام‌شده دیگر «نیمه‌تمام» نیست؛ ذخیره نمی‌شود و وضعیتش پاک می‌شود
+            if (snapshot.value.finished) onClear() else onSave(snapshot.value.copy(updatedAt = System.currentTimeMillis()))
+        }
         }
     }
 

@@ -122,6 +122,7 @@ fun TeacherBookScreen(
                 title = chapter,
                 subtitle = "$count آزمون",
                 onClick = { onOpenChapter(chapter) },
+                collapsible = true,
                 footer = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(

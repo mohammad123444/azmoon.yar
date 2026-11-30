@@ -1,6 +1,18 @@
 package com.example.quizapp.screens
 
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -166,105 +178,180 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
-        Text("⚙️ تنظیمات", style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(20.dp))
+        Text("تنظیمات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(14.dp))
 
-        SectionTitle("اندازهٔ نوشته‌ها")
-        SegmentedRow(
-            options = listOf("کوچک", "متوسط", "بزرگ"),
-            selected = settings.fontLevel,
-            onSelect = { onChange(settings.copy(fontLevel = it)) }
-        )
-        Spacer(Modifier.height(20.dp))
+        SettingsCard(icon = "🎨", title = "ظاهر برنامه") {
+            SettingLabel("اندازهٔ نوشته‌ها")
+            SegmentedRow(
+                options = listOf("کوچک", "متوسط", "بزرگ"),
+                selected = settings.fontLevel,
+                onSelect = { onChange(settings.copy(fontLevel = it)) }
+            )
+            Spacer(Modifier.height(16.dp))
+            SettingLabel("پوستهٔ برنامه")
+            SegmentedRow(
+                options = listOf("مطابق سیستم", "روشن", "تاریک"),
+                selected = settings.themeMode,
+                onSelect = { onChange(settings.copy(themeMode = it)) }
+            )
+        }
+        Spacer(Modifier.height(14.dp))
 
-        SectionTitle("پوستهٔ برنامه")
-        SegmentedRow(
-            options = listOf("مطابق سیستم", "روشن", "تاریک"),
-            selected = settings.themeMode,
-            onSelect = { onChange(settings.copy(themeMode = it)) }
-        )
-        Spacer(Modifier.height(20.dp))
+        SettingsCard(icon = "📝", title = "آزمون") {
+            SwitchRow(
+                icon = "🔀",
+                title = "ترتیب تصادفی سوال‌ها",
+                subtitle = "در آزمون‌های نوشتاری، سوال‌ها هر بار به‌صورت تصادفی می‌آیند",
+                checked = settings.shuffle,
+                onCheckedChange = { onChange(settings.copy(shuffle = it)) }
+            )
+            SettingsDivider()
+            SwitchRow(
+                icon = "📅",
+                title = "نمایش تاریخ بارگذاری سوال",
+                subtitle = "زیر هر سوال، تاریخ شمسیِ ثبت آن نشان داده می‌شود",
+                checked = settings.showDate,
+                onCheckedChange = { onChange(settings.copy(showDate = it)) }
+            )
+            SettingsDivider()
+            SwitchRow(
+                icon = "💡",
+                title = "روشن ماندن صفحه هنگام آزمون",
+                subtitle = "صفحه در حین آزمون خاموش نمی‌شود",
+                checked = settings.keepScreenOn,
+                onCheckedChange = { onChange(settings.copy(keepScreenOn = it)) }
+            )
+        }
+        Spacer(Modifier.height(14.dp))
 
-        SectionTitle("آزمون")
-        SwitchRow(
-            title = "ترتیب تصادفی سوال‌ها",
-            subtitle = "در آزمون‌های نوشتاری، سوال‌ها هر بار به‌صورت تصادفی می‌آیند",
-            checked = settings.shuffle,
-            onCheckedChange = { onChange(settings.copy(shuffle = it)) }
-        )
-        SwitchRow(
-            title = "نمایش تاریخ بارگذاری سوال",
-            subtitle = "زیر هر سوال، تاریخ شمسیِ ثبت آن نشان داده می‌شود",
-            checked = settings.showDate,
-            onCheckedChange = { onChange(settings.copy(showDate = it)) }
-        )
-        SwitchRow(
-            title = "روشن ماندن صفحه هنگام آزمون",
-            subtitle = "صفحه در حین آزمون خاموش نمی‌شود",
-            checked = settings.keepScreenOn,
-            onCheckedChange = { onChange(settings.copy(keepScreenOn = it)) }
-        )
-        Spacer(Modifier.height(20.dp))
+        SettingsCard(
+            icon = "💾",
+            title = "پشتیبان‌گیری",
+            help = "پشتیبان شامل همهٔ کتاب‌ها، آزمون‌ها و فایل‌های PDF و عکس است. هنگام بازیابی، پیش از هر تغییر از شما تأیید گرفته می‌شود."
+        ) {
+            Button(
+                onClick = { runBackup() },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                shape = MaterialTheme.shapes.medium
+            ) { Text(if (busy) "در حال پشتیبان‌گیری..." else "💾 گرفتن پشتیبان", fontSize = 15.sp) }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (lastBackup > 0L) "آخرین پشتیبان: ${PersianDate.format(lastBackup)}  ·  پشتیبان قبلی جایگزین می‌شود"
+                else "هنوز پشتیبانی نگرفته‌اید",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            ActionRow("📍", "انتخاب محل تازه برای فایل پشتیبان", enabled = !busy) { newBackupFile() }
+            SettingsDivider()
+            ActionRow("📤", "ارسال فایل پشتیبان", enabled = !busy) { sendBackup() }
+            SettingsDivider()
+            ActionRow("♻️", "بازیابی از فایل پشتیبان", enabled = true) { restoreLauncher.launch(arrayOf("*/*")) }
+        }
 
-        SectionTitle("پشتیبان‌گیری")
-        // دو دکمهٔ زیر هم و تمام‌عرض: با فونت بزرگ هم نوشته از کادر بیرون نمی‌زند
-        Button(
-            onClick = { runBackup() },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        ) { Text(if (busy) "در حال پشتیبان‌گیری..." else "💾 گرفتن پشتیبان (جایگزین قبلی)") }
-        if (lastBackup > 0L) {
-            Spacer(Modifier.height(4.dp))
-            Text("آخرین پشتیبان: ${PersianDate.format(lastBackup)}", color = Color.Gray, fontSize = 12.sp)
+        Spacer(Modifier.height(22.dp))
+        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("آزمون‌یار", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("نسخهٔ ۲۵", color = MaterialTheme.colorScheme.outline, fontSize = 12.sp)
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = { newBackupFile() },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        ) { Text("📍 انتخاب محل تازه برای فایل پشتیبان") }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = { sendBackup() },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        ) { Text("📤 ارسال فایل پشتیبان") }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = { restoreLauncher.launch(arrayOf("*/*")) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        ) { Text("♻️ بازیابی از فایل پشتیبان") }
-        Spacer(Modifier.height(6.dp))
-        HelpTip("پشتیبان شامل همهٔ کتاب‌ها، آزمون‌ها و فایل‌های PDF و عکس است. هنگام بازیابی، پیش از هر تغییر از شما تأیید گرفته می‌شود.")
-        Spacer(Modifier.height(24.dp))
-        Text("آزمون‌یار — نسخهٔ ۲۴", color = Color.Gray, fontSize = 12.sp)
+    }
+}
+
+/** کارت یک بخش از تنظیمات: نشان گرد + عنوان + (اختیاری) «؟» و محتوا */
+@Composable
+private fun SettingsCard(
+    icon: String,
+    title: String,
+    help: String? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    var helpOpen by rememberSaveable(title) { mutableStateOf(false) }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) { Text(icon, fontSize = 18.sp) }
+                Spacer(Modifier.width(10.dp))
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (help != null) {
+                    Spacer(Modifier.width(8.dp))
+                    HelpMark(helpOpen) { helpOpen = !helpOpen }
+                }
+            }
+            if (help != null && helpOpen) {
+                Spacer(Modifier.height(8.dp))
+                HelpBox(help)
+            }
+            Spacer(Modifier.height(14.dp))
+            content()
+        }
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(text, color = Color.Gray, fontSize = 13.sp)
+private fun SettingLabel(text: String) {
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
     Spacer(Modifier.height(8.dp))
 }
 
 @Composable
+private fun SettingsDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    )
+}
+
+/** گزینه‌های کنار هم داخل یک کادر گرد؛ گزینهٔ انتخاب‌شده پررنگ می‌شود */
+@Composable
 private fun SegmentedRow(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val track = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(track)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
         options.forEachIndexed { i, label ->
-            if (i == selected) {
-                Button(
-                    onClick = { onSelect(i) },
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 4.dp)
-                ) { Text(label, maxLines = 1, fontSize = 14.sp) }
-            } else {
-                OutlinedButton(
-                    onClick = { onSelect(i) },
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 4.dp)
-                ) { Text(label, maxLines = 1, fontSize = 14.sp) }
+            val on = i == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .clickable { onSelect(i) }
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    label,
+                    maxLines = 1,
+                    fontSize = 14.sp,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                )
             }
         }
     }
@@ -272,15 +359,18 @@ private fun SegmentedRow(options: List<String>, selected: Int, onSelect: (Int) -
 
 @Composable
 private fun SwitchRow(
+    icon: String,
     title: String,
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
     var open by rememberSaveable(title) { mutableStateOf(false) }
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, fontSize = 16.sp, modifier = Modifier.weight(1f, fill = false))
+            Text(icon, fontSize = 20.sp)
+            Spacer(Modifier.width(10.dp))
+            Text(title, fontSize = 15.sp, modifier = Modifier.weight(1f, fill = false))
             Spacer(Modifier.width(8.dp))
             HelpMark(open) { open = !open }
             Spacer(Modifier.weight(1f))
@@ -290,5 +380,28 @@ private fun SwitchRow(
             Spacer(Modifier.height(4.dp))
             HelpBox(subtitle)
         }
+    }
+}
+
+/** یک سطر قابل‌زدن با شکلک، عنوان و فلش */
+@Composable
+private fun ActionRow(icon: String, title: String, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled) { onClick() }
+            .padding(horizontal = 4.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(icon, fontSize = 20.sp)
+        Spacer(Modifier.width(12.dp))
+        Text(
+            title,
+            fontSize = 15.sp,
+            modifier = Modifier.weight(1f),
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+        )
+        Text("‹", fontSize = 22.sp, color = MaterialTheme.colorScheme.outline)
     }
 }

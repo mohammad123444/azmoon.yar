@@ -78,6 +78,8 @@ object SessionLogic {
             ?.exams?.firstOrNull { it.chapter == s.chapter && it.title == s.title }
             ?: return null
         if (exam.isFileExam) return null
+        // آزمونِ تمام‌شده قابل ادامه نیست
+        if (s.finished) return null
         if (fingerprint(exam) != s.fingerprint) return null
         val n = s.order.size
         if (n == 0) return null

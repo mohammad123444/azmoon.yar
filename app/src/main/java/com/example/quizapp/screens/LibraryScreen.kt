@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -54,6 +55,7 @@ import com.example.quizapp.LibBook
 import com.example.quizapp.LibSaved
 import com.example.quizapp.LibraryConfig
 import com.example.quizapp.LibraryStore
+import com.example.quizapp.LibraryYears
 import com.example.quizapp.ui.theme.GreenPrimary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -71,7 +73,11 @@ private fun sizeText(bytes: Long): String = when {
  * و کتاب تا وقتی خودش حذف نکند روی گوشی می‌ماند (بدون اینترنت هم باز می‌شود).
  */
 @Composable
-fun LibraryScreen(onOpen: (id: String, title: String) -> Unit) {
+fun LibraryScreen(
+    year: String?,
+    onYearChange: (String?) -> Unit,
+    onOpen: (id: String, title: String) -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -142,31 +148,67 @@ fun LibraryScreen(onOpen: (id: String, title: String) -> Unit) {
             TextButton(onClick = { reloadKey += 1 }) { Text("🔄 تلاش دوباره") }
         }
 
-        // کتاب‌های فهرست (+ وضعیت دانلود)
         val savedById = saved.associateBy { it.id }
-        catalog.forEach { b ->
-            val s = savedById[b.id]
-            val p = progress[b.id]
-            BookCard(
-                title = b.title,
-                desc = b.desc,
-                info = sizeText(b.size),
-                saved = s != null,
-                hasUpdate = s != null && b.rev > s.rev,
-                progress = p,
-                onDownload = { download(b) },
-                onOpen = { onOpen(b.id, b.title) },
-                onDelete = { s?.let { toDelete = it } }
-            )
-        }
-
-        // کتاب‌های ذخیره‌شده‌ای که دیگر در فهرست نیستند هم می‌مانند
         val inCatalog = catalog.map { it.id }.toSet()
-        saved.filter { it.id !in inCatalog }.forEach { s ->
-            BookCard(
-                title = s.title, desc = "", info = "", saved = true, hasUpdate = false, progress = null,
-                onDownload = {}, onOpen = { onOpen(s.id, s.title) }, onDelete = { toDelete = s }
-            )
+        // کتاب‌های ذخیره‌شده‌ای که دیگر در فهرست نیستند هم می‌مانند؛ پایه‌شان از روی نام حدس زده می‌شود
+        val orphans = saved.filter { it.id !in inCatalog }
+        val yearOfOrphan = { t: LibSaved -> LibraryYears.of("", t.title, "") }
+        val years = LibraryYears.sorted(catalog.map { it.year } + orphans.map(yearOfOrphan))
+        val chosen = year?.takeIf { it in years || years.isEmpty() }
+
+        if (chosen == null && years.isNotEmpty()) {
+            // اول سال تحصیلی پرسیده می‌شود؛ بعد کتاب‌های همان سال می‌آید
+            Text("کدام سال تحصیلی؟", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text("پایه‌تان را انتخاب کنید تا کتاب‌های همان سال نشان داده شود.", color = Color.Gray, fontSize = 13.sp)
+            Spacer(Modifier.height(10.dp))
+            years.forEach { y ->
+                val n = catalog.count { it.year == y } + orphans.count { yearOfOrphan(it) == y }
+                YearCard(
+                    label = if (y == LibraryYears.OTHER) y else "پایهٔ $y",
+                    count = n,
+                    onClick = { onYearChange(y) }
+                )
+            }
+        } else {
+            if (chosen != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (chosen == LibraryYears.OTHER) "سال تحصیلی: سایر" else "سال تحصیلی: $chosen",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedButton(onClick = { onYearChange(null) }) { Text("🔄 تغییر سال") }
+                }
+            }
+
+            // کتاب‌های فهرست (+ وضعیت دانلود)
+            catalog.filter { chosen == null || it.year == chosen }.forEach { b ->
+                val s = savedById[b.id]
+                val p = progress[b.id]
+                BookCard(
+                    title = b.title,
+                    desc = b.desc,
+                    info = sizeText(b.size),
+                    saved = s != null,
+                    hasUpdate = s != null && b.rev > s.rev,
+                    progress = p,
+                    onDownload = { download(b) },
+                    onOpen = { onOpen(b.id, b.title) },
+                    onDelete = { s?.let { toDelete = it } }
+                )
+            }
+
+            orphans.filter { chosen == null || yearOfOrphan(it) == chosen }.forEach { s ->
+                BookCard(
+                    title = s.title, desc = "", info = "", saved = true, hasUpdate = false, progress = null,
+                    onDownload = {}, onOpen = { onOpen(s.id, s.title) }, onDelete = { toDelete = s }
+                )
+            }
         }
 
         if (catalog.isEmpty() && saved.isEmpty() && LibraryConfig.CATALOG_URL.isNotBlank() && !loading && !offline) {
@@ -176,8 +218,8 @@ fun LibraryScreen(onOpen: (id: String, title: String) -> Unit) {
 
     toDelete?.let { s ->
         ConfirmDeleteDialog(
-            title = "حذف کتاب",
-            message = "«${s.title}» از گوشی پاک شود؟ هر وقت بخواهید می‌توانید دوباره دانلود کنید.",
+            title = "آیا مطمئن هستید؟",
+            message = "کتاب «${s.title}» از گوشی پاک می‌شود. هر وقت بخواهید می‌توانید دوباره دانلودش کنید.",
             onConfirm = {
                 LibraryStore.delete(context, s.id)
                 saved = LibraryStore.saved(context)
@@ -185,6 +227,26 @@ fun LibraryScreen(onOpen: (id: String, title: String) -> Unit) {
             },
             onDismiss = { toDelete = null }
         )
+    }
+}
+
+@Composable
+private fun YearCard(label: String, count: Int, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("🎓", fontSize = 22.sp)
+            Spacer(Modifier.width(12.dp))
+            Text(label, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Text("$count کتاب", color = Color.Gray, fontSize = 13.sp)
+            Spacer(Modifier.width(8.dp))
+            Text("‹", fontSize = 24.sp, color = MaterialTheme.colorScheme.outline)
+        }
     }
 }
 

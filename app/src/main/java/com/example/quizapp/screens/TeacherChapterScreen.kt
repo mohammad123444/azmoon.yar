@@ -50,6 +50,7 @@ fun TeacherChapterScreen(
     onEditFile: (String?) -> Unit,
     onEditTest: (String?) -> Unit,
     onResults: (String) -> Unit,
+    onCreateHere: () -> Unit,
     onBookRenamed: (String) -> Unit,
     onChapterRenamed: (String) -> Unit,
     onBack: () -> Unit
@@ -58,7 +59,6 @@ fun TeacherChapterScreen(
     var shareTarget by remember { mutableStateOf<Exam?>(null) }
     var deleteTarget by remember { mutableStateOf<Exam?>(null) }
     var moveTarget by remember { mutableStateOf<Exam?>(null) }
-    var showNew by remember { mutableStateOf(exams.isEmpty()) }
     var moreFor by remember { mutableStateOf<String?>(null) }
     var renameBookOpen by remember { mutableStateOf(false) }
     var renameChapterOpen by remember { mutableStateOf(false) }
@@ -80,34 +80,14 @@ fun TeacherChapterScreen(
         )
         Spacer(Modifier.height(12.dp))
 
-        // ساخت آزمون جدید: نوع آزمون را انتخاب کنید
-        ActionCard(
-            icon = if (showNew) "➖" else "➕",
-            title = "ساخت آزمون جدید",
-            desc = "نوع آزمون را انتخاب کنید",
-            onClick = { showNew = !showNew },
-            primary = true
-        )
-        if (showNew) {
-            Spacer(Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionCard(
-                    "📝", "سوال‌ها و پاسخ‌ها یکجا",
-                    "سوال‌ها، پاسخ‌ها و تحلیل را بچسبانید",
-                    { onEdit(null) }
-                )
-                ActionCard(
-                    "☑️", "آزمون تستی (گزینه‌به‌گزینه)",
-                    "سوال با چهار گزینه و گزینهٔ درست",
-                    { onEditTest(null) }
-                )
-                ActionCard(
-                    "📎", "آزمون از PDF یا عکس",
-                    "سوال‌ها را از فایل بگیرید",
-                    { onEditFile(null) }
-                )
-            }
+        // ساخت آزمون جدید به صفحهٔ «دریافت آزمون» رفته است (اولین گزینه)
+        if (exams.isEmpty()) {
+            Text("هنوز آزمونی در این فصل نیست.", color = MaterialTheme.colorScheme.outline, fontSize = 13.sp)
         }
+        OutlinedButton(
+            onClick = onCreateHere,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        ) { Text("✍️ ساخت آزمون جدید در این فصل (در «دریافت آزمون»)") }
 
         groupExams(exams).forEach { (groupTitle, group) ->
             SectionLabel(groupTitle, group.size)

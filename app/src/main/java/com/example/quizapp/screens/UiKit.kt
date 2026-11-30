@@ -254,8 +254,11 @@ fun ItemCard(
     onClick: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    collapsible: Boolean = false,
     footer: (@Composable ColumnScope.() -> Unit)? = null
 ) {
+    // collapsible: توضیح (مثل تعداد آزمون) و نوار دکمه‌ها (▲ ▼ ویرایش حذف) پشت یک فلش تاشو هستند
+    var expanded by remember { mutableStateOf(false) }
     val shape = MaterialTheme.shapes.medium
     val clickMod = if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier
     Card(
@@ -275,7 +278,7 @@ fun ItemCard(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                    if (!subtitle.isNullOrBlank()) {
+                    if (!subtitle.isNullOrBlank() && (!collapsible || expanded)) {
                         Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, maxLines = 2)
                     }
                     if (chips.isNotEmpty()) {
@@ -284,9 +287,24 @@ fun ItemCard(
                     }
                 }
                 if (trailing != null) trailing()
-                else if (onClick != null) Text("‹", fontSize = 26.sp, color = MaterialTheme.colorScheme.outline)
+                else if (collapsible) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable { expanded = !expanded },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            if (expanded) "⌃" else "⌄",
+                            fontSize = 20.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else if (onClick != null) Text("‹", fontSize = 26.sp, color = MaterialTheme.colorScheme.outline)
             }
-            if (footer != null) footer()
+            if (footer != null && (!collapsible || expanded)) footer()
         }
     }
 }

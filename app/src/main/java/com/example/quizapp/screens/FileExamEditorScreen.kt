@@ -298,6 +298,7 @@ private fun rememberFileList(key: Any?, initial: List<String>, slot: String): Sn
 private fun FileList(files: MutableList<String>) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var removeIndex by remember { mutableStateOf<Int?>(null) }
     files.forEachIndexed { i, name ->
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -329,8 +330,19 @@ private fun FileList(files: MutableList<String>) {
                 },
                 enabled = i < files.lastIndex
             ) { Text("▼") }
-            TextButton(onClick = { files.removeAt(i) }) { Text("✕", color = Color(0xFFC62828)) }
+            TextButton(onClick = { removeIndex = i }) { Text("✕", color = Color(0xFFC62828)) }
         }
+    }
+    removeIndex?.let { idx ->
+        ConfirmDeleteDialog(
+            title = "آیا مطمئن هستید؟",
+            message = "این فایل از فهرست حذف می‌شود.",
+            onConfirm = {
+                if (idx in files.indices) files.removeAt(idx)
+                removeIndex = null
+            },
+            onDismiss = { removeIndex = null }
+        )
     }
     Spacer(Modifier.height(4.dp))
 }

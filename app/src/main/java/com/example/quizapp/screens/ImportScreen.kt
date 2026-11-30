@@ -6,7 +6,15 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import com.example.quizapp.ExamStore
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,6 +77,11 @@ private const val IMPORT_FAILED =
 @Composable
 fun ImportScreen(
     initialText: String = "",
+    books: List<Book> = emptyList(),
+    onBooksChange: (List<Book>) -> Unit = {},
+    presetBook: String = "",
+    presetChapter: String = "",
+    onCreate: (kind: Int, book: String, chapter: String) -> Unit = { _, _, _ -> },
     onImported: (SharedExam) -> Unit,
     onOpenSearch: () -> Unit
 ) {
@@ -184,6 +197,16 @@ fun ImportScreen(
             Spacer(Modifier.height(14.dp))
         }
 
+        // اولین گزینه: ساخت آزمون جدید (کتاب و فصل را انتخاب می‌کنید و نوع آزمون را)
+        CreateExamCard(
+            books = books,
+            onBooksChange = onBooksChange,
+            presetBook = presetBook,
+            presetChapter = presetChapter,
+            onCreate = onCreate
+        )
+        Spacer(Modifier.height(10.dp))
+
         if (OnlineApi.configured) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -236,6 +259,156 @@ fun ImportScreen(
             onClick = onOpenSearch
         )
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** ساخت آزمون جدید: انتخاب (یا ساختن) کتاب و فصل، بعد نوع آزمون */
+@Composable
+private fun CreateExamCard(
+    books: List<Book>,
+    onBooksChange: (List<Book>) -> Unit,
+    presetBook: String,
+    presetChapter: String,
+    onCreate: (kind: Int, book: String, chapter: String) -> Unit
+) {
+    val context = LocalContext.current
+    var open by rememberSaveable { mutableStateOf(presetBook.isNotBlank()) }
+    var selBook by rememberSaveable { mutableStateOf(presetBook) }
+    var selChapter by rememberSaveable { mutableStateOf(presetChapter) }
+
+    // کتاب یا فصلِ انتخاب‌شده اگر پاک شده باشد، انتخاب خالی حساب می‌شود
+    val book = books.firstOrNull { it.name == selBook }
+    val chapters = book?.allChapters.orEmpty()
+    val curBook = book?.name.orEmpty()
+    val curChapter = selChapter.takeIf { it in chapters }.orEmpty()
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { open = !open },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("✍️ ساخت آزمون جدید", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(if (open) "⌃" else "⌄", fontSize = 22.sp)
+            }
+            if (open) {
+                Spacer(Modifier.height(10.dp))
+                NamePicker(
+                    label = "کتاب",
+                    selected = curBook,
+                    options = books.map { it.name },
+                    newLabel = "نام کتاب تازه (مثلاً عربی هفتم)",
+                    onSelect = { selBook = it; selChapter = "" },
+                    onAdd = { name ->
+                        if (books.any { it.name == name }) {
+                            Toast.makeText(context, "این کتاب قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
+                        } else {
+                            onBooksChange(ExamStore.addBook(books, name))
+                            selBook = name
+                            selChapter = ""
+                        }
+                    }
+                )
+                if (curBook.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    NamePicker(
+                        label = "فصل",
+                        selected = curChapter,
+                        options = chapters,
+                        newLabel = "نام فصل تازه (مثلاً فصل ۱)",
+                        onSelect = { selChapter = it },
+                        onAdd = { name ->
+                            if (name in chapters) {
+                                Toast.makeText(context, "این فصل قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
+                            } else {
+                                onBooksChange(ExamStore.addChapter(books, curBook, name))
+                                selChapter = name
+                            }
+                        }
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                if (curBook.isEmpty() || curChapter.isEmpty()) {
+                    Text("اول کتاب و فصل را انتخاب کنید (یا تازه بسازید).", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ActionCard("📝", "سوال‌ها و پاسخ‌ها یکجا", "سوال‌ها، پاسخ‌ها و تحلیل را بچسبانید", { onCreate(0, curBook, curChapter) })
+                        ActionCard("☑️", "آزمون تستی (گزینه‌به‌گزینه)", "سوال با چهار گزینه و گزینهٔ درست", { onCreate(1, curBook, curChapter) })
+                        ActionCard("📎", "آزمون از PDF یا عکس", "سوال‌ها را از فایل بگیرید", { onCreate(2, curBook, curChapter) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** انتخابگر ساده: دکمه‌ای که فهرست گزینه‌ها را باز می‌کند + افزودن نام تازه */
+@Composable
+private fun NamePicker(
+    label: String,
+    selected: String,
+    options: List<String>,
+    newLabel: String,
+    onSelect: (String) -> Unit,
+    onAdd: (String) -> Unit
+) {
+    var open by rememberSaveable(label) { mutableStateOf(selected.isEmpty()) }
+    var newText by rememberSaveable(label) { mutableStateOf("") }
+    OutlinedButton(
+        onClick = { open = !open },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Text(
+            if (selected.isEmpty()) "انتخاب $label" else "$label: $selected",
+            modifier = Modifier.weight(1f),
+            maxLines = 1
+        )
+        Text(if (open) "⌃" else "⌄")
+    }
+    if (open) {
+        Spacer(Modifier.height(6.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(modifier = Modifier.padding(8.dp)) {
+                options.forEach { opt ->
+                    val on = opt == selected
+                    TextButton(
+                        onClick = { onSelect(opt); open = false },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            (if (on) "✓ " else "") + opt,
+                            modifier = Modifier.weight(1f),
+                            fontWeight = if (on) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = newText,
+                        onValueChange = { newText = it },
+                        label = { Text(newLabel, fontSize = 12.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            val n = newText.trim()
+                            if (n.isNotEmpty()) { onAdd(n); newText = ""; open = false }
+                        },
+                        enabled = newText.isNotBlank()
+                    ) { Text("➕") }
+                }
+            }
+        }
     }
 }
 

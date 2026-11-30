@@ -12,6 +12,9 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -164,7 +167,7 @@ class MainActivity : ComponentActivity() {
 sealed interface Screen {
     object Home : Screen
     object Settings : Screen
-    data class Import(val prefill: String = "") : Screen
+    data class Import(val prefill: String = "", val book: String = "", val chapter: String = "") : Screen
     object Teacher : Screen
     object Online : Screen
     object Search : Screen
@@ -203,7 +206,7 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
             is Screen.Search -> arrayListOf("search")
             is Screen.Library -> arrayListOf("library")
             is Screen.LibraryBook -> arrayListOf("libbook", s.id, s.title)
-            is Screen.Import -> arrayListOf("import", if (s.prefill.length <= MAX_SAVED_PREFILL) s.prefill else "")
+            is Screen.Import -> arrayListOf("import", if (s.prefill.length <= MAX_SAVED_PREFILL) s.prefill else "", s.book, s.chapter)
             is Screen.StudentBook -> arrayListOf("sbook", s.bookName)
             is Screen.StudentChapter -> arrayListOf("schap", s.bookName, s.chapter)
             is Screen.Setup -> arrayListOf("setup", s.bookName, s.exam.chapter, s.exam.title)
@@ -233,7 +236,7 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
                 "search" -> Screen.Search
                 "library" -> Screen.Library
                 "libbook" -> Screen.LibraryBook(l[1], l[2])
-                "import" -> Screen.Import(l.getOrElse(1) { "" })
+                "import" -> Screen.Import(l.getOrElse(1) { "" }, l.getOrElse(2) { "" }, l.getOrElse(3) { "" })
                 "sbook" -> Screen.StudentBook(l[1])
                 "schap" -> Screen.StudentChapter(l[1], l[2])
                 "setup" -> exam(l[1], l[2], l[3])?.let { Screen.Setup(l[1], it) } ?: Screen.StudentChapter(l[1], l[2])
@@ -256,30 +259,33 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
 
 @Composable
 private fun AppHeader(onSettings: () -> Unit) {
+    // نام برنامه در یک گوشه و دکمهٔ تنظیمات در گوشهٔ مقابل
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Spacer(Modifier.width(48.dp))
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_app_logo),
-                contentDescription = null,
-                modifier = Modifier.size(32.dp)
-            )
-            Spacer(Modifier.width(8.dp))
-            Text("آزمون‌یار", style = MaterialTheme.typography.titleLarge)
-        }
-        TextButton(onClick = onSettings, modifier = Modifier.width(48.dp), contentPadding = PaddingValues(0.dp)) {
-            Text("⚙️", fontSize = 22.sp)
-        }
+        Image(
+            painter = painterResource(id = R.drawable.ic_app_logo),
+            contentDescription = null,
+            modifier = Modifier.size(32.dp)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            "آزمون‌یار",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f)
+        )
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { onSettings() },
+            contentAlignment = Alignment.Center
+        ) { Text("⚙️", fontSize = 20.sp) }
     }
     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
 }
@@ -334,6 +340,8 @@ fun AppRoot(
     var sessionVersion by remember { mutableIntStateOf(0) }
     // صفحهٔ «انتخاب صفحه‌ها» با دکمهٔ برگشت به همان جایی برمی‌گردد که از آن آمده (جستجو یا دریافت آزمون)
     var onlineParent by remember { mutableStateOf<Screen>(Screen.Import()) }
+    // سال تحصیلی انتخاب‌شده در کتابخانه؛ هر بار که تب کتابخانه زده می‌شود دوباره پرسیده می‌شود
+    var libraryYear by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun updateBooks(newBooks: List<Book>) {
         ExamStore.save(context, newBooks)
@@ -584,6 +592,17 @@ fun AppRoot(
                     )
                     is Screen.Import -> ImportScreen(
                         initialText = s.prefill,
+                        books = books,
+                        onBooksChange = { updateBooks(it) },
+                        presetBook = s.book,
+                        presetChapter = s.chapter,
+                        onCreate = { kind, book, chapter ->
+                            screen = when (kind) {
+                                1 -> Screen.TestEditor(book, chapter, null)
+                                2 -> Screen.FileExamEditor(book, chapter, null)
+                                else -> Screen.ExamEditor(book, chapter, null)
+                            }
+                        },
                         onImported = { shared -> requestImport(shared) },
                         onOpenSearch = { screen = Screen.Search }
                     )
@@ -596,6 +615,8 @@ fun AppRoot(
                         onBack = { screen = Screen.Import() }
                     )
                     is Screen.Library -> LibraryScreen(
+                        year = libraryYear,
+                        onYearChange = { libraryYear = it },
                         onOpen = { id, title -> screen = Screen.LibraryBook(id, title) }
                     )
                     is Screen.LibraryBook -> LibraryBookScreen(
@@ -631,6 +652,7 @@ fun AppRoot(
                         onEditFile = { key -> screen = Screen.FileExamEditor(s.bookName, s.chapter, key) },
                         onEditTest = { key -> screen = Screen.TestEditor(s.bookName, s.chapter, key) },
                         onResults = { key -> screen = Screen.TeacherResults(s.bookName, s.chapter, key) },
+                        onCreateHere = { screen = Screen.Import("", s.bookName, s.chapter) },
                         onBookRenamed = { screen = Screen.TeacherChapter(it, s.chapter) },
                         onChapterRenamed = { screen = Screen.TeacherChapter(s.bookName, it) },
                         onBack = { screen = Screen.TeacherBook(s.bookName) }
@@ -671,7 +693,11 @@ fun AppRoot(
                 }
             }
             if (showChrome && !keyboardOpen) {
-                BottomTabs(screen = screen, onGo = { screen = it })
+                BottomTabs(screen = screen, onGo = {
+                    // با هر بار رفتن به کتابخانه، سال تحصیلی دوباره پرسیده می‌شود
+                    if (it is Screen.Library) libraryYear = null
+                    screen = it
+                })
             }
         }
     }

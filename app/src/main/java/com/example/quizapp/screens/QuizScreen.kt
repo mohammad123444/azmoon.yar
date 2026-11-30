@@ -117,11 +117,17 @@ fun QuizScreen(
         )
     )
     LaunchedEffect(index, finished, results.toMap()) {
-        if (!discarded && total > 0) onSave(snapshot.value.copy(updatedAt = System.currentTimeMillis()))
+        if (!discarded && total > 0) {
+            // آزمونِ تمام‌شده دیگر «نیمه‌تمام» نیست؛ ذخیره نمی‌شود و وضعیتش پاک می‌شود
+            if (snapshot.value.finished) onClear() else onSave(snapshot.value.copy(updatedAt = System.currentTimeMillis()))
+        }
     }
     DisposableEffect(Unit) {
         onDispose {
-            if (!discarded && total > 0) onSave(snapshot.value.copy(updatedAt = System.currentTimeMillis()))
+            if (!discarded && total > 0) {
+            // آزمونِ تمام‌شده دیگر «نیمه‌تمام» نیست؛ ذخیره نمی‌شود و وضعیتش پاک می‌شود
+            if (snapshot.value.finished) onClear() else onSave(snapshot.value.copy(updatedAt = System.currentTimeMillis()))
+        }
         }
     }
 

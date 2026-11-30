@@ -114,6 +114,7 @@ fun TeacherScreen(
                 title = book.name,
                 subtitle = "${book.exams.size} آزمون",
                 onClick = { onOpenBook(book.name) },
+                collapsible = true,
                 footer = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = {
