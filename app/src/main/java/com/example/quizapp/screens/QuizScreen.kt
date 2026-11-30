@@ -56,7 +56,7 @@ private val AnalysisBg = Color(0xFFE3F2FD)
 private val AnalysisText = Color(0xFF0D47A1)
 
 /**
- * هر سوال در یک صفحه. پایین: «پاسخ» ← «صحیح گفتم / اشتباه گفتم» ← «سوال بعدی».
+ * هر سوال در یک صفحه. پایین: «پاسخ» ← «صحیح / اشتباه» ← «سوال بعدی».
  * تا پاسخ دیده و یکی از دو گزینه انتخاب نشود، سوال بعدی باز نمی‌شود.
  * سوال‌ها در هر شروع و شروع مجدد به‌صورت تصادفی انتخاب می‌شوند (هر سوال همراه پاسخ خودش جابه‌جا می‌شود).
  */
@@ -92,7 +92,7 @@ fun QuizScreen(
     var finished by remember(exam, count, attempt) { mutableStateOf(startResume?.finished ?: false) }
     var reviewing by remember(exam, count, attempt) { mutableStateOf(false) }
     var analysisFor by remember(exam, count, attempt) { mutableStateOf<Int?>(null) }
-    // نتیجهٔ هر سوال: true = صحیح گفتم، false = اشتباه گفتم
+    // نتیجهٔ هر سوال: true = صحیح، false = اشتباه
     val results = remember(exam, count, attempt) {
         mutableStateMapOf<Int, Boolean>().also { m -> startResume?.let { m.putAll(it.marks) } }
     }
@@ -253,86 +253,50 @@ fun QuizScreen(
             }
         }
 
-        Spacer(Modifier.height(12.dp))
-
-        // دکمهٔ پاسخ
-        Button(
-            onClick = { showAnswer = true },
-            enabled = !showAnswer,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = GreenPrimary,
-                contentColor = Color.White,
-                disabledContainerColor = Color(0xFFBDBDBD),
-                disabledContentColor = Color(0xFF616161)
-            )
-        ) {
-            Text("پاسخ", fontSize = 18.sp)
-        }
-
-        // دو دکمهٔ جدید: بعد از دیدن پاسخ باز می‌شوند
-        if (showAnswer) {
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(
-                    onClick = { results[current] = true },
-                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (graded == false) Color(0xFFE0E0E0) else GreenPrimary,
-                        contentColor = if (graded == false) Color(0xFF757575) else Color.White
-                    )
-                ) {
-                    Text("✅ صحیح گفتم", fontSize = 15.sp)
-                }
-                Button(
-                    onClick = { results[current] = false },
-                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (graded == true) Color(0xFFE0E0E0) else RedWrong,
-                        contentColor = if (graded == true) Color(0xFF757575) else Color.White
-                    )
-                ) {
-                    Text("❌ اشتباه گفتم", fontSize = 15.sp)
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        // سوال بعدی: فقط بعد از دیدن پاسخ و انتخاب «صحیح/اشتباه گفتم» فعال می‌شود
-        Button(
-            onClick = {
-                if (isLast) {
-                    finished = true
-                } else {
-                    index = current + 1
-                    showAnswer = false
-                    analysisFor = null
-                }
-            },
-            enabled = canGoNext,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = BlueSecondary,
-                contentColor = Color.Black,
-                disabledContainerColor = Color(0xFFE0E0E0),
-                disabledContentColor = Color(0xFF9E9E9E)
-            )
-        ) {
-            Text(if (isLast) "پایان آزمون" else "سوال بعدی", fontSize = 18.sp)
-        }
+        Spacer(Modifier.height(8.dp))
         if (!canGoNext) {
-            Spacer(Modifier.height(6.dp))
             Text(
-                "برای رفتن به مرحلهٔ بعد، «پاسخ» را بزنید و بعد «صحیح گفتم» یا «اشتباه گفتم» را انتخاب کنید.",
+                "اول «پاسخ» را بزنید، بعد «صحیح» یا «اشتباه» را انتخاب کنید.",
                 color = Color.Gray,
                 fontSize = 12.sp,
-                lineHeight = 18.sp
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
             )
+            Spacer(Modifier.height(4.dp))
+        }
+
+        // نوار پایین: دو ردیف دکمهٔ کوچک
+        BottomBar {
+            BarRow {
+                BarButton("👁 پاسخ", onClick = { showAnswer = true }, enabled = !showAnswer)
+                BarButton(
+                    if (graded == true) "✔ صحیح" else "صحیح",
+                    onClick = { results[current] = true },
+                    kind = if (graded == false) BarKind.Muted else BarKind.Primary,
+                    enabled = showAnswer
+                )
+                BarButton(
+                    if (graded == false) "✔ اشتباه" else "اشتباه",
+                    onClick = { results[current] = false },
+                    kind = if (graded == true) BarKind.Muted else BarKind.Danger,
+                    enabled = showAnswer
+                )
+            }
+            BarRow {
+                BarButton(
+                    if (isLast) "پایان آزمون" else "سوال بعدی ←",
+                    onClick = {
+                        if (isLast) {
+                            finished = true
+                        } else {
+                            index = current + 1
+                            showAnswer = false
+                            analysisFor = null
+                        }
+                    },
+                    kind = BarKind.Info,
+                    enabled = canGoNext
+                )
+            }
         }
     }
 }
@@ -348,67 +312,56 @@ private fun QuizResult(
 ) {
     val percent = if (total == 0) 0 else correct * 100 / total
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text("پایان آزمون 🎉", style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(24.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = GreenLight)
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Text("پایان آزمون 🎉", style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(24.dp))
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = GreenLight)
             ) {
-                Text("✅ تعداد «صحیح گفتم»", color = GreenDark, fontSize = 16.sp)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "$correct از $total",
-                    color = GreenDark,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(6.dp))
-                Text("$percent٪", color = GreenDark, fontSize = 18.sp)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("✅ تعداد صحیح", color = GreenDark, fontSize = 16.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "$correct از $total",
+                        color = GreenDark,
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text("$percent٪", color = GreenDark, fontSize = 18.sp)
+                }
             }
+            Spacer(Modifier.height(16.dp))
+            Text("❌ اشتباه: $wrong", fontSize = 16.sp)
         }
-        Spacer(Modifier.height(16.dp))
-        Text("❌ اشتباه گفتم: $wrong", fontSize = 16.sp)
-        Spacer(Modifier.height(28.dp))
 
-        Button(
-            onClick = onReview,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = BlueSecondary, contentColor = Color.Black)
-        ) {
-            Text("📋 مرور سوال‌ها و پاسخ‌ها", fontSize = 17.sp)
-        }
-        Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = onRetry,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-        ) {
-            Text("🔁 شروع مجدد (سوال‌های تصادفی)", fontSize = 17.sp)
-        }
-        Spacer(Modifier.height(12.dp))
-        OutlinedButton(
-            onClick = onFinish,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-        ) {
-            Text("بازگشت", fontSize = 18.sp)
+        Spacer(Modifier.height(8.dp))
+        BottomBar {
+            BarRow {
+                BarButton("📋 مرور", onClick = onReview, kind = BarKind.Info)
+                BarButton("🔁 شروع مجدد", onClick = onRetry)
+            }
+            BarRow {
+                BarButton("بازگشت", onClick = onFinish, kind = BarKind.Outline)
+            }
         }
     }
 }
 
-/** مرور بعد از آزمون: سوال‌ها و پاسخ‌های «صحیح گفتم» و «اشتباه گفتم» یکجا (لیست تنبل: فقط موارد دیده‌شده ساخته می‌شوند) */
+/** مرور بعد از آزمون: سوال‌ها و پاسخ‌های «صحیح» و «اشتباه» یکجا (لیست تنبل: فقط موارد دیده‌شده ساخته می‌شوند) */
 @Composable
 private fun QuizReview(
     questions: List<Question>,
@@ -421,42 +374,19 @@ private fun QuizReview(
     val wrongIdx = questions.indices.filter { results[it] == false }
     val labels = listOf(
         "همه (${questions.size})",
-        "✅ صحیح (${correctIdx.size})",
-        "❌ اشتباه (${wrongIdx.size})"
+        "صحیح (${correctIdx.size})",
+        "اشتباه (${wrongIdx.size})"
     )
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        TextButton(onClick = onBack) { Text("→ بازگشت به نتیجه") }
         Text("مرور آزمون", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            labels.forEachIndexed { i, label ->
-                if (i == filter) {
-                    Button(
-                        onClick = { filter = i },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)
-                    ) { Text(label, fontSize = 13.sp, maxLines = 1) }
-                } else {
-                    OutlinedButton(
-                        onClick = { filter = i },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)
-                    ) { Text(label, fontSize = 13.sp, maxLines = 1) }
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
         LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (filter != 2) {
                 item {
                     Text(
-                        "✅ صحیح گفتم (${correctIdx.size})",
+                        "✅ صحیح (${correctIdx.size})",
                         color = GreenDark,
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp,
@@ -475,7 +405,7 @@ private fun QuizReview(
             if (filter != 1) {
                 item {
                     Text(
-                        "❌ اشتباه گفتم (${wrongIdx.size})",
+                        "❌ اشتباه (${wrongIdx.size})",
                         color = RedWrong,
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp,
@@ -489,6 +419,14 @@ private fun QuizReview(
                     ReviewCard(i + 1, questions[i], RedLight, RedWrong)
                     Spacer(Modifier.height(8.dp))
                 }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        BottomBar {
+            BarSegments(labels = labels, selected = filter, onSelect = { filter = it })
+            BarRow {
+                BarButton("→ بازگشت به نتیجه", onClick = onBack, kind = BarKind.Outline)
             }
         }
     }

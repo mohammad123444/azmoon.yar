@@ -64,8 +64,8 @@ private val FileAnalysisText = Color(0xFF0D47A1)
 
 /**
  * آزمون با فایل سوال (PDF / عکس):
- *  - پاسخ به‌صورت فایل: یک دکمه برای رفتن به پاسخ‌نامه و برگشت (بدون دکمه‌های صحیح/اشتباه گفتم)
- *  - پاسخ نوشتاری: دکمهٔ «پاسخ» ← شمارهٔ سوال ← نمایش پاسخ همان سوال (+ صحیح/اشتباه گفتم)
+ *  - پاسخ به‌صورت فایل: یک دکمه برای رفتن به پاسخ‌نامه و برگشت (بدون دکمه‌های صحیح/اشتباه)
+ *  - پاسخ نوشتاری: دکمهٔ «پاسخ» ← شمارهٔ سوال ← نمایش پاسخ همان سوال (+ صحیح/اشتباه)
  */
 @Composable
 fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
@@ -129,33 +129,6 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
             state = if (showingAnswers) answerViewer else questionViewer
         )
 
-        // شماره‌های گرد: به تعداد پاسخ‌ها؛ با لمس هر شماره، پاسخش نمایش داده می‌شود
-        if (gridOpen && shown == null && hasWritten && !showingAnswers) {
-            run {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("شمارهٔ سوال را لمس کنید", color = Color.Gray, fontSize = 13.sp)
-                        TextButton(onClick = {
-                            gridOpen = false
-                            shown = null
-                        }) { Text("✕", color = Color.Gray) }
-                    }
-                    Column(modifier = Modifier.heightIn(max = 140.dp).verticalScroll(rememberScrollState())) {
-                        NumberGrid(
-                            numbers = exam.questions.indices.filter { exam.questions[it].a.isNotBlank() }.map { it + 1 },
-                            selected = shown,
-                            results = results,
-                            onPick = { shown = if (shown == it) null else it }
-                        )
-                    }
-                }
-            }
-        }
-
         // پاسخ نوشتاریِ سوالِ انتخاب‌شده
         val n = shown
         if (n != null && hasWritten && gridOpen && !showingAnswers) {
@@ -207,63 +180,63 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
                         ) {
                             Button(
                                 onClick = { results[n] = true },
-                                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (graded == false) Color(0xFFE0E0E0) else GreenPrimary,
                                     contentColor = if (graded == false) Color(0xFF757575) else Color.White
                                 )
-                            ) { Text("✅ صحیح گفتم", fontSize = 14.sp) }
+                            ) { Text(if (graded == true) "✔ صحیح" else "صحیح", fontSize = 14.sp) }
                             Button(
                                 onClick = { results[n] = false },
-                                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (graded == true) Color(0xFFE0E0E0) else FileRed,
                                     contentColor = if (graded == true) Color(0xFF757575) else Color.White
                                 )
-                            ) { Text("❌ اشتباه گفتم", fontSize = 14.sp) }
+                            ) { Text(if (graded == false) "✔ اشتباه" else "اشتباه", fontSize = 14.sp) }
                         }
                     }
                 }
             }
         }
 
-        // نوار دکمه‌ها
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (hasAnswerFiles) {
-                Button(
-                    onClick = { showingAnswers = !showingAnswers },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (showingAnswers) BlueSecondary else GreenPrimary,
-                        contentColor = if (showingAnswers) Color.Black else Color.White
+        // نوار پایین: شماره‌ها (حداکثر دو ردیف) + یک ردیف دکمه‌های کوچک
+        if (hasAnswerFiles || hasWritten) BottomBar(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+            if (gridOpen && shown == null && hasWritten && !showingAnswers) {
+                Column(modifier = Modifier.heightIn(max = 78.dp).verticalScroll(rememberScrollState())) {
+                    NumberGrid(
+                        numbers = exam.questions.indices.filter { exam.questions[it].a.isNotBlank() }.map { it + 1 },
+                        selected = shown,
+                        results = results,
+                        onPick = { shown = if (shown == it) null else it }
                     )
-                ) {
-                    Text(if (showingAnswers) "📝 بازگشت به سوال‌ها" else "✅ مشاهدهٔ پاسخ‌نامه", fontSize = 15.sp)
                 }
             }
-            if (hasWritten) {
-                if (!showingAnswers) {
-                    Button(
-                        onClick = {
-                            // پاسخ باز است ← برگشت به شماره‌ها؛ وگرنه باز/بسته کردن پنل شماره‌ها
-                            if (shown != null) {
-                                shown = null
-                                gridOpen = true
-                            } else {
-                                gridOpen = !gridOpen
-                            }
-                        },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                    ) { Text("🔢 پاسخ", fontSize = 15.sp) }
+            BarRow {
+                if (hasAnswerFiles) {
+                    BarButton(
+                        if (showingAnswers) "📝 سوال‌ها" else "📄 پاسخ‌نامه",
+                        onClick = { showingAnswers = !showingAnswers },
+                        kind = if (showingAnswers) BarKind.Info else BarKind.Primary
+                    )
                 }
-                OutlinedButton(
-                    onClick = { finishDialog = true },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) { Text("🏁 پایان", fontSize = 14.sp) }
+                if (hasWritten) {
+                    if (!showingAnswers) {
+                        BarButton(
+                            "🔢 پاسخ‌ها",
+                            onClick = {
+                                // پاسخ باز است ← برگشت به شماره‌ها؛ وگرنه باز/بسته کردن پنل شماره‌ها
+                                if (shown != null) {
+                                    shown = null
+                                    gridOpen = true
+                                } else {
+                                    gridOpen = !gridOpen
+                                }
+                            }
+                        )
+                    }
+                    BarButton("🏁 پایان", onClick = { finishDialog = true }, kind = BarKind.Outline)
+                }
             }
         }
     }
@@ -277,14 +250,14 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
             title = { Text("نتیجهٔ آزمون") },
             text = {
                 Column {
-                    Text("✅ صحیح گفتم: ${correct.size}", fontWeight = FontWeight.Bold)
+                    Text("✅ صحیح: ${correct.size}", fontWeight = FontWeight.Bold)
                     if (correct.isNotEmpty()) Text("سوال‌های " + correct.joinToString("، "), fontSize = 13.sp, color = Color.Gray)
                     Spacer(Modifier.height(8.dp))
-                    Text("❌ اشتباه گفتم: ${wrong.size}", fontWeight = FontWeight.Bold)
+                    Text("❌ اشتباه: ${wrong.size}", fontWeight = FontWeight.Bold)
                     if (wrong.isNotEmpty()) Text("سوال‌های " + wrong.joinToString("، "), fontSize = 13.sp, color = Color.Gray)
                     if (correct.isEmpty() && wrong.isEmpty()) {
                         Spacer(Modifier.height(8.dp))
-                        Text("هنوز برای هیچ سوالی «صحیح/اشتباه گفتم» را نزده‌اید.", fontSize = 13.sp, color = Color.Gray)
+                        Text("هنوز برای هیچ سوالی «صحیح» یا «اشتباه» را نزده‌اید.", fontSize = 13.sp, color = Color.Gray)
                     }
                 }
             },
@@ -294,7 +267,7 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
     }
 }
 
-/** دایره‌های شماره‌دار هم‌رنگ پاسخ؛ حلقهٔ سبز/قرمز یعنی «صحیح/اشتباه گفتم» زده شده */
+/** دایره‌های شماره‌دار هم‌رنگ پاسخ؛ حلقهٔ سبز/قرمز یعنی «صحیح» یا «اشتباه» زده شده */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NumberGrid(
@@ -304,8 +277,8 @@ private fun NumberGrid(
     onPick: (Int) -> Unit
 ) {
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         numbers.forEach { n ->
             val isSel = selected == n
@@ -316,7 +289,7 @@ private fun NumberGrid(
             }
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .background(if (isSel) GreenPrimary else GreenLight)
                     .border(2.dp, ring, CircleShape)
@@ -327,235 +300,8 @@ private fun NumberGrid(
                     n.toString(),
                     color = if (isSel) Color.White else GreenDark,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
+                    fontSize = 13.sp
                 )
-            }
-        }
-    }
-}
-
-
-/**
- * ارسال بخشی از فایل‌های آزمون: از صفحهٔ … تا صفحهٔ … (یا کل فایل) به هر برنامه‌ای (تلگرام، ایتا، واتساپ و ...).
- * برای PDFهایی که از گوشی به برنامه آورده شده‌اند هم همین‌طور کار می‌کند.
- */
-@Composable
-fun SendPagesDialog(
-    files: List<String>, currentPage: Int, baseName: String, onDismiss: () -> Unit, dir: java.io.File? = null,
-    withPrompts: Boolean = false
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var total by remember { mutableStateOf(0) }
-    var loaded by remember { mutableStateOf(false) }
-    var from by remember { mutableStateOf("") }
-    var to by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    // پیام همراه فایل (فقط در کتابخانه): با تیک‌ها ساخته می‌شود و آخرین انتخاب‌ها یادآوری می‌شود
-    val prefs = remember { context.getSharedPreferences("library", android.content.Context.MODE_PRIVATE) }
-    var tickTest by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_test", false)) }
-    var tickEssay by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_essay", false)) }
-    var tickAnswers by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_answers", false)) }
-    var tickAnalysis by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_analysis", false)) }
-    var tickSummary by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_summary", false)) }
-    var countTest by remember { mutableStateOf(prefs.getString("p_ntest", "20") ?: "20") }
-    var countEssay by remember { mutableStateOf(prefs.getString("p_nessay", "10") ?: "10") }
-    var promptText by remember { mutableStateOf("") }
-
-    fun regen() {
-        if (!withPrompts) return
-        promptText = com.example.quizapp.ExamPrompts.build(
-            test = if (tickTest) (countTest.toIntOrNull() ?: 0) else 0,
-            essay = if (tickEssay) (countEssay.toIntOrNull() ?: 0) else 0,
-            answers = tickAnswers,
-            analysis = tickAnalysis,
-            summary = tickSummary
-        )
-        prefs.edit()
-            .putBoolean("p_test", tickTest).putBoolean("p_essay", tickEssay)
-            .putBoolean("p_answers", tickAnswers).putBoolean("p_analysis", tickAnalysis)
-            .putBoolean("p_summary", tickSummary)
-            .putString("p_ntest", countTest).putString("p_nessay", countEssay)
-            .apply()
-    }
-    LaunchedEffect(Unit) { regen() }
-
-    LaunchedEffect(files) {
-        total = countExamPages(context, files, dir)
-        if (total > 0) {
-            from = "1"
-            to = total.toString()
-        }
-        loaded = true
-    }
-
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("ارسال صفحه‌ها") },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                if (!loaded) {
-                    Text("در حال خواندن فایل...", color = Color.Gray)
-                } else if (total == 0) {
-                    Text("فایلی برای ارسال پیدا نشد.", color = Color.Gray)
-                } else {
-                    Text("این فایل $total صفحه دارد. فقط صفحه‌های از … تا … ساخته و فرستاده می‌شود.", fontSize = 14.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = from,
-                            onValueChange = { from = it.filter { c -> c.isDigit() }.take(5) },
-                            label = { Text("از صفحه") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = to,
-                            onValueChange = { to = it.filter { c -> c.isDigit() }.take(5) },
-                            label = { Text("تا صفحه") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    if (withPrompts) {
-                        Spacer(Modifier.height(10.dp))
-                        Text("پیام همراه فایل برای هوش مصنوعی", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Spacer(Modifier.height(4.dp))
-                        Text("سوال‌ها", fontSize = 13.sp, color = Color.Gray)
-                        TickRow("تستی (۴ گزینه‌ای)", tickTest, !tickSummary, { tickTest = it; regen() }) {
-                            if (tickTest) CountField(countTest) { countTest = it; regen() }
-                        }
-                        if (tickTest && !tickSummary) CountChoices(countTest) { countTest = it; regen() }
-                        TickRow("تشریحی", tickEssay, !tickSummary, { tickEssay = it; regen() }) {
-                            if (tickEssay) CountField(countEssay) { countEssay = it; regen() }
-                        }
-                        if (tickEssay && !tickSummary) CountChoices(countEssay) { countEssay = it; regen() }
-                        Text("پاسخ‌ها", fontSize = 13.sp, color = Color.Gray)
-                        TickRow("پاسخ", tickAnswers, !tickSummary, {
-                            tickAnswers = it
-                            if (!it) tickAnalysis = false
-                            regen()
-                        })
-                        TickRow("پاسخ تحلیلی (توضیح کوتاه هر سوال)", tickAnalysis, tickAnswers && !tickSummary, {
-                            tickAnalysis = it; regen()
-                        })
-                        Text("یا", fontSize = 13.sp, color = Color.Gray)
-                        TickRow("📚 فقط خلاصهٔ نکته‌ها (به‌جای سوال)", tickSummary, true, { tickSummary = it; regen() })
-                        if (promptText.isNotBlank()) {
-                            Spacer(Modifier.height(6.dp))
-                            OutlinedTextField(
-                                value = promptText,
-                                onValueChange = { promptText = it },
-                                label = { Text("متن پیام (قابل ویرایش)") },
-                                minLines = 3,
-                                maxLines = 6,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Text(
-                                "این متن همراه فایل فرستاده و هم‌زمان کپی می‌شود؛ اگر برنامهٔ مقصد آن را نیاورد، در کادر پیام Paste کنید. با تغییر تیک‌ها متن دوباره ساخته می‌شود.\n\nبعد از آمدن جواب، آن را کپی کنید و در «معلم ← آزمون ← افزودن آزمون» دکمهٔ «📥 چسباندن جواب هوش مصنوعی» را بزنید.",
-                                color = Color.Gray, fontSize = 11.sp
-                            )
-                        } else {
-                            Text("هیچ‌چیز تیک نخورده؛ فقط فایل فرستاده می‌شود.", color = Color.Gray, fontSize = 12.sp)
-                        }
-                    }
-                    if (busy) {
-                        Spacer(Modifier.height(6.dp))
-                        Text("در حال آماده‌سازی...", color = Color.Gray, fontSize = 13.sp)
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            if (loaded && total > 0) {
-                TextButton(
-                    enabled = !busy,
-                    onClick = {
-                        val f = from.toIntOrNull()
-                        val t = to.toIntOrNull()
-                        if (f == null || t == null || f < 1 || t > total || f > t) {
-                            Toast.makeText(context, "صفحه‌ها را درست بنویسید (۱ تا $total)", Toast.LENGTH_LONG).show()
-                        } else {
-                            scope.launch {
-                                busy = true
-                                val msg = if (withPrompts && promptText.isNotBlank()) promptText.trim() else baseName
-                                if (withPrompts && promptText.isNotBlank()) {
-                                    try {
-                                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                        cm.setPrimaryClip(android.content.ClipData.newPlainText("prompt", msg))
-                                        Toast.makeText(context, "پیام کپی شد", Toast.LENGTH_SHORT).show()
-                                    } catch (e: Exception) { }
-                                }
-                                val err = shareExamFilesRange(context, files, f, t, "ارسال صفحه‌های $f تا $t", msg, dir)
-                                busy = false
-                                if (err != null) Toast.makeText(context, err, Toast.LENGTH_LONG).show() else onDismiss()
-                            }
-                        }
-                    }
-                ) { Text("📤 ارسال") }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { if (!busy) onDismiss() }) { Text("بستن") }
-        }
-    )
-}
-
-
-@Composable
-private fun TickRow(
-    label: String,
-    checked: Boolean,
-    enabled: Boolean,
-    onChange: (Boolean) -> Unit,
-    trailing: @Composable () -> Unit = {}
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.Checkbox(checked = checked, onCheckedChange = onChange, enabled = enabled)
-        Text(
-            label,
-            fontSize = 14.sp,
-            color = if (enabled) Color.Unspecified else Color.Gray,
-            modifier = Modifier
-                .weight(1f)
-                .clickable(enabled = enabled) { onChange(!checked) }
-        )
-        trailing()
-    }
-}
-
-@Composable
-private fun CountField(value: String, onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { onChange(it.filter { c -> c.isDigit() }.take(3)) },
-        label = { Text("تعداد") },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = Modifier.width(90.dp)
-    )
-}
-
-
-/** انتخاب سریع تعداد سوال (یا عدد دلخواه را در کادر بنویسید) */
-@Composable
-private fun CountChoices(current: String, onPick: (String) -> Unit) {
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        listOf(5, 10, 15, 20, 25, 30, 40, 50).forEach { n ->
-            if (current == n.toString()) {
-                Button(onClick = {}, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) {
-                    Text("$n", fontSize = 13.sp)
-                }
-            } else {
-                OutlinedButton(
-                    onClick = { onPick(n.toString()) },
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)
-                ) { Text("$n", fontSize = 13.sp) }
             }
         }
     }

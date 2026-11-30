@@ -3,7 +3,14 @@ package com.example.quizapp.screens
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -250,28 +257,6 @@ fun ExamModeScreen(
         )
         Spacer(Modifier.height(8.dp))
 
-        // شمارهٔ سوال‌ها: زدن روی هر شماره، همان سوال را باز می‌کند
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(count = total) { i ->
-                val answered = answers[i].orEmpty().isNotBlank()
-                val colors = when {
-                    i == current -> ButtonDefaults.buttonColors()
-                    answered -> ButtonDefaults.buttonColors(containerColor = GreenLight, contentColor = GreenDark)
-                    else -> ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFE0E0E0),
-                        contentColor = Color(0xFF424242)
-                    )
-                }
-                Button(
-                    onClick = { index = i },
-                    modifier = Modifier.size(44.dp),
-                    contentPadding = PaddingValues(0.dp),
-                    colors = colors
-                ) { Text("${i + 1}", fontSize = 14.sp, maxLines = 1) }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -318,28 +303,50 @@ fun ExamModeScreen(
         }
 
         Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedButton(
-                onClick = { index = current - 1 },
-                enabled = current > 0,
-                modifier = Modifier.weight(1f).heightIn(min = 52.dp)
-            ) { Text("→ قبلی", fontSize = 16.sp) }
-            Button(
-                onClick = { index = current + 1 },
-                enabled = current < total - 1,
-                modifier = Modifier.weight(1f).heightIn(min = 52.dp)
-            ) { Text("بعدی ←", fontSize = 16.sp) }
+        val stripState = rememberLazyListState()
+        LaunchedEffect(current) { stripState.animateScrollToItem((current - 2).coerceAtLeast(0)) }
+        BottomBar {
+            // ردیف ۱: شمارهٔ سوال‌ها (زدن روی هر شماره، همان سوال را باز می‌کند)
+            LazyRow(
+                state = stripState,
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(count = total) { i ->
+                    val answered = answers[i].orEmpty().isNotBlank()
+                    val bg = when {
+                        i == current -> GreenPrimary
+                        answered -> GreenLight
+                        else -> Color(0xFFE0E0E0)
+                    }
+                    val fg = when {
+                        i == current -> Color.White
+                        answered -> GreenDark
+                        else -> Color(0xFF424242)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(bg)
+                            .then(
+                                if (answered && i != current) Modifier.border(1.5.dp, GreenPrimary, RoundedCornerShape(10.dp))
+                                else Modifier
+                            )
+                            .clickable { index = i },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("${i + 1}", color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                }
+            }
+            // ردیف ۲: قبلی / بعدی / پایان
+            BarRow {
+                BarButton("→ قبلی", onClick = { index = current - 1 }, kind = BarKind.Outline, enabled = current > 0)
+                BarButton("بعدی ←", onClick = { index = current + 1 }, kind = BarKind.Info, enabled = current < total - 1)
+                BarButton("🏁 پایان", onClick = { askFinish = true })
+            }
         }
-        Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = { askFinish = true },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-        ) { Text("پایان امتحان", fontSize = 17.sp) }
     }
 
     if (askFinish) {
@@ -458,37 +465,19 @@ private fun ExamResultView(
                             color = Color.Gray
                         )
                         Spacer(Modifier.height(6.dp))
-                        Button(
-                            onClick = { shareTextMessage(context, ResultCodec.toShareText(result), "ارسال نتیجه به معلم") },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                        ) { Text("📤 ارسال نتیجه به معلم", fontSize = 16.sp) }
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedButton(
-                            onClick = {
-                                com.example.quizapp.screens.copyToClipboard(context, ResultCodec.toShareText(result))
-                                android.widget.Toast.makeText(context, "کپی شد؛ برای معلم بفرستید", android.widget.Toast.LENGTH_SHORT).show()
-                            },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        ) { Text("📋 کپی متن نتیجه") }
-                    }
-                }
-            }
-            item {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    labels.forEachIndexed { i, label ->
-                        if (i == filter) {
-                            Button(
-                                onClick = { filter = i },
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 4.dp)
-                            ) { Text(label, fontSize = 12.sp, maxLines = 1) }
-                        } else {
-                            OutlinedButton(
-                                onClick = { filter = i },
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 4.dp)
-                            ) { Text(label, fontSize = 12.sp, maxLines = 1) }
+                        BarRow {
+                            BarButton(
+                                "📤 ارسال به معلم",
+                                onClick = { shareTextMessage(context, ResultCodec.toShareText(result), "ارسال نتیجه به معلم") }
+                            )
+                            BarButton(
+                                "📋 کپی نتیجه",
+                                kind = BarKind.Outline,
+                                onClick = {
+                                    com.example.quizapp.screens.copyToClipboard(context, ResultCodec.toShareText(result))
+                                    android.widget.Toast.makeText(context, "کپی شد؛ برای معلم بفرستید", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            )
                         }
                     }
                 }
@@ -508,16 +497,13 @@ private fun ExamResultView(
         }
 
         Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = onRetry,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-        ) { Text("🔁 امتحان دوباره", fontSize = 16.sp) }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = onBack,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-        ) { Text("بازگشت", fontSize = 16.sp) }
+        BottomBar {
+            BarSegments(labels = labels, selected = filter, onSelect = { filter = it })
+            BarRow {
+                BarButton("🔁 امتحان دوباره", onClick = onRetry)
+                BarButton("بازگشت", onClick = onBack, kind = BarKind.Outline)
+            }
+        }
     }
 }
 
@@ -573,7 +559,7 @@ private fun ExamReviewCard(
             if (!question.isTest) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = { onMark(true) },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (mark == false) Color(0xFFE0E0E0) else GreenPrimary,
                         contentColor = if (mark == false) Color(0xFF757575) else Color.White
@@ -581,7 +567,7 @@ private fun ExamReviewCard(
                 ) { Text("✅ درست", fontSize = 15.sp) }
                 Button(
                     onClick = { onMark(false) },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (mark == true) Color(0xFFE0E0E0) else ExamRed,
                         contentColor = if (mark == true) Color(0xFF757575) else Color.White

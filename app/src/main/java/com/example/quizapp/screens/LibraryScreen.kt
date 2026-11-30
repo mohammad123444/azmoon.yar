@@ -1,7 +1,18 @@
 package com.example.quizapp.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.quizapp.ui.theme.GreenDark
+import com.example.quizapp.ui.theme.GreenLight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -232,14 +243,47 @@ fun LibraryBookScreen(id: String, title: String, onBack: () -> Unit) {
     LaunchedEffect(state.pageNo) { LibraryStore.saveLastPage(context, id, state.pageNo) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+        // سربرگ کتاب: بازگشت، نام کتاب و صفحهٔ فعلی، و دو دکمهٔ کوچک (رفتن به صفحه / ارسال)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 3.dp,
+            shadowElevation = 3.dp
         ) {
-            TextButton(onClick = onBack) { Text("→") }
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
-            TextButton(onClick = { gotoText = ""; gotoDialog = true }, enabled = total > 0) { Text("🔢 صفحه") }
-            TextButton(onClick = { sendDialog = true }, enabled = total > 0) { Text("📤 ارسال") }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(GreenLight)
+                        .clickable { onBack() },
+                    contentAlignment = Alignment.Center
+                ) { Text("→", color = GreenDark, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (total > 0) {
+                        Text("صفحهٔ ${state.pageNo + 1} از $total", fontSize = 11.sp, color = Color.Gray)
+                    }
+                }
+                HeaderPill(
+                    "🔢 صفحه", enabled = total > 0,
+                    container = GreenLight, content = GreenDark
+                ) { gotoText = ""; gotoDialog = true }
+                HeaderPill(
+                    "📤 ارسال", enabled = total > 0,
+                    container = GreenPrimary, content = Color.White
+                ) { sendDialog = true }
+            }
         }
         DocumentViewer(
             fileNames = files,
@@ -284,6 +328,34 @@ fun LibraryBookScreen(id: String, title: String, onBack: () -> Unit) {
             onDismiss = { sendDialog = false },
             dir = dir,
             withPrompts = true
+        )
+    }
+}
+
+/** دکمهٔ کوچک و گرد در سربرگ کتاب */
+@Composable
+private fun HeaderPill(
+    text: String,
+    enabled: Boolean,
+    container: Color,
+    content: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (enabled) container else Color(0xFFE0E0E0))
+            .clickable(enabled = enabled) { onClick() }
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text,
+            color = if (enabled) content else Color(0xFF9E9E9E),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
         )
     }
 }
