@@ -74,6 +74,8 @@ import com.example.quizapp.screens.StudentBookScreen
 import com.example.quizapp.screens.StudentChapterScreen
 import com.example.quizapp.screens.TeacherBookScreen
 import com.example.quizapp.screens.TeacherChapterScreen
+import com.example.quizapp.screens.LibraryBookScreen
+import com.example.quizapp.screens.LibraryScreen
 import com.example.quizapp.screens.OnlineExamScreen
 import com.example.quizapp.screens.PdfSearchScreen
 import com.example.quizapp.screens.PdfSearchState
@@ -166,6 +168,8 @@ sealed interface Screen {
     object Teacher : Screen
     object Online : Screen
     object Search : Screen
+    object Library : Screen
+    data class LibraryBook(val id: String, val title: String) : Screen
     data class StudentBook(val bookName: String) : Screen
     data class StudentChapter(val bookName: String, val chapter: String) : Screen
     data class Setup(val bookName: String, val exam: Exam) : Screen
@@ -197,6 +201,8 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
             is Screen.Teacher -> arrayListOf("teacher")
             is Screen.Online -> arrayListOf("online")
             is Screen.Search -> arrayListOf("search")
+            is Screen.Library -> arrayListOf("library")
+            is Screen.LibraryBook -> arrayListOf("libbook", s.id, s.title)
             is Screen.Import -> arrayListOf("import", if (s.prefill.length <= MAX_SAVED_PREFILL) s.prefill else "")
             is Screen.StudentBook -> arrayListOf("sbook", s.bookName)
             is Screen.StudentChapter -> arrayListOf("schap", s.bookName, s.chapter)
@@ -225,6 +231,8 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
                 "teacher" -> Screen.Teacher
                 "online" -> Screen.Online
                 "search" -> Screen.Search
+                "library" -> Screen.Library
+                "libbook" -> Screen.LibraryBook(l[1], l[2])
                 "import" -> Screen.Import(l.getOrElse(1) { "" })
                 "sbook" -> Screen.StudentBook(l[1])
                 "schap" -> Screen.StudentChapter(l[1], l[2])
@@ -283,12 +291,14 @@ private fun BottomTabs(screen: Screen, onGo: (Screen) -> Unit) {
         val tabs = listOf(
             Triple("🎓", "آزمون‌ها", Screen.Home as Screen),
             Triple("📥", "دریافت آزمون", Screen.Import() as Screen),
+            Triple("📚", "کتابخانه", Screen.Library as Screen),
             Triple("👨‍🏫", "معلم", Screen.Teacher as Screen)
         )
         tabs.forEach { (icon, label, target) ->
             val selected = when (target) {
                 is Screen.Home -> screen is Screen.Home
                 is Screen.Teacher -> screen is Screen.Teacher
+                is Screen.Library -> screen is Screen.Library
                 else -> screen is Screen.Import
             }
             NavigationBarItem(
@@ -444,6 +454,8 @@ fun AppRoot(
         is Screen.Import -> Screen.Home
         is Screen.Online -> onlineParent
         is Screen.Search -> Screen.Import()
+        is Screen.Library -> Screen.Home
+        is Screen.LibraryBook -> Screen.Library
         is Screen.StudentBook -> Screen.Home
         is Screen.StudentChapter ->
             if (hasChapters(s.bookName) && onlyChapter(s.bookName) == null) Screen.StudentBook(s.bookName) else Screen.Home
@@ -465,7 +477,7 @@ fun AppRoot(
 
     // نام و آیکون برنامه بالا و سه تب پایین، فقط در صفحه‌های اصلی دیده می‌شوند
     val showChrome = screen is Screen.Home || screen is Screen.Teacher ||
-        screen is Screen.Import || screen is Screen.Settings
+        screen is Screen.Import || screen is Screen.Settings || screen is Screen.Library
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     // آزمونِ نیمه‌تمامِ واقعی برای کارت «ادامه» (فقط در صفحهٔ اصلی لازم است)
@@ -582,6 +594,14 @@ fun AppRoot(
                             screen = Screen.Online
                         },
                         onBack = { screen = Screen.Import() }
+                    )
+                    is Screen.Library -> LibraryScreen(
+                        onOpen = { id, title -> screen = Screen.LibraryBook(id, title) }
+                    )
+                    is Screen.LibraryBook -> LibraryBookScreen(
+                        id = s.id,
+                        title = s.title,
+                        onBack = { screen = Screen.Library }
                     )
                     is Screen.Online -> OnlineExamScreen(
                         books = books,

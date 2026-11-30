@@ -1,0 +1,208 @@
+package com.example.quizapp
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * کتابخانهٔ کتاب‌های PDF.
+ * آدرس فهرست کتاب‌ها (library.json) را یک بار اینجا بنویسید (راهنما: LIBRARY-SETUP.md).
+ * تا وقتی خالی باشد، تب «کتابخانه» پیام راه‌اندازی نشان می‌دهد.
+ */
+object LibraryConfig {
+    /** مثال: https://raw.githubusercontent.com/USER/REPO/main/library.json */
+    const val CATALOG_URL: String = ""
+}
+
+/** یک کتاب در فهرست. rev را وقتی فایل را عوض کردید یکی زیاد کنید تا کاربرها «نسخهٔ جدید» ببینند. */
+data class LibBook(
+    val id: String,
+    val title: String,
+    val desc: String,
+    val url: String,
+    val size: Long,
+    val rev: Int
+)
+
+/** کتابی که روی گوشی ذخیره شده و تا وقتی خودِ کاربر حذف نکند می‌ماند */
+data class LibSaved(val id: String, val title: String, val rev: Int)
+
+object LibraryStore {
+    private const val PREFS = "library"
+    private const val KEY_SAVED = "saved"
+    private const val KEY_CATALOG = "catalog"
+    private const val MAX_BYTES = 400L * 1024 * 1024
+    private const val UA = "Mozilla/5.0 (Linux; Android 13) AzmoonYar"
+
+    /** پوشهٔ دائمی کتاب‌ها (در حافظهٔ داخلی برنامه؛ با «پاک کردن آزمون‌های بی‌استفاده» پاک نمی‌شود) */
+    fun dir(context: Context): File = File(context.filesDir, "library").apply { mkdirs() }
+
+    fun fileName(id: String): String = "$id.pdf"
+
+    fun file(context: Context, id: String): File = File(dir(context), fileName(id))
+
+    /** فقط حرف انگلیسی، عدد، خط تیره و زیرخط (برای امنیت نام فایل) */
+    fun validId(id: String): Boolean = id.isNotEmpty() && id.length <= 60 && id.all { it.isLetterOrDigit() && it.code < 128 || it == '-' || it == '_' }
+
+    // ---------- فهرست کتاب‌های ذخیره‌شده ----------
+
+    fun saved(context: Context): List<LibSaved> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SAVED, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull {
+                val o = arr.getJSONObject(it)
+                val id = o.getString("id")
+                if (validId(id) && file(context, id).exists()) LibSaved(id, o.optString("title", id), o.optInt("rev", 0)) else null
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun writeSaved(context: Context, list: List<LibSaved>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(JSONObject().put("id", it.id).put("title", it.title).put("rev", it.rev)) }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_SAVED, arr.toString()).apply()
+    }
+
+    fun delete(context: Context, id: String) {
+        file(context, id).delete()
+        writeSaved(context, saved(context).filter { it.id != id })
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("page_$id").apply()
+    }
+
+    // ---------- آخرین صفحهٔ دیده‌شده ----------
+
+    fun lastPage(context: Context, id: String): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("page_$id", 0)
+
+    fun saveLastPage(context: Context, id: String, page: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("page_$id", page).apply()
+    }
+
+    // ---------- فهرست اینترنتی ----------
+
+    fun parseCatalog(text: String): List<LibBook> {
+        val arr = JSONObject(text).getJSONArray("books")
+        val seen = HashSet<String>()
+        val out = mutableListOf<LibBook>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val id = o.optString("id")
+            val url = o.optString("url")
+            val title = o.optString("title").trim()
+            if (!validId(id) || title.isEmpty() || !url.startsWith("https://") || !seen.add(id)) continue
+            out.add(LibBook(id, title, o.optString("desc").trim(), url, o.optLong("size", 0L), o.optInt("rev", 0)))
+        }
+        return out
+    }
+
+    /** آخرین فهرستِ دریافت‌شده (برای نمایش بدون اینترنت) */
+    fun cachedCatalog(context: Context): List<LibBook> = try {
+        val t = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_CATALOG, null)
+        if (t == null) emptyList() else parseCatalog(t)
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    /** مسدودکننده؛ روی Dispatchers.IO صدا زده شود. در خطا استثنا می‌دهد. */
+    fun fetchCatalog(context: Context): List<LibBook> {
+        val url = LibraryConfig.CATALOG_URL
+        if (url.isBlank()) return emptyList()
+        val c = open(url)
+        try {
+            if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
+            val text = c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+            val list = parseCatalog(text)
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_CATALOG, text).apply()
+            return list
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun open(startUrl: String): HttpURLConnection {
+        var current = startUrl
+        for (i in 0 until 6) {
+            if (current.startsWith("http://")) current = "https://" + current.removePrefix("http://")
+            val c = URL(current).openConnection() as HttpURLConnection
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 15000
+            c.readTimeout = 30000
+            c.setRequestProperty("User-Agent", UA)
+            val code = c.responseCode
+            if (code in 300..399) {
+                val loc = c.getHeaderField("Location")
+                c.disconnect()
+                if (loc == null) throw IOException("redirect")
+                current = URL(URL(current), loc).toString()
+                continue
+            }
+            return c
+        }
+        throw IOException("too many redirects")
+    }
+
+    /**
+     * دانلود کتاب و ذخیرهٔ دائمی. مسدودکننده؛ روی Dispatchers.IO صدا زده شود.
+     * ابتدا در فایل نیمه‌کاره نوشته می‌شود تا دانلود ناقص جای نسخهٔ سالم را نگیرد.
+     */
+    fun download(
+        context: Context,
+        book: LibBook,
+        onProgress: (done: Long, total: Long) -> Unit,
+        check: () -> Unit
+    ) {
+        val dest = file(context, book.id)
+        val tmp = File(dest.parentFile, book.id + ".part")
+        val c = open(book.url)
+        try {
+            if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
+            val len = c.contentLengthLong.let { if (it > 0) it else book.size }
+            if (len > MAX_BYTES) throw IOException("حجم فایل زیاد است")
+            var total = 0L
+            c.inputStream.use { ins ->
+                tmp.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    var first = true
+                    while (true) {
+                        check()
+                        val n = ins.read(buf)
+                        if (n < 0) break
+                        if (first) {
+                            first = false
+                            val ok = n >= 4 && buf[0] == 0x25.toByte() && buf[1] == 0x50.toByte() &&
+                                buf[2] == 0x44.toByte() && buf[3] == 0x46.toByte()
+                            if (!ok) throw IOException("این لینک فایل PDF نیست")
+                        }
+                        total += n
+                        if (total > MAX_BYTES) throw IOException("حجم فایل زیاد است")
+                        out.write(buf, 0, n)
+                        onProgress(total, len)
+                    }
+                }
+            }
+            if (total <= 0L) throw IOException("فایل خالی بود")
+            // PDF باید واقعاً باز شود
+            if (WebSearch.pageCount(tmp) <= 0) throw IOException("فایل PDF خراب است")
+            if (!tmp.renameTo(dest)) {
+                tmp.copyTo(dest, overwrite = true)
+                tmp.delete()
+            }
+            writeSaved(
+                context,
+                saved(context).filter { it.id != book.id } + LibSaved(book.id, book.title, book.rev)
+            )
+        } catch (e: Throwable) {
+            tmp.delete()
+            throw e
+        } finally {
+            c.disconnect()
+        }
+    }
+}

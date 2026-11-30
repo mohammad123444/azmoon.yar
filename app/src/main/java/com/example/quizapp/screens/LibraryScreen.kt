@@ -1,0 +1,288 @@
+package com.example.quizapp.screens
+
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.quizapp.LibBook
+import com.example.quizapp.LibSaved
+import com.example.quizapp.LibraryConfig
+import com.example.quizapp.LibraryStore
+import com.example.quizapp.ui.theme.GreenPrimary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private fun sizeText(bytes: Long): String = when {
+    bytes <= 0L -> ""
+    bytes >= 1024L * 1024 -> "%.1f مگابایت".format(bytes / 1024.0 / 1024.0)
+    else -> "${bytes / 1024} کیلوبایت"
+}
+
+/**
+ * کتابخانه: کتاب‌های PDF که شما در گیتهاب گذاشته‌اید. هر کاربر یک بار دانلود می‌کند
+ * و کتاب تا وقتی خودش حذف نکند روی گوشی می‌ماند (بدون اینترنت هم باز می‌شود).
+ */
+@Composable
+fun LibraryScreen(onOpen: (id: String, title: String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var saved by remember { mutableStateOf(LibraryStore.saved(context)) }
+    var catalog by remember { mutableStateOf(LibraryStore.cachedCatalog(context)) }
+    var loading by remember { mutableStateOf(false) }
+    var offline by remember { mutableStateOf(false) }
+    var reloadKey by remember { mutableStateOf(0) }
+    val progress = remember { mutableStateMapOf<String, Float>() }
+    var toDelete by remember { mutableStateOf<LibSaved?>(null) }
+
+    LaunchedEffect(reloadKey) {
+        if (LibraryConfig.CATALOG_URL.isBlank()) return@LaunchedEffect
+        loading = true
+        val list = withContext(Dispatchers.IO) {
+            try { LibraryStore.fetchCatalog(context) } catch (e: Throwable) { null }
+        }
+        loading = false
+        offline = list == null
+        if (list != null) catalog = list
+    }
+
+    fun download(book: LibBook) {
+        if (progress.containsKey(book.id)) return
+        progress[book.id] = 0f
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    LibraryStore.download(
+                        context, book,
+                        onProgress = { done, total -> if (total > 0) progress[book.id] = (done.toFloat() / total).coerceIn(0f, 1f) },
+                        check = { ensureActive() }
+                    )
+                }
+                saved = LibraryStore.saved(context)
+                Toast.makeText(context, "«${book.title}» ذخیره شد", Toast.LENGTH_SHORT).show()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Toast.makeText(context, "دانلود انجام نشد: ${e.message ?: "خطای شبکه"}", Toast.LENGTH_LONG).show()
+            } finally {
+                progress.remove(book.id)
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
+        Text("📚 کتابخانه", style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "کتاب را یک بار دانلود کنید؛ روی گوشی می‌ماند و بدون اینترنت هم باز می‌شود. می‌توانید از صفحه تا صفحه ببینید و به برنامه‌های دیگر بفرستید.",
+            color = Color.Gray, fontSize = 13.sp, lineHeight = 19.sp
+        )
+        Spacer(Modifier.height(10.dp))
+
+        if (LibraryConfig.CATALOG_URL.isBlank() && saved.isEmpty()) {
+            Text(
+                "کتابخانه هنوز راه‌اندازی نشده است. آدرس library.json را در فایل Library.kt بنویسید (راهنما: LIBRARY-SETUP.md).",
+                color = Color.Gray
+            )
+        }
+        if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        if (offline && !loading) {
+            Text("اینترنت در دسترس نیست؛ فقط کتاب‌های ذخیره‌شده و آخرین فهرست نشان داده می‌شود.", color = Color.Gray, fontSize = 13.sp)
+            TextButton(onClick = { reloadKey += 1 }) { Text("🔄 تلاش دوباره") }
+        }
+
+        // کتاب‌های فهرست (+ وضعیت دانلود)
+        val savedById = saved.associateBy { it.id }
+        catalog.forEach { b ->
+            val s = savedById[b.id]
+            val p = progress[b.id]
+            BookCard(
+                title = b.title,
+                desc = b.desc,
+                info = sizeText(b.size),
+                saved = s != null,
+                hasUpdate = s != null && b.rev > s.rev,
+                progress = p,
+                onDownload = { download(b) },
+                onOpen = { onOpen(b.id, b.title) },
+                onDelete = { s?.let { toDelete = it } }
+            )
+        }
+
+        // کتاب‌های ذخیره‌شده‌ای که دیگر در فهرست نیستند هم می‌مانند
+        val inCatalog = catalog.map { it.id }.toSet()
+        saved.filter { it.id !in inCatalog }.forEach { s ->
+            BookCard(
+                title = s.title, desc = "", info = "", saved = true, hasUpdate = false, progress = null,
+                onDownload = {}, onOpen = { onOpen(s.id, s.title) }, onDelete = { toDelete = s }
+            )
+        }
+
+        if (catalog.isEmpty() && saved.isEmpty() && LibraryConfig.CATALOG_URL.isNotBlank() && !loading && !offline) {
+            Text("هنوز کتابی در فهرست نیست.", color = Color.Gray)
+        }
+    }
+
+    toDelete?.let { s ->
+        ConfirmDeleteDialog(
+            title = "حذف کتاب",
+            message = "«${s.title}» از گوشی پاک شود؟ هر وقت بخواهید می‌توانید دوباره دانلود کنید.",
+            onConfirm = {
+                LibraryStore.delete(context, s.id)
+                saved = LibraryStore.saved(context)
+                toDelete = null
+            },
+            onDismiss = { toDelete = null }
+        )
+    }
+}
+
+@Composable
+private fun BookCard(
+    title: String, desc: String, info: String,
+    saved: Boolean, hasUpdate: Boolean, progress: Float?,
+    onDownload: () -> Unit, onOpen: () -> Unit, onDelete: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            if (desc.isNotBlank()) Text(desc, color = Color.Gray, fontSize = 13.sp, lineHeight = 19.sp)
+            if (info.isNotBlank()) Text(info, color = Color.Gray, fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+            if (progress != null) {
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                Text("در حال دانلود... ${(progress * 100).toInt()}٪", fontSize = 12.sp, color = Color.Gray)
+            } else if (saved) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(
+                        onClick = onOpen,
+                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                    ) { Text("📖 باز کردن") }
+                    if (hasUpdate) OutlinedButton(onClick = onDownload) { Text("🔄 نسخهٔ جدید") }
+                    TextButton(onClick = onDelete) { Text("🗑 حذف", color = Color(0xFFC62828)) }
+                }
+            } else {
+                Button(
+                    onClick = onDownload,
+                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                ) { Text("⬇ دانلود") }
+            }
+        }
+    }
+}
+
+/** خواندن کتاب: ورق زدن، رفتن به صفحه، و ارسال از صفحه تا صفحه. آخرین صفحه یادآوری می‌شود. */
+@Composable
+fun LibraryBookScreen(id: String, title: String, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val dir = remember { LibraryStore.dir(context) }
+    val files = remember(id) { listOf(LibraryStore.fileName(id)) }
+    val state = remember(id) { ViewerState().also { it.goTo(LibraryStore.lastPage(context, id)) } }
+    var total by remember { mutableStateOf(0) }
+    var sendDialog by remember { mutableStateOf(false) }
+    var gotoDialog by remember { mutableStateOf(false) }
+    var gotoText by remember { mutableStateOf("") }
+
+    LaunchedEffect(id) { total = countExamPages(context, files, dir) }
+    LaunchedEffect(state.pageNo) { LibraryStore.saveLastPage(context, id, state.pageNo) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) { Text("→") }
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
+            TextButton(onClick = { gotoText = ""; gotoDialog = true }, enabled = total > 0) { Text("🔢 صفحه") }
+            TextButton(onClick = { sendDialog = true }, enabled = total > 0) { Text("📤 ارسال") }
+        }
+        DocumentViewer(
+            fileNames = files,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            state = state,
+            dir = dir
+        )
+    }
+
+    if (gotoDialog) {
+        AlertDialog(
+            onDismissRequest = { gotoDialog = false },
+            title = { Text("رفتن به صفحه") },
+            text = {
+                OutlinedTextField(
+                    value = gotoText,
+                    onValueChange = { gotoText = it.filter { c -> c.isDigit() }.take(5) },
+                    label = { Text("شمارهٔ صفحه (۱ تا $total)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val n = gotoText.toIntOrNull()
+                    if (n == null || n < 1 || n > total) {
+                        Toast.makeText(context, "عددی بین ۱ تا $total بنویسید", Toast.LENGTH_SHORT).show()
+                    } else {
+                        state.goTo(n - 1)
+                        gotoDialog = false
+                    }
+                }) { Text("برو") }
+            },
+            dismissButton = { TextButton(onClick = { gotoDialog = false }) { Text("بستن") } }
+        )
+    }
+    if (sendDialog) {
+        SendPagesDialog(
+            files = files,
+            currentPage = state.pageNo + 1,
+            baseName = title,
+            onDismiss = { sendDialog = false },
+            dir = dir
+        )
+    }
+}

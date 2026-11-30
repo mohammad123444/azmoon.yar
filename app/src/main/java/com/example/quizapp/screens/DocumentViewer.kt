@@ -114,10 +114,10 @@ private class PdfPool {
     }
 }
 
-private fun buildPages(context: android.content.Context, names: List<String>): List<DocPage> {
+private fun buildPages(context: android.content.Context, names: List<String>, dir: File? = null): List<DocPage> {
     val pages = mutableListOf<DocPage>()
     for (name in names) {
-        val file = ExamFiles.file(context, name)
+        val file = if (dir != null) File(dir, name) else ExamFiles.file(context, name)
         if (!file.exists()) continue
         if (ExamFiles.isPdf(name)) {
             try {
@@ -171,7 +171,8 @@ private fun decodeImage(file: File): Bitmap? {
 fun DocumentViewer(
     fileNames: List<String>,
     modifier: Modifier = Modifier,
-    state: ViewerState = remember { ViewerState() }
+    state: ViewerState = remember { ViewerState() },
+    dir: File? = null
 ) {
     val context = LocalContext.current
     var pages by remember(fileNames) { mutableStateOf<List<DocPage>?>(null) }
@@ -179,7 +180,7 @@ fun DocumentViewer(
 
     DisposableEffect(Unit) { onDispose { pool.closeAll() } }
     LaunchedEffect(fileNames) {
-        pages = withContext(Dispatchers.IO) { buildPages(context, fileNames) }
+        pages = withContext(Dispatchers.IO) { buildPages(context, fileNames, dir) }
     }
 
     val list = pages

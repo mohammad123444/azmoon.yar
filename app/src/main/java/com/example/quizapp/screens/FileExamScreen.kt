@@ -28,6 +28,12 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.runtime.LaunchedEffect
+import android.widget.Toast
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -82,6 +88,7 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
     var shown by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     var finishDialog by remember { mutableStateOf(false) }
+    var sendDialog by remember { mutableStateOf(false) }
     val results = remember { mutableStateMapOf<Int, Boolean>() }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -100,15 +107,16 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
             // ارسال فایلی که اکنون دیده می‌شود (PDF یا عکس) به برنامه‌های دیگر
             val currentFiles = if (showingAnswers && hasAnswerFiles) exam.answerFiles else exam.questionFiles
             run {
-                TextButton(onClick = {
-                    scope.launch {
-                        shareExamFiles(
-                            context, currentFiles,
-                            exam.title + if (showingAnswers) " - پاسخ" else " - سوال",
-                            "ارسال فایل"
-                        )
-                    }
-                }) { Text("📤 ارسال") }
+                TextButton(onClick = { sendDialog = true }) { Text("📤 ارسال") }
+            }
+            if (sendDialog) {
+                val viewer = if (showingAnswers && hasAnswerFiles) answerViewer else questionViewer
+                SendPagesDialog(
+                    files = currentFiles,
+                    currentPage = viewer.pageNo + 1,
+                    baseName = exam.title + if (showingAnswers) " - پاسخ" else " - سوال",
+                    onDismiss = { sendDialog = false }
+                )
             }
             TextButton(onClick = onFinish) { Text("✕ خروج") }
         }
@@ -323,4 +331,107 @@ private fun NumberGrid(
             }
         }
     }
+}
+
+
+/**
+ * ارسال بخشی از فایل‌های آزمون: از صفحهٔ … تا صفحهٔ … (یا کل فایل) به هر برنامه‌ای (تلگرام، ایتا، واتساپ و ...).
+ * برای PDFهایی که از گوشی به برنامه آورده شده‌اند هم همین‌طور کار می‌کند.
+ */
+@Composable
+fun SendPagesDialog(
+    files: List<String>, currentPage: Int, baseName: String, onDismiss: () -> Unit, dir: java.io.File? = null
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var total by remember { mutableStateOf(0) }
+    var loaded by remember { mutableStateOf(false) }
+    var from by remember { mutableStateOf("") }
+    var to by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(files) {
+        total = countExamPages(context, files, dir)
+        if (total > 0) {
+            from = "1"
+            to = total.toString()
+        }
+        loaded = true
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("ارسال صفحه‌ها") },
+        text = {
+            Column {
+                if (!loaded) {
+                    Text("در حال خواندن فایل...", color = Color.Gray)
+                } else if (total == 0) {
+                    Text("فایلی برای ارسال پیدا نشد.", color = Color.Gray)
+                } else {
+                    Text("این فایل $total صفحه دارد. فقط صفحه‌های از … تا … ساخته و فرستاده می‌شود.", fontSize = 14.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = from,
+                            onValueChange = { from = it.filter { c -> c.isDigit() }.take(5) },
+                            label = { Text("از صفحه") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = to,
+                            onValueChange = { to = it.filter { c -> c.isDigit() }.take(5) },
+                            label = { Text("تا صفحه") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TextButton(onClick = { from = "1"; to = total.toString() }) { Text("همهٔ صفحه‌ها", fontSize = 12.sp) }
+                        TextButton(onClick = {
+                            val c = currentPage.coerceIn(1, total)
+                            from = c.toString(); to = c.toString()
+                        }) { Text("فقط صفحهٔ ${currentPage.coerceIn(1, total)}", fontSize = 12.sp) }
+                        TextButton(onClick = {
+                            from = currentPage.coerceIn(1, total).toString()
+                        }) { Text("شروع از صفحهٔ فعلی", fontSize = 12.sp) }
+                    }
+                    if (busy) {
+                        Spacer(Modifier.height(6.dp))
+                        Text("در حال آماده‌سازی...", color = Color.Gray, fontSize = 13.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (loaded && total > 0) {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        val f = from.toIntOrNull()
+                        val t = to.toIntOrNull()
+                        if (f == null || t == null || f < 1 || t > total || f > t) {
+                            Toast.makeText(context, "صفحه‌ها را درست بنویسید (۱ تا $total)", Toast.LENGTH_LONG).show()
+                        } else {
+                            scope.launch {
+                                busy = true
+                                val err = shareExamFilesRange(context, files, f, t, "ارسال صفحه‌های $f تا $t", baseName, dir)
+                                busy = false
+                                if (err != null) Toast.makeText(context, err, Toast.LENGTH_LONG).show() else onDismiss()
+                            }
+                        }
+                    }
+                ) { Text("📤 ارسال") }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { if (!busy) onDismiss() }) { Text("بستن") }
+        }
+    )
 }
