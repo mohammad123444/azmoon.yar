@@ -34,7 +34,6 @@ import com.example.quizapp.SessionLogic
 
 /**
  * صفحهٔ اصلی (پنل دانش‌آموز):
- *  - خلاصهٔ تعداد کتاب، آزمون و سوال
  *  - کارت «ادامهٔ آزمون» فقط وقتی وضعیت ذخیره‌شدهٔ واقعی هست
  *  - جست‌وجوی کتاب، فصل و آزمون؛ زدن روی نتیجه مستقیم به صفحهٔ همان آزمون می‌رود
  *  - فهرست کتاب‌ها با تعداد فصل و آزمون
@@ -60,8 +59,7 @@ fun HomeScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         if (visibleBooks.isEmpty()) {
-            PageHeader("آزمون‌های من")
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             EmptyHome(onGoImport = onGoImport, onGoTeacher = onGoTeacher)
         } else {
             HomeContent(visibleBooks, query, onQueryChange, resume, onResume, onOpenBook, onOpenExam)
@@ -83,14 +81,8 @@ private fun ColumnScope.HomeContent(
     val hits = remember(visibleBooks, query) {
         if (hasQuery) ExamSearch.search(visibleBooks, query) else emptyList()
     }
-    val examCount = visibleBooks.sumOf { it.exams.size }
-    val questionCount = visibleBooks.sumOf { b -> b.exams.sumOf { it.questions.size } }
 
-    PageHeader(
-        title = "آزمون‌های من",
-        subtitle = "${visibleBooks.size} کتاب  •  $examCount آزمون  •  $questionCount سوال"
-    )
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(4.dp))
 
     val clearIcon: (@Composable () -> Unit)? = if (hasQuery) {
         { TextButton(onClick = { onQueryChange("") }) { Text("✕") } }
@@ -211,16 +203,11 @@ private fun EmptyHome(onGoImport: () -> Unit, onGoTeacher: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
-                Text(
-                    "یکی از دو مسیر زیر را انتخاب کنید.",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
             }
         }
         SectionLabel("دانش‌آموز")
-        ActionCard("📥", "دریافت آزمون", "فایل یا لینک آزمونِ معلم را دریافت کنید", onGoImport, primary = true)
-        SectionLabel("معلم")
-        ActionCard("👨‍🏫", "رفتن به پنل معلم", "کتاب، فصل و آزمون بسازید", onGoTeacher)
+        ActionCard("📥", "دریافت آزمون", "فایل آزمون را وارد کنید", onGoImport, primary = true)
+        SectionLabel("مدیریت")
+        ActionCard("🗂️", "رفتن به مدیریت", "کتاب، فصل و آزمون بسازید", onGoTeacher)
     }
 }

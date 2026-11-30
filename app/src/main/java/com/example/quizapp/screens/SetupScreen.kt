@@ -90,8 +90,6 @@ fun SetupScreen(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
             ) { Text("▶ ادامهٔ آزمون قبلی (${SessionLogic.progressText(saved)})", fontSize = 16.sp) }
-            Spacer(Modifier.height(6.dp))
-            Text("یا از پایین، آزمون تازه شروع کنید.", color = Color.Gray, fontSize = 13.sp)
             Spacer(Modifier.height(16.dp))
         }
 
@@ -126,15 +124,12 @@ fun SetupScreen(
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(
+        HelpTip(
             if (mode == SessionLogic.MODE_EXAM) {
                 if (exam.isTest) "گزینه را انتخاب می‌کنید. پاسخ صحیح و نمره فقط در پایان دیده می‌شود." +
                     (if (exam.timeLimitMin > 0) " با پایان زمان، آزمون خودکار تمام می‌شود." else "")
                 else "پاسخ را می‌نویسید. پاسخ صحیح فقط در پایان دیده می‌شود."
-            } else "پاسخ را می‌بینید و خودتان «صحیح» یا «اشتباه» می‌زنید.",
-            color = Color.Gray,
-            fontSize = 13.sp,
-            lineHeight = 20.sp
+            } else "پاسخ را می‌بینید و خودتان «صحیح» یا «اشتباه» می‌زنید."
         )
         if (needName) {
             Spacer(Modifier.height(12.dp))
@@ -146,10 +141,6 @@ fun SetupScreen(
                 isError = nameText.isBlank(),
                 modifier = Modifier.fillMaxWidth()
             )
-        }
-        if (valid && LocalAppSettings.current.shuffle) {
-            Spacer(Modifier.height(4.dp))
-            Text("🔀 ترتیب سوال‌ها تصادفی است (در ⚙️ تنظیمات قابل تغییر).", color = Color.Gray, fontSize = 12.sp)
         }
         Spacer(Modifier.height(20.dp))
 

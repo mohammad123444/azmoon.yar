@@ -81,7 +81,6 @@ fun ImportScreen(
     var inspection by remember { mutableStateOf<FileInspection?>(null) }
     var importError by remember { mutableStateOf<String?>(null) }
     var onlineCode by remember { mutableStateOf("") }
-    var showMore by remember { mutableStateOf(false) }
     var onlineMsg by remember { mutableStateOf<String?>(null) }
     var onlineBusy by remember { mutableStateOf(false) }
 
@@ -170,11 +169,6 @@ fun ImportScreen(
             .verticalScroll(scroll)
             .padding(16.dp)
     ) {
-        Text("📥 دریافت آزمون", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(4.dp))
-        Text("فایل آزمون (json) که معلم فرستاده را وارد کنید.", color = Color.Gray, fontSize = 14.sp)
-        Spacer(Modifier.height(12.dp))
-
         val info = inspection
         if (info != null) {
             InspectionCard(
@@ -197,8 +191,6 @@ fun ImportScreen(
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text("🔢 کد آزمون", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Spacer(Modifier.height(2.dp))
-                    Text("کد ۶ حرفی که معلم فرستاده را بنویسید.", color = Color.Gray, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = onlineCode,
@@ -226,7 +218,7 @@ fun ImportScreen(
 
         RouteCard(
             title = "📁 فایل آزمون",
-            desc = "فایل آزمونی با پسوند json که در آزمون‌یار ساخته شده است.",
+            help = "فایل آزمونی با پسوند json که در آزمون‌یار ساخته شده و معلم فرستاده است.",
             button = "انتخاب فایل آزمون",
             enabled = !busy,
             primary = true,
@@ -234,19 +226,15 @@ fun ImportScreen(
         )
         Spacer(Modifier.height(10.dp))
 
-        TextButton(onClick = { showMore = !showMore }) {
-            Text(if (showMore) "▲ پنهان کردن" else "▼ راه‌های دیگر (جست‌وجو)")
-        }
-        if (showMore) {
+        // هر دو راه همیشه دیده می‌شوند (تاشو نیست)
         RouteCard(
             title = "🔎 جست‌وجو در اینترنت",
-            desc = "PDF آزمون را پیدا و دریافت کنید. فقط این راه اینترنت می‌خواهد.",
+            help = "PDF آزمون را پیدا و دریافت کنید. فقط این راه اینترنت می‌خواهد.",
             button = "جست‌وجوی آزمون",
             enabled = !busy,
             primary = false,
             onClick = onOpenSearch
         )
-        }
         Spacer(Modifier.height(16.dp))
     }
 }
@@ -254,7 +242,7 @@ fun ImportScreen(
 @Composable
 private fun RouteCard(
     title: String,
-    desc: String,
+    help: String,
     button: String,
     enabled: Boolean,
     primary: Boolean,
@@ -265,9 +253,7 @@ private fun RouteCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Spacer(Modifier.height(2.dp))
-            Text(desc, fontSize = 13.sp, lineHeight = 19.sp)
+            TitleWithHelp(title = title, help = help, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(10.dp))
             if (primary) {
                 Button(

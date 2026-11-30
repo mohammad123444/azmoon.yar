@@ -81,7 +81,7 @@ fun TeacherAccountCard(onChanged: (Account?) -> Unit = {}) {
             if (OnlineApi.configured) {
                 val acc = account
                 if (acc != null) {
-                    Text("👤 حساب معلم", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("👤 حساب شما", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(acc.email, color = GreenDark, fontSize = 14.sp)
                     Spacer(Modifier.height(6.dp))
                     OutlinedButton(
@@ -93,12 +93,10 @@ fun TeacherAccountCard(onChanged: (Account?) -> Unit = {}) {
                         modifier = Modifier.heightIn(min = 44.dp)
                     ) { Text("خروج از حساب") }
                 } else {
-                    Text("👤 ورود معلم", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(
-                        "برای انتشار آنلاین آزمون و دیدن نتیجه‌ها وارد شوید. اگر حساب ندارید «ساخت حساب» را بزنید.",
-                        color = Color.Gray,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp
+                    TitleWithHelp(
+                        title = "👤 ورود",
+                        help = "برای انتشار آنلاین آزمون و دیدن نتیجه‌ها وارد شوید. اگر حساب ندارید «ساخت حساب» را بزنید.",
+                        style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(

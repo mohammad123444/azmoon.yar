@@ -41,13 +41,14 @@ import com.example.quizapp.Book
 import com.example.quizapp.ExamStore
 import com.example.quizapp.ui.theme.GreenPrimary
 
-/** پنل مدیریت — مرحلهٔ ۲: فصل‌های یک کتاب (داخل هر فصل، آزمون‌ها ساخته می‌شوند) */
+/** مدیریت — مرحلهٔ ۲: فصل‌های یک کتاب (داخل هر فصل، آزمون‌ها ساخته می‌شوند) */
 @Composable
 fun TeacherBookScreen(
     books: List<Book>,
     bookName: String,
     onBooksChange: (List<Book>) -> Unit,
     onOpenChapter: (String) -> Unit,
+    onBookRenamed: (String) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -59,6 +60,7 @@ fun TeacherBookScreen(
     var renameTarget by remember { mutableStateOf<String?>(null) }
     var renameText by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<String?>(null) }
+    var renameBookOpen by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -69,9 +71,10 @@ fun TeacherBookScreen(
     ) {
         PageHeader(
             title = bookName,
-            crumb = "پنل معلم ‹ کتاب",
-            subtitle = "فصل بسازید؛ بعد داخل هر فصل آزمون اضافه کنید.",
-            onBack = onBack
+            crumb = "مدیریت ‹ کتاب",
+            onBack = onBack,
+            help = "فصل بسازید؛ بعد داخل هر فصل آزمون اضافه کنید.",
+            onEdit = { renameBookOpen = true }
         )
 
         SectionLabel("فصل جدید")
@@ -148,6 +151,25 @@ fun TeacherBookScreen(
                 onClick = { onOpenChapter("") }
             )
         }
+    }
+
+    if (renameBookOpen) {
+        RenameDialog(
+            title = "ویرایش نام کتاب",
+            initial = bookName,
+            onSave = { name ->
+                if (name.isEmpty() || (name != bookName && books.any { it.name == name })) {
+                    Toast.makeText(context, "نام معتبر نیست یا تکراری است", Toast.LENGTH_SHORT).show()
+                } else {
+                    renameBookOpen = false
+                    if (name != bookName) {
+                        onBooksChange(ExamStore.renameBook(books, bookName, name))
+                        onBookRenamed(name)
+                    }
+                }
+            },
+            onDismiss = { renameBookOpen = false }
+        )
     }
 
     val renaming = renameTarget

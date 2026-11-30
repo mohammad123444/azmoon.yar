@@ -101,19 +101,13 @@ fun ExamEditorScreen(
             if (chapter.isBlank()) "کتاب: $bookName" else "کتاب: $bookName — فصل: $chapter",
             color = Color.Gray
         )
-        Text(
-            if (originalKey == null) "افزودن آزمون" else "ویرایش آزمون",
-            style = MaterialTheme.typography.headlineSmall
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "۱) نام آزمون را بنویسید.\n" +
-                "۲) سوال‌ها را در کادر اول و پاسخ‌ها را در کادر دوم بنویسید (هر مورد با شماره: ۱. ۲. ...).\n" +
-                "۳) سوالی که چهار گزینه (الف ب ج د) داشته باشد خودکار «تستی» می‌شود و در آزمون گزینه‌ها را انتخاب می‌کنند؛ سوال بدون گزینه یک کادر خالی برای نوشتن پاسخ دارد. پاسخ سوال تستی را فقط با حرف گزینه بنویسید (مثل «۲. ب»).\n" +
-                "۴) پیش‌نمایش پایین را ببینید و ذخیره کنید.",
-            color = Color.Gray,
-            fontSize = 13.sp,
-            lineHeight = 20.sp
+        TitleWithHelp(
+            title = if (originalKey == null) "افزودن آزمون" else "ویرایش آزمون",
+            help = "۱) نام آزمون را بنویسید.\n" +
+                "۲) سوال‌ها را در کادر اول و پاسخ‌ها را در کادر دوم، شماره‌دار بنویسید (۱. ۲. ...).\n" +
+                "۳) سوالی که چهار گزینه (الف ب ج د) دارد خودکار «تستی» می‌شود؛ پاسخش را فقط با حرف گزینه بنویسید (مثل «۲. ب»). سوال بدون گزینه، یک کادر خالی برای نوشتن پاسخ دارد.\n" +
+                "۴) پیش‌نمایش پایین را ببینید و ذخیره کنید.\n\n" +
+                "دکمهٔ «چسباندن جواب هوش مصنوعی»: جواب را کامل کپی کنید؛ با این دکمه خودکار در کادرها می‌نشیند."
         )
         Spacer(Modifier.height(10.dp))
 
@@ -147,10 +141,6 @@ fun ExamEditorScreen(
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
         ) { Text("📥 چسباندن جواب هوش مصنوعی") }
-        Text(
-            "جواب هوش مصنوعی را کامل کپی کنید (یا هر بلاک را جدا)؛ با این دکمه خودکار در کادرهای سوال‌ها، پاسخ‌ها و پاسخ تحلیلی می‌نشیند.",
-            color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp
-        )
         Spacer(Modifier.height(12.dp))
 
         OutlinedTextField(
@@ -243,21 +233,23 @@ fun ExamEditorScreen(
                                     13.sp
                                 )
                             }
-                            Text("نوع: تستی (انتخاب گزینه)", fontSize = 11.sp, color = Color.Gray)
+                            Text("نوع: تستی", fontSize = 11.sp, color = Color.Gray)
                         } else {
                             RichText("پاسخ: ${bq.answer}", GreenPrimary, 14.sp)
-                            Text("نوع: تشریحی (کادر خالی برای نوشتن پاسخ)", fontSize = 11.sp, color = Color.Gray)
+                            Text("نوع: تشریحی", fontSize = 11.sp, color = Color.Gray)
                         }
                         Spacer(Modifier.height(4.dp))
                         if (note.isNotBlank()) {
                             RichText("🔍 تحلیل: $note", Color(0xFF0D47A1), 13.sp)
                             Spacer(Modifier.height(4.dp))
                         }
-                        Text(
-                            "📅 تاریخ بارگذاری: " + if (date != null) PersianDate.format(date) else "جدید (هنگام ذخیره ثبت می‌شود)",
-                            fontSize = 11.sp,
-                            color = Color.Gray
-                        )
+                        if (date != null) {
+                            Text(
+                                "📅 تاریخ بارگذاری: " + PersianDate.format(date),
+                                fontSize = 11.sp,
+                                color = Color.Gray
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))

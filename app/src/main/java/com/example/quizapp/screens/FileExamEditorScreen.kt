@@ -156,11 +156,10 @@ fun FileExamEditorScreen(
         Spacer(Modifier.height(20.dp))
 
         // ---- فایل سوال‌ها ----
-        Text("۱) فایل سوال‌ها", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "یک یا چند فایل PDF یا عکس. ترتیب نمایش همین ترتیب است.",
-            color = Color.Gray,
-            fontSize = 13.sp
+        TitleWithHelp(
+            title = "۱) فایل سوال‌ها",
+            help = "یک یا چند فایل PDF یا عکس. ترتیب نمایش همین ترتیب است.",
+            style = MaterialTheme.typography.titleMedium
         )
         Spacer(Modifier.height(8.dp))
         FileList(qFiles)
@@ -172,7 +171,11 @@ fun FileExamEditorScreen(
         Spacer(Modifier.height(24.dp))
 
         // ---- پاسخ‌ها ----
-        Text("۲) پاسخ‌ها", style = MaterialTheme.typography.titleMedium)
+        TitleWithHelp(
+            title = "۲) پاسخ‌ها",
+            help = "پاسخ را به‌صورت فایل بدهید (دانش‌آموز با یک دکمه بین سوال‌ها و پاسخ‌نامه جابه‌جا می‌شود) یا بنویسید و هر پاسخ را با شمارهٔ سوالش شروع کنید (۱. ۲. ...). اگر پاسخی ندارید، خالی بگذارید.",
+            style = MaterialTheme.typography.titleMedium
+        )
         Spacer(Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("📎 فایل (PDF / عکس)", "✍️ نوشتاری").forEachIndexed { i, label ->
@@ -192,28 +195,13 @@ fun FileExamEditorScreen(
         Spacer(Modifier.height(12.dp))
 
         if (answerMode == 0) {
-            Text(
-                "دانش‌آموز با یک دکمه بین سوال‌ها و پاسخ‌نامه جابه‌جا می‌شود.",
-                color = Color.Gray,
-                fontSize = 13.sp,
-                lineHeight = 20.sp
-            )
-            Spacer(Modifier.height(8.dp))
             FileList(aFiles)
             OutlinedButton(
                 onClick = { answerPicker.launch(mimeTypes) },
                 enabled = !loading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) { Text("📎 انتخاب PDF یا عکس پاسخ‌ها") }
-            Text("اگر پاسخی ندارید، خالی بگذارید.", color = Color.Gray, fontSize = 12.sp)
         } else {
-            Text(
-                "هر پاسخ را با شمارهٔ سوالش شروع کنید (مثل ۱. یا ۲.).",
-                color = Color.Gray,
-                fontSize = 13.sp,
-                lineHeight = 20.sp
-            )
-            Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = answersText,
                 onValueChange = { answersText = it },

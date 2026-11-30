@@ -40,7 +40,7 @@ import com.example.quizapp.Book
 import com.example.quizapp.ExamStore
 import com.example.quizapp.ui.theme.GreenPrimary
 
-/** پنل مدیریت — مرحلهٔ ۱: مدیریت کتاب‌ها */
+/** مدیریت — مرحلهٔ ۱: کتاب‌ها */
 @Composable
 fun TeacherScreen(
     books: List<Book>,
@@ -60,14 +60,12 @@ fun TeacherScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        PageHeader(
-            title = "👨‍🏫 پنل معلم",
-            subtitle = "مرحلهٔ ۱: کتاب بسازید  ←  مرحلهٔ ۲: فصل بسازید  ←  مرحلهٔ ۳: آزمون اضافه کنید"
-        )
-        Spacer(Modifier.height(12.dp))
         TeacherAccountCard()
 
-        SectionLabel("کتاب جدید")
+        SectionLabel(
+            "کتاب جدید",
+            help = "مرحلهٔ ۱: کتاب بسازید  ←  مرحلهٔ ۲: داخل کتاب فصل بسازید  ←  مرحلهٔ ۳: داخل فصل آزمون اضافه کنید."
+        )
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,

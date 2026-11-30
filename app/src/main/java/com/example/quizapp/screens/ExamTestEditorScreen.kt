@@ -103,16 +103,9 @@ fun ExamTestEditorScreen(
             if (chapter.isBlank()) "کتاب: $bookName" else "کتاب: $bookName — فصل: $chapter",
             color = Color.Gray
         )
-        Text(
-            if (originalKey == null) "آزمون تستی جدید" else "ویرایش آزمون تستی",
-            style = MaterialTheme.typography.headlineSmall
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "۱) نام و زمان آزمون   ۲) سوال و گزینه‌ها، گزینهٔ درست را با دایره انتخاب کنید   ۳) ذخیره و ارسال",
-            color = Color.Gray,
-            fontSize = 13.sp,
-            lineHeight = 20.sp
+        TitleWithHelp(
+            title = if (originalKey == null) "آزمون تستی جدید" else "ویرایش آزمون تستی",
+            help = "۱) نام و زمان آزمون\n۲) سوال و گزینه‌ها؛ گزینهٔ درست را با دایره انتخاب کنید\n۳) ذخیره و ارسال"
         )
         Spacer(Modifier.height(12.dp))
 

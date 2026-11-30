@@ -284,15 +284,15 @@ private fun AppHeader(onSettings: () -> Unit) {
     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
 }
 
-/** سه تب پایین صفحه: آزمون‌ها (دانش‌آموز)، دریافت آزمون، معلم. تنظیمات با ⚙️ بالای صفحه است. */
+/** چهار تب پایین صفحه (از راست): کتابخانه، آزمون‌ها، دریافت آزمون، مدیریت. تنظیمات با ⚙️ بالای صفحه است. */
 @Composable
 private fun BottomTabs(screen: Screen, onGo: (Screen) -> Unit) {
     NavigationBar(windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp)) {
         val tabs = listOf(
+            Triple("📚", "کتابخانه", Screen.Library as Screen),
             Triple("🎓", "آزمون‌ها", Screen.Home as Screen),
             Triple("📥", "دریافت آزمون", Screen.Import() as Screen),
-            Triple("📚", "کتابخانه", Screen.Library as Screen),
-            Triple("👨‍🏫", "معلم", Screen.Teacher as Screen)
+            Triple("🗂️", "مدیریت", Screen.Teacher as Screen)
         )
         tabs.forEach { (icon, label, target) ->
             val selected = when (target) {
@@ -475,7 +475,7 @@ fun AppRoot(
         screen = parentOf(screen)
     }
 
-    // نام و آیکون برنامه بالا و سه تب پایین، فقط در صفحه‌های اصلی دیده می‌شوند
+    // نام و آیکون برنامه بالا و چهار تب پایین، فقط در صفحه‌های اصلی دیده می‌شوند
     val showChrome = screen is Screen.Home || screen is Screen.Teacher ||
         screen is Screen.Import || screen is Screen.Settings || screen is Screen.Library
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -619,6 +619,7 @@ fun AppRoot(
                         bookName = s.bookName,
                         onBooksChange = { updateBooks(it) },
                         onOpenChapter = { screen = Screen.TeacherChapter(s.bookName, it) },
+                        onBookRenamed = { screen = Screen.TeacherBook(it) },
                         onBack = { screen = Screen.Teacher }
                     )
                     is Screen.TeacherChapter -> TeacherChapterScreen(
@@ -630,6 +631,8 @@ fun AppRoot(
                         onEditFile = { key -> screen = Screen.FileExamEditor(s.bookName, s.chapter, key) },
                         onEditTest = { key -> screen = Screen.TestEditor(s.bookName, s.chapter, key) },
                         onResults = { key -> screen = Screen.TeacherResults(s.bookName, s.chapter, key) },
+                        onBookRenamed = { screen = Screen.TeacherChapter(it, s.chapter) },
+                        onChapterRenamed = { screen = Screen.TeacherChapter(s.bookName, it) },
                         onBack = { screen = Screen.TeacherBook(s.bookName) }
                     )
                     is Screen.ExamEditor -> ExamEditorScreen(

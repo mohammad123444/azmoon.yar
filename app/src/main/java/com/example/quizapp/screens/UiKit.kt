@@ -11,21 +11,31 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,18 +43,139 @@ import com.example.quizapp.Exam
 
 /** اجزای مشترک ظاهر برنامه: عنوان صفحه، عنوان بخش، برچسب کوچک، کارت فهرست و کارت اقدام */
 
-/** عنوان صفحه با مسیر (مثلاً «کتاب: ...») و دکمهٔ بازگشت اختیاری */
+/** دکمهٔ کوچک گردِ «؟»؛ با زدن، توضیح همراهش باز یا بسته می‌شود */
 @Composable
-fun PageHeader(title: String, crumb: String? = null, subtitle: String? = null, onBack: (() -> Unit)? = null) {
+fun HelpMark(open: Boolean, onClick: () -> Unit) {
+    val bg = if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
+    val fg = if (open) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
+    Box(
+        modifier = Modifier
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Text("؟", color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+}
+
+/** کادر توضیحِ بازشده زیر «؟» */
+@Composable
+fun HelpBox(text: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Text(
+            text,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 13.sp,
+            lineHeight = 21.sp,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+        )
+    }
+}
+
+/** فقط یک «؟» کوچک که توضیح را زیر خودش باز می‌کند (برای کنار یک کادر یا دکمه) */
+@Composable
+fun HelpTip(help: String, modifier: Modifier = Modifier) {
+    var open by rememberSaveable(help) { mutableStateOf(false) }
+    Column(modifier = modifier.fillMaxWidth()) {
+        HelpMark(open) { open = !open }
+        if (open) {
+            Spacer(Modifier.height(6.dp))
+            HelpBox(help)
+        }
+    }
+}
+
+/** عنوان همراه با «؟»؛ توضیح فقط با زدن «؟» دیده می‌شود */
+@Composable
+fun TitleWithHelp(
+    title: String,
+    help: String,
+    style: TextStyle = MaterialTheme.typography.headlineSmall
+) {
+    var open by rememberSaveable(help) { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = style, modifier = Modifier.weight(1f, fill = false))
+            Spacer(Modifier.width(10.dp))
+            HelpMark(open) { open = !open }
+        }
+        if (open) {
+            Spacer(Modifier.height(6.dp))
+            HelpBox(help)
+        }
+    }
+}
+
+/**
+ * عنوان صفحه با مسیر (مثلاً «کتاب: ...») و دکمهٔ بازگشت اختیاری.
+ * help: توضیح اختیاری که پشت «؟» می‌رود. edit: اگر داده شود، کنار عنوان دکمهٔ ✏️ برای ویرایش نام می‌آید.
+ */
+@Composable
+fun PageHeader(
+    title: String,
+    crumb: String? = null,
+    subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+    help: String? = null,
+    onEdit: (() -> Unit)? = null,
+    crumbEdit: (() -> Unit)? = null
+) {
+    var helpOpen by rememberSaveable(help) { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxWidth()) {
         if (onBack != null) TextButton(onClick = onBack) { Text("→ بازگشت") }
-        if (crumb != null) Text(crumb, color = MaterialTheme.colorScheme.outline, fontSize = 13.sp)
-        Text(title, style = MaterialTheme.typography.headlineSmall)
+        if (crumb != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(crumb, color = MaterialTheme.colorScheme.outline, fontSize = 13.sp, modifier = Modifier.weight(1f, fill = false))
+                if (crumbEdit != null) {
+                    TextButton(onClick = crumbEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                        Text("✏️ نام کتاب", fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f, fill = false))
+            if (onEdit != null) {
+                TextButton(onClick = onEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                    Text("✏️ ویرایش نام", fontSize = 13.sp)
+                }
+            }
+            if (help != null) {
+                Spacer(Modifier.width(8.dp))
+                HelpMark(helpOpen) { helpOpen = !helpOpen }
+            }
+        }
+        if (help != null && helpOpen) {
+            Spacer(Modifier.height(6.dp))
+            HelpBox(help)
+        }
         if (subtitle != null) {
             Spacer(Modifier.height(2.dp))
             Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 20.sp)
         }
     }
+}
+
+/** دیالوگ ویرایش نام (کتاب یا فصل). onSave فقط وقتی صدا زده می‌شود که نام تازه خالی نباشد */
+@Composable
+fun RenameDialog(
+    title: String,
+    initial: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true) },
+        confirmButton = { TextButton(onClick = { onSave(text.trim()) }) { Text("ذخیره") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
 }
 
 /** برچسب کوچک گرد (تعداد سوال، نوع آزمون، ...) */
@@ -65,25 +196,36 @@ fun Pill(
     }
 }
 
-/** عنوان یک دسته (بخش) همراه با تعداد و خط جداکننده */
+/** عنوان یک دسته (بخش) همراه با تعداد، خط جداکننده و (اختیاری) «؟» برای توضیح */
 @Composable
-fun SectionLabel(text: String, count: Int? = null) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(text, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        if (count != null) {
-            Spacer(Modifier.width(8.dp))
-            Pill(count.toString(), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+fun SectionLabel(text: String, count: Int? = null, help: String? = null) {
+    var open by rememberSaveable(help) { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            if (count != null) {
+                Spacer(Modifier.width(8.dp))
+                Pill(count.toString(), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            if (help != null) {
+                Spacer(Modifier.width(8.dp))
+                HelpMark(open) { open = !open }
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant)
+            )
         }
-        Spacer(Modifier.width(10.dp))
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(1.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant)
-        )
+        if (help != null && open) {
+            Spacer(Modifier.height(8.dp))
+            HelpBox(help)
+        }
     }
 }
 

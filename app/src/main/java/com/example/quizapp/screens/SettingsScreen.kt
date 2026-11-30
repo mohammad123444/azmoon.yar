@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -235,14 +237,9 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
         ) { Text("♻️ بازیابی از فایل پشتیبان") }
         Spacer(Modifier.height(6.dp))
-        Text(
-            "پشتیبان شامل همهٔ کتاب‌ها، آزمون‌ها و فایل‌های PDF و عکس است. هنگام بازیابی، پیش از هر تغییر از شما تأیید گرفته می‌شود.",
-            color = Color.Gray,
-            fontSize = 12.sp,
-            lineHeight = 18.sp
-        )
+        HelpTip("پشتیبان شامل همهٔ کتاب‌ها، آزمون‌ها و فایل‌های PDF و عکس است. هنگام بازیابی، پیش از هر تغییر از شما تأیید گرفته می‌شود.")
         Spacer(Modifier.height(24.dp))
-        Text("آزمون‌یار — نسخهٔ ۲۰", color = Color.Gray, fontSize = 12.sp)
+        Text("آزمون‌یار — نسخهٔ ۲۴", color = Color.Gray, fontSize = 12.sp)
     }
 }
 
@@ -280,14 +277,18 @@ private fun SwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontSize = 16.sp)
-            Text(subtitle, color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp)
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, fontSize = 16.sp, modifier = Modifier.weight(1f, fill = false))
+            Spacer(Modifier.width(8.dp))
+            HelpMark(open) { open = !open }
+            Spacer(Modifier.weight(1f))
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        if (open) {
+            Spacer(Modifier.height(4.dp))
+            HelpBox(subtitle)
+        }
     }
 }

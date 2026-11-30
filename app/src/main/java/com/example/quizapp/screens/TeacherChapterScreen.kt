@@ -39,7 +39,7 @@ import com.example.quizapp.ExamStore
 import com.example.quizapp.examLabel
 import com.example.quizapp.ui.theme.GreenPrimary
 
-/** پنل مدیریت — مرحلهٔ ۳: آزمون‌های یک فصل */
+/** مدیریت — مرحلهٔ ۳: آزمون‌های یک فصل */
 @Composable
 fun TeacherChapterScreen(
     books: List<Book>,
@@ -50,6 +50,8 @@ fun TeacherChapterScreen(
     onEditFile: (String?) -> Unit,
     onEditTest: (String?) -> Unit,
     onResults: (String) -> Unit,
+    onBookRenamed: (String) -> Unit,
+    onChapterRenamed: (String) -> Unit,
     onBack: () -> Unit
 ) {
     val exams = books.firstOrNull { it.name == bookName }?.examsIn(chapter) ?: emptyList()
@@ -58,6 +60,8 @@ fun TeacherChapterScreen(
     var moveTarget by remember { mutableStateOf<Exam?>(null) }
     var showNew by remember { mutableStateOf(exams.isEmpty()) }
     var moreFor by remember { mutableStateOf<String?>(null) }
+    var renameBookOpen by remember { mutableStateOf(false) }
+    var renameChapterOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     Column(
@@ -69,8 +73,10 @@ fun TeacherChapterScreen(
         PageHeader(
             title = if (chapter.isBlank()) "آزمون‌های بدون فصل" else chapter,
             crumb = "کتاب: $bookName",
-            subtitle = "${exams.size} آزمون در این " + if (chapter.isBlank()) "بخش" else "فصل",
-            onBack = onBack
+            subtitle = "${exams.size} آزمون",
+            onBack = onBack,
+            onEdit = if (chapter.isBlank()) null else ({ renameChapterOpen = true }),
+            crumbEdit = { renameBookOpen = true }
         )
         Spacer(Modifier.height(12.dp))
 
@@ -78,7 +84,7 @@ fun TeacherChapterScreen(
         ActionCard(
             icon = if (showNew) "➖" else "➕",
             title = "ساخت آزمون جدید",
-            desc = if (showNew) "نوع آزمون را انتخاب کنید (برای بستن دوباره بزنید)" else "برای دیدن روش‌های ساخت آزمون بزنید",
+            desc = "نوع آزمون را انتخاب کنید",
             onClick = { showNew = !showNew },
             primary = true
         )
@@ -87,25 +93,20 @@ fun TeacherChapterScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ActionCard(
                     "📝", "سوال‌ها و پاسخ‌ها یکجا",
-                    "سوال‌ها، پاسخ‌ها و تحلیل را بچسبانید؛ سوال چهارگزینه‌ای خودکار تشخیص داده می‌شود",
+                    "سوال‌ها، پاسخ‌ها و تحلیل را بچسبانید",
                     { onEdit(null) }
                 )
                 ActionCard(
                     "☑️", "آزمون تستی (گزینه‌به‌گزینه)",
-                    "هر سوال را با چهار گزینه و گزینهٔ درست وارد کنید",
+                    "سوال با چهار گزینه و گزینهٔ درست",
                     { onEditTest(null) }
                 )
                 ActionCard(
                     "📎", "آزمون از PDF یا عکس",
-                    "فایل سوال‌ها را بدهید و پاسخ را فایل یا متن بنویسید",
+                    "سوال‌ها را از فایل بگیرید",
                     { onEditFile(null) }
                 )
             }
-        }
-
-        if (exams.isEmpty()) {
-            Spacer(Modifier.height(16.dp))
-            Text("هنوز آزمونی در این فصل نیست. با دکمهٔ بالا اولین آزمون را بسازید.", color = MaterialTheme.colorScheme.outline)
         }
 
         groupExams(exams).forEach { (groupTitle, group) ->
@@ -165,6 +166,45 @@ fun TeacherChapterScreen(
                 Spacer(Modifier.height(10.dp))
             }
         }
+    }
+
+    if (renameBookOpen) {
+        RenameDialog(
+            title = "ویرایش نام کتاب",
+            initial = bookName,
+            onSave = { name ->
+                if (name.isEmpty() || (name != bookName && books.any { it.name == name })) {
+                    Toast.makeText(context, "نام معتبر نیست یا تکراری است", Toast.LENGTH_SHORT).show()
+                } else {
+                    renameBookOpen = false
+                    if (name != bookName) {
+                        onBooksChange(ExamStore.renameBook(books, bookName, name))
+                        onBookRenamed(name)
+                    }
+                }
+            },
+            onDismiss = { renameBookOpen = false }
+        )
+    }
+
+    if (renameChapterOpen) {
+        val chapters = books.firstOrNull { it.name == bookName }?.allChapters.orEmpty()
+        RenameDialog(
+            title = "ویرایش نام فصل",
+            initial = chapter,
+            onSave = { name ->
+                if (name.isEmpty() || (name != chapter && name in chapters)) {
+                    Toast.makeText(context, "نام معتبر نیست یا تکراری است", Toast.LENGTH_SHORT).show()
+                } else {
+                    renameChapterOpen = false
+                    if (name != chapter) {
+                        onBooksChange(ExamStore.renameChapter(books, bookName, chapter, name))
+                        onChapterRenamed(name)
+                    }
+                }
+            },
+            onDismiss = { renameChapterOpen = false }
+        )
     }
 
     val sharing = shareTarget

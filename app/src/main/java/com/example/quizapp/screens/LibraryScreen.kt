@@ -124,13 +124,11 @@ fun LibraryScreen(onOpen: (id: String, title: String) -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("📚 کتابخانه", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "کتاب را یک بار دانلود کنید؛ روی گوشی می‌ماند و بدون اینترنت هم باز می‌شود. می‌توانید از صفحه تا صفحه ببینید و به برنامه‌های دیگر بفرستید.",
-            color = Color.Gray, fontSize = 13.sp, lineHeight = 19.sp
+        HelpTip(
+            "کتاب را یک بار دانلود کنید؛ روی گوشی می‌ماند و بدون اینترنت هم باز می‌شود. " +
+                "می‌توانید از صفحه تا صفحه ببینید و به برنامه‌های دیگر بفرستید."
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
 
         if (LibraryConfig.CATALOG_URL.isBlank() && saved.isEmpty()) {
             Text(

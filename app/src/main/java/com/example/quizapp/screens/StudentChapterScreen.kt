@@ -54,7 +54,7 @@ fun StudentChapterScreen(book: Book, chapter: String, onSelect: (Exam) -> Unit, 
             PageHeader(
                 title = if (chapter.isBlank()) "آزمون‌های بدون فصل" else chapter,
                 crumb = "کتاب: ${book.name}",
-                subtitle = if (exams.isEmpty()) null
+                help = if (exams.isEmpty()) null
                 else "روی آزمون بزنید تا شروع شود." +
                     if (textExams.size >= 2) " برای ترکیب چند آزمون، تیک بزنید." else "",
                 onBack = onBack
