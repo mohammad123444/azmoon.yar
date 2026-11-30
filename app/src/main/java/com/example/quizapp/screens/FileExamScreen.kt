@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -350,15 +351,34 @@ fun SendPagesDialog(
     var from by remember { mutableStateOf("") }
     var to by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    // پیام آماده (فقط در کتابخانه): آخرین انتخاب یادآوری می‌شود؛ -1 یعنی بدون پیام
+    // پیام همراه فایل (فقط در کتابخانه): با تیک‌ها ساخته می‌شود و آخرین انتخاب‌ها یادآوری می‌شود
     val prefs = remember { context.getSharedPreferences("library", android.content.Context.MODE_PRIVATE) }
-    var selectedPrompt by remember {
-        val i = prefs.getInt("prompt_sel", -1)
-        mutableStateOf(if (withPrompts && i in com.example.quizapp.ExamPrompts.list.indices) i else -1)
+    var tickTest by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_test", false)) }
+    var tickEssay by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_essay", false)) }
+    var tickAnswers by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_answers", false)) }
+    var tickAnalysis by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_analysis", false)) }
+    var tickSummary by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_summary", false)) }
+    var countTest by remember { mutableStateOf(prefs.getString("p_ntest", "20") ?: "20") }
+    var countEssay by remember { mutableStateOf(prefs.getString("p_nessay", "10") ?: "10") }
+    var promptText by remember { mutableStateOf("") }
+
+    fun regen() {
+        if (!withPrompts) return
+        promptText = com.example.quizapp.ExamPrompts.build(
+            test = if (tickTest) (countTest.toIntOrNull() ?: 0) else 0,
+            essay = if (tickEssay) (countEssay.toIntOrNull() ?: 0) else 0,
+            answers = tickAnswers,
+            analysis = tickAnalysis,
+            summary = tickSummary
+        )
+        prefs.edit()
+            .putBoolean("p_test", tickTest).putBoolean("p_essay", tickEssay)
+            .putBoolean("p_answers", tickAnswers).putBoolean("p_analysis", tickAnalysis)
+            .putBoolean("p_summary", tickSummary)
+            .putString("p_ntest", countTest).putString("p_nessay", countEssay)
+            .apply()
     }
-    var promptText by remember {
-        mutableStateOf(if (selectedPrompt >= 0) com.example.quizapp.ExamPrompts.list[selectedPrompt].text else "")
-    }
+    LaunchedEffect(Unit) { regen() }
 
     LaunchedEffect(files) {
         total = countExamPages(context, files, dir)
@@ -399,54 +419,47 @@ fun SendPagesDialog(
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        TextButton(onClick = { from = "1"; to = total.toString() }) { Text("همهٔ صفحه‌ها", fontSize = 12.sp) }
-                        TextButton(onClick = {
-                            val c = currentPage.coerceIn(1, total)
-                            from = c.toString(); to = c.toString()
-                        }) { Text("فقط صفحهٔ ${currentPage.coerceIn(1, total)}", fontSize = 12.sp) }
-                        TextButton(onClick = {
-                            from = currentPage.coerceIn(1, total).toString()
-                        }) { Text("شروع از صفحهٔ فعلی", fontSize = 12.sp) }
-                    }
                     if (withPrompts) {
-                        Spacer(Modifier.height(8.dp))
-                        Text("پیام همراه فایل (برای هوش مصنوعی):", fontSize = 13.sp)
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            if (selectedPrompt < 0) {
-                                Button(onClick = {}) { Text("بدون پیام", fontSize = 12.sp) }
-                            } else {
-                                OutlinedButton(onClick = {
-                                    selectedPrompt = -1; promptText = ""
-                                    prefs.edit().putInt("prompt_sel", -1).apply()
-                                }) { Text("بدون پیام", fontSize = 12.sp) }
-                            }
-                            com.example.quizapp.ExamPrompts.list.forEachIndexed { i, rp ->
-                                if (i == selectedPrompt) Button(onClick = {}) { Text(rp.label, fontSize = 12.sp) }
-                                else OutlinedButton(onClick = {
-                                    selectedPrompt = i; promptText = rp.text
-                                    prefs.edit().putInt("prompt_sel", i).apply()
-                                }) { Text(rp.label, fontSize = 12.sp) }
-                            }
+                        Spacer(Modifier.height(10.dp))
+                        Text("پیام همراه فایل برای هوش مصنوعی", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Text("سوال‌ها", fontSize = 13.sp, color = Color.Gray)
+                        TickRow("تستی (۴ گزینه‌ای)", tickTest, !tickSummary, { tickTest = it; regen() }) {
+                            if (tickTest) CountField(countTest) { countTest = it; regen() }
                         }
-                        OutlinedTextField(
-                            value = promptText,
-                            onValueChange = { promptText = it },
-                            label = { Text("متن پیام (قابل ویرایش؛ مثلاً تعداد سوال را عوض کنید)") },
-                            minLines = 3,
-                            maxLines = 8,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text(
-                            "این متن همراه فایل فرستاده و هم‌زمان کپی می‌شود؛ اگر برنامهٔ مقصد آن را نیاورد، در کادر پیام Paste کنید.",
-                            color = Color.Gray, fontSize = 11.sp
-                        )
+                        if (tickTest && !tickSummary) CountChoices(countTest) { countTest = it; regen() }
+                        TickRow("تشریحی", tickEssay, !tickSummary, { tickEssay = it; regen() }) {
+                            if (tickEssay) CountField(countEssay) { countEssay = it; regen() }
+                        }
+                        if (tickEssay && !tickSummary) CountChoices(countEssay) { countEssay = it; regen() }
+                        Text("پاسخ‌ها", fontSize = 13.sp, color = Color.Gray)
+                        TickRow("پاسخ", tickAnswers, !tickSummary, {
+                            tickAnswers = it
+                            if (!it) tickAnalysis = false
+                            regen()
+                        })
+                        TickRow("پاسخ تحلیلی (توضیح کوتاه هر سوال)", tickAnalysis, tickAnswers && !tickSummary, {
+                            tickAnalysis = it; regen()
+                        })
+                        Text("یا", fontSize = 13.sp, color = Color.Gray)
+                        TickRow("📚 فقط خلاصهٔ نکته‌ها (به‌جای سوال)", tickSummary, true, { tickSummary = it; regen() })
+                        if (promptText.isNotBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedTextField(
+                                value = promptText,
+                                onValueChange = { promptText = it },
+                                label = { Text("متن پیام (قابل ویرایش)") },
+                                minLines = 3,
+                                maxLines = 6,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                "این متن همراه فایل فرستاده و هم‌زمان کپی می‌شود؛ اگر برنامهٔ مقصد آن را نیاورد، در کادر پیام Paste کنید. با تغییر تیک‌ها متن دوباره ساخته می‌شود.\n\nبعد از آمدن جواب، آن را کپی کنید و در «معلم ← آزمون ← افزودن آزمون» دکمهٔ «📥 چسباندن جواب هوش مصنوعی» را بزنید.",
+                                color = Color.Gray, fontSize = 11.sp
+                            )
+                        } else {
+                            Text("هیچ‌چیز تیک نخورده؛ فقط فایل فرستاده می‌شود.", color = Color.Gray, fontSize = 12.sp)
+                        }
                     }
                     if (busy) {
                         Spacer(Modifier.height(6.dp))
@@ -488,4 +501,62 @@ fun SendPagesDialog(
             TextButton(onClick = { if (!busy) onDismiss() }) { Text("بستن") }
         }
     )
+}
+
+
+@Composable
+private fun TickRow(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onChange: (Boolean) -> Unit,
+    trailing: @Composable () -> Unit = {}
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Checkbox(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        Text(
+            label,
+            fontSize = 14.sp,
+            color = if (enabled) Color.Unspecified else Color.Gray,
+            modifier = Modifier
+                .weight(1f)
+                .clickable(enabled = enabled) { onChange(!checked) }
+        )
+        trailing()
+    }
+}
+
+@Composable
+private fun CountField(value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onChange(it.filter { c -> c.isDigit() }.take(3)) },
+        label = { Text("تعداد") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.width(90.dp)
+    )
+}
+
+
+/** انتخاب سریع تعداد سوال (یا عدد دلخواه را در کادر بنویسید) */
+@Composable
+private fun CountChoices(current: String, onPick: (String) -> Unit) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        listOf(5, 10, 15, 20, 25, 30, 40, 50).forEach { n ->
+            if (current == n.toString()) {
+                Button(onClick = {}, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) {
+                    Text("$n", fontSize = 13.sp)
+                }
+            } else {
+                OutlinedButton(
+                    onClick = { onPick(n.toString()) },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)
+                ) { Text("$n", fontSize = 13.sp) }
+            }
+        }
+    }
 }

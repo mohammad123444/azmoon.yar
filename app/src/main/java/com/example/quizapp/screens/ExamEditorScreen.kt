@@ -116,6 +116,41 @@ fun ExamEditorScreen(
             lineHeight = 20.sp
         )
         Spacer(Modifier.height(10.dp))
+
+        // جواب هوش مصنوعی را کپی کنید؛ با یک لمس در کادرهای سوال/پاسخ/تحلیل جا می‌گیرد
+        Button(
+            onClick = {
+                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                val raw = try {
+                    cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                } catch (e: Exception) { "" }
+                val placement = if (raw.isBlank()) null
+                else com.example.quizapp.AiReply.place(raw, questionsText, answersText, analysisText)
+                if (placement == null) {
+                    Toast.makeText(
+                        context,
+                        if (raw.isBlank()) "چیزی کپی نشده است؛ جواب هوش مصنوعی را کپی کنید و دوباره بزنید"
+                        else "بخش سوال/پاسخ در متن کپی‌شده پیدا نشد (یا هر سه کادر پر است)",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    questionsText = placement.questions
+                    answersText = placement.answers
+                    analysisText = placement.analysis
+                    Toast.makeText(
+                        context,
+                        "جایگذاری شد: " + placement.placed.joinToString("، ") { com.example.quizapp.AiReply.label(it) },
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+        ) { Text("📥 چسباندن جواب هوش مصنوعی") }
+        Text(
+            "جواب هوش مصنوعی را کامل کپی کنید (یا هر بلاک را جدا)؛ با این دکمه خودکار در کادرهای سوال‌ها، پاسخ‌ها و پاسخ تحلیلی می‌نشیند.",
+            color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp
+        )
         Spacer(Modifier.height(12.dp))
 
         OutlinedTextField(
