@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -97,6 +98,7 @@ fun QuizScreen(
         mutableStateMapOf<Int, Boolean>().also { m -> startResume?.let { m.putAll(it.marks) } }
     }
     var discarded by remember { mutableStateOf(false) }
+    var askFinish by remember(exam, count, attempt) { mutableStateOf(false) }
 
     // ذخیرهٔ خودکار پیشرفت (برای «ادامهٔ آزمون» در صفحهٔ اصلی)
     val snapshot = rememberUpdatedState(
@@ -254,15 +256,6 @@ fun QuizScreen(
         }
 
         Spacer(Modifier.height(8.dp))
-        if (!canGoNext) {
-            Text(
-                "اول «پاسخ» را بزنید، بعد «صحیح» یا «اشتباه» را انتخاب کنید.",
-                color = Color.Gray,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-            )
-            Spacer(Modifier.height(4.dp))
-        }
 
         // نوار پایین: دو ردیف دکمهٔ کوچک
         BottomBar {
@@ -282,22 +275,48 @@ fun QuizScreen(
                 )
             }
             BarRow {
-                BarButton(
-                    if (isLast) "پایان آزمون" else "سوال بعدی ←",
-                    onClick = {
-                        if (isLast) {
-                            finished = true
-                        } else {
+                if (!isLast) {
+                    BarButton(
+                        "سوال بعدی ←",
+                        onClick = {
                             index = current + 1
                             showAnswer = false
                             analysisFor = null
-                        }
-                    },
-                    kind = BarKind.Info,
-                    enabled = canGoNext
+                        },
+                        kind = BarKind.Info,
+                        enabled = canGoNext
+                    )
+                }
+                // پایان آزمون همیشه در دسترس است، ولی پیش از پایان از کاربر پرسیده می‌شود
+                BarButton(
+                    "🏁 پایان آزمون",
+                    onClick = { askFinish = true },
+                    kind = if (isLast) BarKind.Info else BarKind.Outline,
+                    enabled = if (isLast) canGoNext else true
                 )
             }
         }
+    }
+
+    if (askFinish) {
+        val unanswered = total - results.size
+        AlertDialog(
+            onDismissRequest = { askFinish = false },
+            title = { Text("پایان آزمون؟") },
+            text = {
+                Text(
+                    if (unanswered > 0) "$unanswered سوال را هنوز «صحیح» یا «اشتباه» نزده‌اید. مطمئنید آزمون تمام شود؟"
+                    else "مطمئنید آزمون تمام شود؟"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    askFinish = false
+                    finished = true
+                }) { Text("بله، پایان") }
+            },
+            dismissButton = { TextButton(onClick = { askFinish = false }) { Text("ادامهٔ آزمون") } }
+        )
     }
 }
 

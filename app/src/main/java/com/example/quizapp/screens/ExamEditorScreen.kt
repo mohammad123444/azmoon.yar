@@ -2,6 +2,14 @@ package com.example.quizapp.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,6 +78,9 @@ fun ExamEditorScreen(
         mutableStateOf(original?.let { ExamText.numberedSparse(it.questions.map { q -> q.analysis }) } ?: "")
     }
 
+    // پیش‌نمایش پیش‌فرض بسته است
+    var showPreview by rememberSaveable { mutableStateOf(false) }
+
     val questionItems = QuestionParser.parseItems(questionsText)
     val answerItems = QuestionParser.parseItems(answersText, compact = true)
     // جفت‌کردن بر اساس شماره: پاسخ n فقط به سوال n وصل می‌شود
@@ -99,7 +110,7 @@ fun ExamEditorScreen(
         TextButton(onClick = onBack) { Text("→ بازگشت") }
         Text(
             if (chapter.isBlank()) "کتاب: $bookName" else "کتاب: $bookName — فصل: $chapter",
-            color = Color.Gray
+            color = MaterialTheme.colorScheme.outline
         )
         TitleWithHelp(
             title = if (originalKey == null) "افزودن آزمون" else "ویرایش آزمون",
@@ -143,118 +154,159 @@ fun ExamEditorScreen(
         ) { Text("📥 چسباندن جواب هوش مصنوعی") }
         Spacer(Modifier.height(12.dp))
 
-        OutlinedTextField(
-            value = title,
-            onValueChange = { title = it },
-            label = { Text("نام آزمون (مثلاً درس ۱)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = questionsText,
-            onValueChange = { questionsText = it },
-            label = { Text("همهٔ سوال‌ها") },
-            minLines = 6,
-            maxLines = 12,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = answersText,
-            onValueChange = { answersText = it },
-            label = { Text("همهٔ پاسخ‌ها") },
-            minLines = 6,
-            maxLines = 12,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = analysisText,
-            onValueChange = { analysisText = it },
-            label = { Text("پاسخ‌های تحلیلی (اختیاری)") },
-            supportingText = {
-                Text("هر تحلیل را با شمارهٔ سوالش شروع کنید؛ لازم نیست برای همهٔ سوال‌ها بنویسید.")
-            },
-            minLines = 4,
-            maxLines = 12,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(12.dp))
-
-        Text(
-            "تعداد سوال‌ها: ${questionItems.size} | تعداد پاسخ‌ها: ${answerItems.size}" +
-                if (pairs.isNotEmpty()) " | تستی: $testCount | تشریحی: ${pairs.size - testCount}" else "",
-            color = if (pairError == null) GreenPrimary else Color(0xFFC62828),
-            fontSize = 14.sp
-        )
-        if (pairError != null) {
-            Text(pairError, color = Color(0xFFC62828), fontSize = 13.sp)
-        }
-        if (analysisError != null) {
-            Text(analysisError, color = Color(0xFFC62828), fontSize = 13.sp)
-        }
-        if (unresolvedCount > 0) {
-            Text(
-                "⚠️ در $unresolvedCount سوال گزینه هست ولی پاسخ به یکی از گزینه‌ها وصل نشد (مثلاً «ب»)؛ این سوال‌ها تشریحی ذخیره می‌شوند.",
-                color = Color(0xFFE65100),
-                fontSize = 13.sp,
-                lineHeight = 20.sp
+        EditorCard("نام آزمون") {
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = { Text("نام آزمون (مثلاً درس ۱)") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
             )
         }
         Spacer(Modifier.height(12.dp))
 
-        // پیش‌نمایش جفت سوال و پاسخ + تاریخ بارگذاری
+        EditorCard("سوال‌ها، پاسخ‌ها و تحلیل") {
+            OutlinedTextField(
+                value = questionsText,
+                onValueChange = { questionsText = it },
+                label = { Text("همهٔ سوال‌ها") },
+                minLines = 6,
+                maxLines = 12,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = answersText,
+                onValueChange = { answersText = it },
+                label = { Text("همهٔ پاسخ‌ها") },
+                minLines = 6,
+                maxLines = 12,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = analysisText,
+                onValueChange = { analysisText = it },
+                label = { Text("پاسخ‌های تحلیلی (اختیاری)") },
+                supportingText = { Text("هر تحلیل با شمارهٔ سوالش شروع شود.") },
+                minLines = 4,
+                maxLines = 12,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+
+        // خلاصهٔ وضعیت: سبز اگر درست است، قرمز اگر خطا دارد
+        val hasError = pairError != null || analysisError != null
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            color = if (hasError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                val fg = if (hasError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
+                Text(
+                    "سوال: ${questionItems.size}  •  پاسخ: ${answerItems.size}" +
+                        if (pairs.isNotEmpty()) "  •  تستی: $testCount  •  تشریحی: ${pairs.size - testCount}" else "",
+                    color = fg,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 14.sp
+                )
+                if (pairError != null) Text(pairError, color = fg, fontSize = 13.sp)
+                if (analysisError != null) Text(analysisError, color = fg, fontSize = 13.sp)
+                if (unresolvedCount > 0) {
+                    Text(
+                        "⚠️ در $unresolvedCount سوال گزینه هست ولی پاسخ به یکی از گزینه‌ها وصل نشد (مثلاً «ب»)؛ این سوال‌ها تشریحی ذخیره می‌شوند.",
+                        color = fg,
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        // پیش‌نمایش تاشو: با زدن روی سرِ کادر باز و بسته می‌شود
         if (pairs.isNotEmpty()) {
-            Text(
-                "پیش‌نمایش (بررسی کنید پاسخ زیر هر سوال، پاسخ همان سوال باشد):",
-                fontSize = 13.sp,
-                color = Color.Gray
-            )
-            Spacer(Modifier.height(8.dp))
-            built.forEachIndexed { i, bq ->
-                val date = savedDate(bq.stem)
-                val note = aligned.values.getOrElse(i) { "" }
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5))
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        RichText("${i + 1}. ${bq.stem}", Color.Black, 14.sp)
-                        Spacer(Modifier.height(4.dp))
-                        if (bq.isTest) {
-                            bq.options.forEachIndexed { oi, o ->
-                                RichText(
-                                    (if (oi == bq.correct) "✔ " else "   ") + "${OptionParser.label(oi)}) $o",
-                                    if (oi == bq.correct) GreenPrimary else Color.DarkGray,
-                                    13.sp
-                                )
-                            }
-                            Text("نوع: تستی", fontSize = 11.sp, color = Color.Gray)
-                        } else {
-                            RichText("پاسخ: ${bq.answer}", GreenPrimary, 14.sp)
-                            Text("نوع: تشریحی", fontSize = 11.sp, color = Color.Gray)
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        if (note.isNotBlank()) {
-                            RichText("🔍 تحلیل: $note", Color(0xFF0D47A1), 13.sp)
-                            Spacer(Modifier.height(4.dp))
-                        }
-                        if (date != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showPreview = !showPreview }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "👁 پیش‌نمایش (${built.size} سوال)",
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(if (showPreview) "▲" else "▼", color = MaterialTheme.colorScheme.outline)
+                    }
+                    if (showPreview) {
+                        Column(
+                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Text(
-                                "📅 تاریخ بارگذاری: " + PersianDate.format(date),
-                                fontSize = 11.sp,
-                                color = Color.Gray
+                                "بررسی کنید پاسخ زیر هر سوال، پاسخ همان سوال باشد.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            built.forEachIndexed { i, bq ->
+                                val date = savedDate(bq.stem)
+                                val note = aligned.values.getOrElse(i) { "" }
+                                val onCard = MaterialTheme.colorScheme.onSurface
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        RichText("${i + 1}. ${bq.stem}", onCard, 14.sp)
+                                        Spacer(Modifier.height(4.dp))
+                                        if (bq.isTest) {
+                                            bq.options.forEachIndexed { oi, o ->
+                                                RichText(
+                                                    (if (oi == bq.correct) "✔ " else "   ") + "${OptionParser.label(oi)}) $o",
+                                                    if (oi == bq.correct) GreenPrimary else onCard,
+                                                    13.sp
+                                                )
+                                            }
+                                            Text("نوع: تستی", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                                        } else {
+                                            RichText("پاسخ: ${bq.answer}", GreenPrimary, 14.sp)
+                                            Text("نوع: تشریحی", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                                        }
+                                        if (note.isNotBlank()) {
+                                            Spacer(Modifier.height(4.dp))
+                                            RichText("🔍 تحلیل: $note", MaterialTheme.colorScheme.tertiary, 13.sp)
+                                        }
+                                        if (date != null) {
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                "📅 تاریخ بارگذاری: " + PersianDate.format(date),
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.outline
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(12.dp))
         }
 
         Button(
@@ -293,6 +345,23 @@ fun ExamEditorScreen(
             )
         ) {
             Text("💾 ذخیره", fontSize = 18.sp)
+        }
+    }
+}
+
+/** کادرِ بخش‌بندی‌شدهٔ ویرایشگر: عنوان کوچک و محتوا، با رنگ‌های پوسته */
+@Composable
+private fun EditorCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(8.dp))
+            content()
         }
     }
 }
