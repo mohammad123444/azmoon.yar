@@ -282,7 +282,8 @@ fun LibraryBookScreen(id: String, title: String, onBack: () -> Unit) {
             currentPage = state.pageNo + 1,
             baseName = title,
             onDismiss = { sendDialog = false },
-            dir = dir
+            dir = dir,
+            withPrompts = true
         )
     }
 }

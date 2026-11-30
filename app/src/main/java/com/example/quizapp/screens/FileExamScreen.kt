@@ -340,7 +340,8 @@ private fun NumberGrid(
  */
 @Composable
 fun SendPagesDialog(
-    files: List<String>, currentPage: Int, baseName: String, onDismiss: () -> Unit, dir: java.io.File? = null
+    files: List<String>, currentPage: Int, baseName: String, onDismiss: () -> Unit, dir: java.io.File? = null,
+    withPrompts: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -349,6 +350,15 @@ fun SendPagesDialog(
     var from by remember { mutableStateOf("") }
     var to by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    // پیام آماده (فقط در کتابخانه): آخرین انتخاب یادآوری می‌شود؛ -1 یعنی بدون پیام
+    val prefs = remember { context.getSharedPreferences("library", android.content.Context.MODE_PRIVATE) }
+    var selectedPrompt by remember {
+        val i = prefs.getInt("prompt_sel", -1)
+        mutableStateOf(if (withPrompts && i in com.example.quizapp.ExamPrompts.list.indices) i else -1)
+    }
+    var promptText by remember {
+        mutableStateOf(if (selectedPrompt >= 0) com.example.quizapp.ExamPrompts.list[selectedPrompt].text else "")
+    }
 
     LaunchedEffect(files) {
         total = countExamPages(context, files, dir)
@@ -363,7 +373,7 @@ fun SendPagesDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text("ارسال صفحه‌ها") },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 if (!loaded) {
                     Text("در حال خواندن فایل...", color = Color.Gray)
                 } else if (total == 0) {
@@ -402,6 +412,42 @@ fun SendPagesDialog(
                             from = currentPage.coerceIn(1, total).toString()
                         }) { Text("شروع از صفحهٔ فعلی", fontSize = 12.sp) }
                     }
+                    if (withPrompts) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("پیام همراه فایل (برای هوش مصنوعی):", fontSize = 13.sp)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (selectedPrompt < 0) {
+                                Button(onClick = {}) { Text("بدون پیام", fontSize = 12.sp) }
+                            } else {
+                                OutlinedButton(onClick = {
+                                    selectedPrompt = -1; promptText = ""
+                                    prefs.edit().putInt("prompt_sel", -1).apply()
+                                }) { Text("بدون پیام", fontSize = 12.sp) }
+                            }
+                            com.example.quizapp.ExamPrompts.list.forEachIndexed { i, rp ->
+                                if (i == selectedPrompt) Button(onClick = {}) { Text(rp.label, fontSize = 12.sp) }
+                                else OutlinedButton(onClick = {
+                                    selectedPrompt = i; promptText = rp.text
+                                    prefs.edit().putInt("prompt_sel", i).apply()
+                                }) { Text(rp.label, fontSize = 12.sp) }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = promptText,
+                            onValueChange = { promptText = it },
+                            label = { Text("متن پیام (قابل ویرایش؛ مثلاً تعداد سوال را عوض کنید)") },
+                            minLines = 3,
+                            maxLines = 8,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            "این متن همراه فایل فرستاده و هم‌زمان کپی می‌شود؛ اگر برنامهٔ مقصد آن را نیاورد، در کادر پیام Paste کنید.",
+                            color = Color.Gray, fontSize = 11.sp
+                        )
+                    }
                     if (busy) {
                         Spacer(Modifier.height(6.dp))
                         Text("در حال آماده‌سازی...", color = Color.Gray, fontSize = 13.sp)
@@ -421,7 +467,15 @@ fun SendPagesDialog(
                         } else {
                             scope.launch {
                                 busy = true
-                                val err = shareExamFilesRange(context, files, f, t, "ارسال صفحه‌های $f تا $t", baseName, dir)
+                                val msg = if (withPrompts && promptText.isNotBlank()) promptText.trim() else baseName
+                                if (withPrompts && promptText.isNotBlank()) {
+                                    try {
+                                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        cm.setPrimaryClip(android.content.ClipData.newPlainText("prompt", msg))
+                                        Toast.makeText(context, "پیام کپی شد", Toast.LENGTH_SHORT).show()
+                                    } catch (e: Exception) { }
+                                }
+                                val err = shareExamFilesRange(context, files, f, t, "ارسال صفحه‌های $f تا $t", msg, dir)
                                 busy = false
                                 if (err != null) Toast.makeText(context, err, Toast.LENGTH_LONG).show() else onDismiss()
                             }
