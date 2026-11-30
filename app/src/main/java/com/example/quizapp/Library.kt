@@ -15,7 +15,7 @@ import java.net.URL
  */
 object LibraryConfig {
     /** مثال: https://raw.githubusercontent.com/USER/REPO/main/library.json */
-    const val CATALOG_URL: String = ""
+    const val CATALOG_URL: String = "https://raw.githubusercontent.com/mohammad123444/books_azmoon_yar/main/library.json"
 }
 
 /** یک کتاب در فهرست. rev را وقتی فایل را عوض کردید یکی زیاد کنید تا کاربرها «نسخهٔ جدید» ببینند. */
