@@ -67,18 +67,23 @@ fun PageHeader(
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
-    crumbEdit: (() -> Unit)? = null
+    crumbEdit: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        if (onBack != null) TextButton(onClick = onBack) { Text("→ بازگشت") }
-        if (crumb != null) {
+        // «بازگشت» در سوی مقابلِ مسیر (مثلاً «مدیریت ‹ کتاب»)
+        if (onBack != null || crumb != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(crumb, color = MaterialTheme.colorScheme.outline, fontSize = 13.sp, modifier = Modifier.weight(1f, fill = false))
-                if (crumbEdit != null) {
-                    TextButton(onClick = crumbEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                        Text("✏️ نام کتاب", fontSize = 12.sp)
+                if (crumb != null) {
+                    Text(crumb, color = MaterialTheme.colorScheme.outline, fontSize = 13.sp, modifier = Modifier.weight(1f, fill = false))
+                    if (crumbEdit != null) {
+                        TextButton(onClick = crumbEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                            Text("✏️ نام کتاب", fontSize = 12.sp)
+                        }
                     }
                 }
+                Spacer(Modifier.weight(1f))
+                if (onBack != null) TextButton(onClick = onBack) { Text("→ بازگشت") }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -87,6 +92,10 @@ fun PageHeader(
                 TextButton(onClick = onEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
                     Text("✏️ ویرایش نام", fontSize = 13.sp)
                 }
+            }
+            if (trailing != null) {
+                Spacer(Modifier.weight(1f))
+                trailing()
             }
         }
         if (subtitle != null) {
@@ -307,14 +316,25 @@ fun CompactAddBox(
     onSubmit: (String) -> Boolean
 ) {
     var open by remember { mutableStateOf(false) }
+    if (!open) CompactAddButton(buttonLabel) { open = true }
+    else CompactAddForm(fieldLabel, onSubmit, onClose = { open = false })
+}
+
+/** فقط دکمهٔ کوچکِ «افزودن …» (برای قرار گرفتن کنار عنوان) */
+@Composable
+fun CompactAddButton(buttonLabel: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = 40.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
+    ) { Text(buttonLabel, fontSize = 14.sp) }
+}
+
+/** کادر نام + «ثبت» */
+@Composable
+fun CompactAddForm(fieldLabel: String, onSubmit: (String) -> Boolean, onClose: () -> Unit) {
     var text by remember { mutableStateOf("") }
-    if (!open) {
-        OutlinedButton(
-            onClick = { open = true },
-            modifier = Modifier.heightIn(min = 40.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
-        ) { Text(buttonLabel, fontSize = 14.sp) }
-    } else {
+    run {
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
@@ -335,7 +355,7 @@ fun CompactAddBox(
                 )
                 Button(
                     onClick = {
-                        if (onSubmit(text.trim())) { text = ""; open = false }
+                        if (onSubmit(text.trim())) { text = ""; onClose() }
                     },
                     enabled = text.isNotBlank(),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
@@ -343,7 +363,7 @@ fun CompactAddBox(
                     colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
                 ) { Text("ثبت", fontSize = 14.sp) }
                 TextButton(
-                    onClick = { text = ""; open = false },
+                    onClick = { text = ""; onClose() },
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                 ) { Text("✕", fontSize = 16.sp) }
             }

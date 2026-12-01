@@ -413,7 +413,7 @@ fun SearchResultCard(
 }
 
 /**
- * پیش‌نمایش فایل: فقط ۳ صفحهٔ اول از اینترنت گرفته و نشان داده می‌شود (نه کل فایل).
+ * پیش‌نمایش فایل: فقط ۵ صفحهٔ اول از اینترنت گرفته و نشان داده می‌شود (نه کل فایل).
  * برای داشتن همهٔ صفحه‌ها باید «دانلود کامل» را بزنید.
  */
 @Composable
@@ -499,7 +499,7 @@ fun PdfPreviewPanel(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator()
                         Spacer(Modifier.height(10.dp))
-                        Text("در حال گرفتن ۳ صفحهٔ اول...", fontSize = 14.sp)
+                        Text("در حال گرفتن ۵ صفحهٔ اول...", fontSize = 14.sp)
                     }
                 }
             }

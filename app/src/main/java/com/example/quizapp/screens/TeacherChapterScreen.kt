@@ -112,10 +112,9 @@ fun TeacherChapterScreen(
                                 else if (exam.isTest) onEditTest(exam.key)
                                 else onEdit(exam.key)
                             }) { Text("✏️ ویرایش") }
+                            TextButton(onClick = { shareTarget = exam }) { Text("📤 ارسال") }
                             if (exam.isTest) {
-                                TextButton(onClick = { onResults(exam.key) }) { Text("📤 ارسال و نتایج") }
-                            } else {
-                                TextButton(onClick = { shareTarget = exam }) { Text("📤 ارسال") }
+                                TextButton(onClick = { onResults(exam.key) }) { Text("📊 نتایج") }
                             }
                         }
                         run {

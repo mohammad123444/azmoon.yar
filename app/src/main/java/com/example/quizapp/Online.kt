@@ -178,10 +178,29 @@ object OnlineApi {
     /** از متن کاربر (کد خام یا لینک azmoon://exam?c=CODE) کد را بیرون می‌کشد؛ نامعتبر = null */
     fun codeFromText(text: String): String? {
         var t = ExamSearch.normalize(text).trim()
-        val i = t.indexOf("c=")
-        if (t.startsWith("azmoon://") && i >= 0) t = t.substring(i + 2)
+        // لینک (azmoon://exam?c=CODE یا لینک https صفحهٔ واسط) یا پیام کاملی که لینک در آن است
+        Regex("[?&]c=([A-Za-z0-9]{6})(?![A-Za-z0-9])").find(t)?.let { t = it.groupValues[1] }
         t = t.uppercase().filter { it in ALPHABET }
         return if (t.length == 6) t else null
+    }
+
+    /** لینکی که برای دیگران فرستاده می‌شود: اگر صفحهٔ واسط (LINK_BASE) تنظیم باشد لینک https قابل لمس، وگرنه azmoon:// */
+    fun linkFor(code: String): String {
+        val base = OnlineConfig.LINK_BASE.trim()
+        return if (base.startsWith("https://")) "$base?c=$code" else "azmoon://exam?c=$code"
+    }
+
+    /** پیام کوتاهِ ارسال: توضیح کوتاه + لینک (+ کد) */
+    fun shareMessage(title: String, count: Int, timeLimitMin: Int, link: String, code: String? = null): String {
+        val sb = StringBuilder("📝 آزمون «$title»")
+        val extra = ArrayList<String>()
+        if (count > 0) extra.add("$count سوال")
+        if (timeLimitMin > 0) extra.add("$timeLimitMin دقیقه")
+        if (extra.isNotEmpty()) sb.append(" (").append(extra.joinToString("، ")).append(")")
+        sb.append("\n\n👇 برای دریافت، روی لینک بزنید (برنامهٔ آزمون‌یار باید نصب باشد):\n").append(link)
+        if (code != null) sb.append("\n\n🔢 کد آزمون: ").append(code)
+        sb.append("\n\nاگر لینک باز نشد: آن را کپی کنید و در آزمون‌یار ← 📥 دریافت آزمون ← «🔗 لینک آزمون» بچسبانید.")
+        return sb.toString()
     }
 
     // ---------- آزمون ----------

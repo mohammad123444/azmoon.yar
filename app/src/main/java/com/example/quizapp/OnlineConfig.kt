@@ -10,4 +10,11 @@ object OnlineConfig {
 
     /** Realtime Database ← آدرس بالای صفحه؛ مثل https://NAME-default-rtdb.firebaseio.com */
     const val DB_URL: String = ""
+
+    /**
+     * (اختیاری) آدرس صفحهٔ واسط برای لینکِ قابل لمس در پیام‌رسان‌ها، مثلاً
+     * "https://USER.github.io/REPO/e.html" (فایل docs/e.html را با GitHub Pages منتشر کنید).
+     * خالی باشد، لینک به شکل azmoon://exam?c=CODE ساخته می‌شود.
+     */
+    const val LINK_BASE: String = ""
 }

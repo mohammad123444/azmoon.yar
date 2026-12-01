@@ -415,8 +415,7 @@ private fun OnlineCard(bookName: String, exam: Exam, onFetched: () -> Unit) {
                             onClick = {
                                 shareTextMessage(
                                     context,
-                                    "📝 آزمون «${exam.title}»" + (if (exam.timeLimitMin > 0) " (${exam.timeLimitMin} دقیقه)" else "") +
-                                        "\nکد آزمون: $c\nدر برنامهٔ آزمون‌یار: 📥 دریافت آزمون ← کد آزمون آنلاین را وارد کنید.\nیا این لینک را باز کنید: azmoon://exam?c=$c",
+                                    OnlineApi.shareMessage(exam.title, exam.questions.size, exam.timeLimitMin, OnlineApi.linkFor(c), c),
                                     "ارسال کد آزمون"
                                 )
                             },

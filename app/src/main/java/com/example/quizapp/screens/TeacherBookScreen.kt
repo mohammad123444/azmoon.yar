@@ -67,26 +67,31 @@ fun TeacherBookScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
+        var addOpen by remember { mutableStateOf(false) }
+        // «افزودن فصل» روبه‌روی نام کتاب (سوی مقابل)
         PageHeader(
             title = bookName,
             crumb = "مدیریت ‹ کتاب",
             onBack = onBack,
-            onEdit = { renameBookOpen = true }
+            onEdit = { renameBookOpen = true },
+            trailing = { if (!addOpen) CompactAddButton("افزودن فصل") { addOpen = true } }
         )
-
-        CompactAddBox(
-            buttonLabel = "افزودن فصل",
-            fieldLabel = "نام فصل (مثلاً فصل ۱)",
-            onSubmit = { name ->
-                if (name in chapters) {
-                    Toast.makeText(context, "این فصل قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
-                    false
-                } else {
-                    onBooksChange(ExamStore.addChapter(books, bookName, name))
-                    true
-                }
-            }
-        )
+        if (addOpen) {
+            Spacer(Modifier.height(6.dp))
+            CompactAddForm(
+                fieldLabel = "نام فصل (مثلاً فصل ۱)",
+                onSubmit = { name ->
+                    if (name in chapters) {
+                        Toast.makeText(context, "این فصل قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
+                        false
+                    } else {
+                        onBooksChange(ExamStore.addChapter(books, bookName, name))
+                        true
+                    }
+                },
+                onClose = { addOpen = false }
+            )
+        }
         Spacer(Modifier.height(8.dp))
 
         SectionLabel("فصل‌ها", chapters.size)

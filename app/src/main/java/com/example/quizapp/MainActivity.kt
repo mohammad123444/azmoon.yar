@@ -349,6 +349,8 @@ fun AppRoot(
     var homeQuery by rememberSaveable { mutableStateOf("") }
     // با هر ذخیره یا پاک شدنِ وضعیت آزمون بالا می‌رود تا کارت «ادامهٔ آزمون» تازه شود
     var sessionVersion by remember { mutableIntStateOf(0) }
+    // با هر بار زدن «خانه» بالا می‌رود تا هر پنجره/پیش‌نمایش/جستجوی بازِ صفحه بسته شود
+    var homeTick by remember { mutableIntStateOf(0) }
     // صفحهٔ «انتخاب صفحه‌ها» با دکمهٔ برگشت به همان جایی برمی‌گردد که از آن آمده (جستجو یا دریافت آزمون)
     var onlineParent by remember { mutableStateOf<Screen>(Screen.Import()) }
     // سال تحصیلی انتخاب‌شده در کتابخانه؛ هر بار که تب کتابخانه زده می‌شود دوباره پرسیده می‌شود
@@ -517,15 +519,22 @@ fun AppRoot(
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
             // دکمهٔ «خانه» کنار «تنظیمات» در همهٔ صفحه‌هاست تا بدون چند بار «برگشت» به صفحهٔ اول برگردیم
-            if (!keyboardOpen) AppHeader(
+            AppHeader(
                 onHome = {
+                    // تحت هر شرایطی (جستجو، پیش‌نمایش، در حال دانلود/ذخیره، کیبورد باز) به صفحهٔ اصلی همان منو برمی‌گردد
                     val root = tabRootOf(screen)
-                    if (root is Screen.Library) libraryYear = null
-                    if (screen != root) screen = root
+                    if (root is Screen.Library) {
+                        libraryYear = null
+                        librarySearch.open = false
+                    }
+                    if (root is Screen.Home) homeQuery = ""
+                    screen = root
+                    homeTick++
                 },
                 onSettings = { if (screen !is Screen.Settings) screen = Screen.Settings }
             )
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                androidx.compose.runtime.key(homeTick) {
                 when (val s = screen) {
                     is Screen.Home -> HomeScreen(
                         books = books,
@@ -720,6 +729,7 @@ fun AppRoot(
                         onDone = { screen = Screen.TeacherChapter(s.bookName, s.chapter) },
                         onBack = { screen = Screen.TeacherChapter(s.bookName, s.chapter) }
                     )
+                }
                 }
             }
             if (showChrome && !keyboardOpen) {

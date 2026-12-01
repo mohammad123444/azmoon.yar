@@ -28,6 +28,12 @@ import com.example.quizapp.Exam
 import com.example.quizapp.ExamFiles
 import com.example.quizapp.ExamPackage
 import com.example.quizapp.ExamText
+import com.example.quizapp.OnlineApi
+import com.example.quizapp.OnlineException
+import com.example.quizapp.ui.theme.GreenPrimary
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.Alignment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -161,6 +167,8 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
 
     val link = remember(bookName, exam) { if (exam.isFileExam) "" else ExamText.toShareLink(bookName, exam) }
     val linkIsShort = !exam.isFileExam && link.length <= ExamText.MAX_SHARE_LINK_LENGTH
+    // آزمون تستی + اتصال آنلاین + حساب معلم ← لینک خیلی کوتاه با کد
+    val canPublish = remember(exam) { exam.isTest && OnlineApi.configured && OnlineApi.account(context) != null }
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -178,8 +186,8 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
                         "فایل‌های سوال و پاسخ داخل یک zip می‌روند و ممکن است حجیم باشد.\n" +
                             "دانش‌آموز فایل را باز می‌کند و «باز کردن با آزمون‌یار» را می‌زند؛ یا در برنامه: «دریافت آزمون ← فایل آزمون»."
                     } else {
-                        "آزمون به‌صورت یک فایل ارسال می‌شود.\n" +
-                            "دانش‌آموز فایل را باز می‌کند و «باز کردن با آزمون‌یار» را می‌زند؛ یا در برنامه: «دریافت آزمون ← فایل آزمون»."
+                        "با «ارسال لینک»، یک پیام کوتاه (توضیح + لینک) می‌رود که با لمس لینک در آزمون‌یار باز می‌شود.\n" +
+                            "اگر لینک باز نشد، دانش‌آموز آن را کپی می‌کند و در «دریافت آزمون ← لینک آزمون» می‌چسباند."
                     },
                     fontSize = 13.sp,
                     color = Color.Gray,
@@ -221,13 +229,44 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            Row {
-                if (linkIsShort) {
-                    TextButton(onClick = {
-                        copyToClipboard(context, ExamText.toShareText(bookName, exam))
-                        Toast.makeText(context, "متن آزمون کپی شد", Toast.LENGTH_SHORT).show()
-                    }) { Text("کپی متن آزمون") }
+            Column(horizontalAlignment = Alignment.End) {
+                // ۱) ارسال پیام کوتاه: توضیح + لینک قابل لمس (پیامک، پیام‌رسان‌ها، ...)
+                if (!exam.isFileExam && (linkIsShort || canPublish)) {
+                    Button(
+                        enabled = !busy,
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                var code: String? = null
+                                if (canPublish) {
+                                    try {
+                                        code = withContext(Dispatchers.IO) { OnlineApi.publish(context, bookName, exam) }
+                                    } catch (e: OnlineException) {
+                                        Toast.makeText(context, e.userMessage, Toast.LENGTH_LONG).show()
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, "انتشار آنلاین انجام نشد", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                                busy = false
+                                val msg = when {
+                                    code != null -> OnlineApi.shareMessage(
+                                        exam.title, exam.questions.size, exam.timeLimitMin, OnlineApi.linkFor(code), code
+                                    )
+                                    linkIsShort -> OnlineApi.shareMessage(
+                                        exam.title, exam.questions.size, exam.timeLimitMin, link
+                                    )
+                                    else -> null
+                                }
+                                if (msg != null) {
+                                    shareTextMessage(context, msg, "ارسال آزمون")
+                                    onDismiss()
+                                }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                    ) { Text(if (busy) "صبر کنید..." else "📤 ارسال لینک") }
                 }
+                // ۲) ارسال به‌صورت فایل (برای هر اندازه)
                 TextButton(
                     enabled = !busy,
                     onClick = {
@@ -262,7 +301,7 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
                             }
                         }
                     }
-                ) { Text("📤 ارسال فایل") }
+                ) { Text("📎 ارسال به‌صورت فایل") }
             }
         },
         dismissButton = {

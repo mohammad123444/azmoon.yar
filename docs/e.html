@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>آزمون‌یار — دریافت آزمون</title>
+<style>
+  body{font-family:Tahoma,sans-serif;background:#f4f7f4;margin:0;padding:24px;text-align:center;color:#1b3a1b}
+  .card{max-width:420px;margin:40px auto;background:#fff;border-radius:16px;padding:24px;box-shadow:0 2px 10px #0002}
+  a.btn{display:block;background:#2e7d32;color:#fff;text-decoration:none;padding:14px;border-radius:12px;font-size:18px;margin:16px 0}
+  .code{font-size:32px;letter-spacing:4px;font-weight:bold;color:#2e7d32;direction:ltr}
+  small{color:#555;line-height:1.9}
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>📝 آزمون‌یار</h2>
+  <p id="msg">در حال باز کردن آزمون در برنامه...</p>
+  <div id="code" class="code"></div>
+  <a id="open" class="btn" href="#">باز کردن در آزمون‌یار</a>
+  <small>اگر باز نشد: برنامهٔ آزمون‌یار را نصب کنید، سپس در برنامه
+    «دریافت آزمون ← لینک آزمون» این صفحه را (یا کد بالا را) بچسبانید.</small>
+</div>
+<script>
+  var m = /[?&]c=([A-Za-z0-9]{6})/.exec(location.search);
+  var code = m ? m[1].toUpperCase() : "";
+  var ua = navigator.userAgent || "";
+  if (!code) {
+    document.getElementById("msg").textContent = "لینک آزمون معتبر نیست.";
+    document.getElementById("open").style.display = "none";
+  } else {
+    document.getElementById("code").textContent = code;
+    var deep = "azmoon://exam?c=" + code;
+    var href = /Android/i.test(ua)
+      ? "intent://exam?c=" + code + "#Intent;scheme=azmoon;package=com.example.quizapp;S.browser_fallback_url=" +
+        encodeURIComponent(location.href) + ";end"
+      : deep;
+    document.getElementById("open").href = href;
+    setTimeout(function () { location.href = href; }, 300);
+  }
+</script>
+</body>
+</html>
