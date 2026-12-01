@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
@@ -46,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,14 +57,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.quizapp.LibBook
 import com.example.quizapp.LibSaved
-import com.example.quizapp.LibraryConfig
 import com.example.quizapp.LibraryStore
 import com.example.quizapp.LibraryYears
+import com.example.quizapp.WebResult
+import com.example.quizapp.WebSearch
 import com.example.quizapp.ui.theme.GreenPrimary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -75,59 +79,84 @@ private fun sizeText(bytes: Long): String = when {
     else -> "${bytes / 1024} کیلوبایت"
 }
 
+/** وضعیت جستجوی کتاب؛ بالاتر از صفحه نگه داشته می‌شود تا با باز کردن یک کتاب و برگشتن پاک نشود */
+class LibrarySearchState {
+    var open by mutableStateOf(false)
+    var query by mutableStateOf("")
+    var results by mutableStateOf<List<WebResult>?>(null)
+    /** نشانی کتاب‌هایی که در همین جلسه دانلود و ذخیره شده‌اند */
+    val done = mutableStateMapOf<String, Boolean>()
+}
+
 /**
- * کتابخانه: کتاب‌های PDF که شما در گیتهاب گذاشته‌اید. هر کاربر یک بار دانلود می‌کند
- * و کتاب تا وقتی خودش حذف نکند روی گوشی می‌ماند (بدون اینترنت هم باز می‌شود).
+ * کتابخانه: کتاب‌های PDF خودتان. یا از حافظهٔ گوشی اضافه می‌کنید، یا در اینترنت جست‌وجو و دانلود می‌کنید.
+ * کتاب تا وقتی خودتان حذف نکنید روی گوشی می‌ماند (بدون اینترنت هم باز می‌شود).
  */
 @Composable
 fun LibraryScreen(
     year: String?,
     onYearChange: (String?) -> Unit,
-    onOpen: (id: String, title: String) -> Unit
+    onOpen: (id: String, title: String) -> Unit,
+    search: LibrarySearchState = remember { LibrarySearchState() }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var saved by remember { mutableStateOf(LibraryStore.saved(context)) }
-    var catalog by remember { mutableStateOf(LibraryStore.cachedCatalog(context)) }
-    var loading by remember { mutableStateOf(false) }
-    var offline by remember { mutableStateOf(false) }
-    var reloadKey by remember { mutableStateOf(0) }
     val progress = remember { mutableStateMapOf<String, Float>() }
     var toDelete by remember { mutableStateOf<LibSaved?>(null) }
     var addOpen by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
 
-    LaunchedEffect(reloadKey) {
-        if (LibraryConfig.CATALOG_URL.isBlank()) return@LaunchedEffect
-        loading = true
-        val list = withContext(Dispatchers.IO) {
-            try { LibraryStore.fetchCatalog(context) } catch (e: Throwable) { null }
+    val yearOf = { t: LibSaved -> if (t.year.isNotEmpty()) t.year else LibraryYears.of("", t.title, "") }
+    // همهٔ پایه‌ها (۱ تا ۱۲ و دانشگاه) همیشه قابل انتخاب‌اند، حتی اگر هنوز کتابی ندارند
+    val years = LibraryYears.all(saved.map(yearOf))
+    val chosen = year?.takeIf { it in years }
+
+    fun doSearch() {
+        val q = search.query.trim()
+        if (q.isEmpty() || searching) return
+        scope.launch {
+            searching = true
+            search.results = null
+            val found = withContext(Dispatchers.IO) {
+                try { WebSearch.searchPdfs(q) } catch (e: Exception) { null }
+            }
+            searching = false
+            if (found == null) {
+                Toast.makeText(context, "جستجو انجام نشد؛ اینترنت را بررسی کنید", Toast.LENGTH_LONG).show()
+            } else {
+                search.results = found
+            }
         }
-        loading = false
-        offline = list == null
-        if (list != null) catalog = list
     }
 
-    fun download(book: LibBook) {
-        if (progress.containsKey(book.id)) return
-        progress[book.id] = 0f
+    fun download(r: WebResult) {
+        if (progress.containsKey(r.url)) return
+        progress[r.url] = 0f
+        val title = r.title.removeSuffix(".pdf").trim().ifEmpty { "کتاب" }.take(80)
+        // پایه: همان پایهٔ بازشده؛ وگرنه از روی عبارت جستجو یا نام کتاب حدس زده می‌شود
+        val y = chosen ?: LibraryYears.of("", search.query, title)
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    LibraryStore.download(
-                        context, book,
-                        onProgress = { done, total -> if (total > 0) progress[book.id] = (done.toFloat() / total).coerceIn(0f, 1f) },
+                    LibraryStore.addDownloaded(
+                        context, r.url, title, y,
+                        onProgress = { done, total -> if (total > 0) progress[r.url] = (done.toFloat() / total).coerceIn(0f, 1f) },
                         check = { ensureActive() }
                     )
                 }
                 saved = LibraryStore.saved(context)
-                Toast.makeText(context, "«${book.title}» ذخیره شد", Toast.LENGTH_SHORT).show()
+                search.done[r.url] = true
+                Toast.makeText(context, "«$title» در کتابخانه ذخیره شد", Toast.LENGTH_SHORT).show()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                Toast.makeText(context, "دانلود انجام نشد: ${e.message ?: "خطای شبکه"}", Toast.LENGTH_LONG).show()
+                val m = e.message
+                val msg = if (m != null && m.startsWith("HTTP")) "این فایل اجازهٔ دانلود نداد؛ فایل دیگری را امتحان کنید" else (m ?: "خطای شبکه")
+                Toast.makeText(context, "دانلود انجام نشد: $msg", Toast.LENGTH_LONG).show()
             } finally {
-                progress.remove(book.id)
+                progress.remove(r.url)
             }
         }
     }
@@ -135,93 +164,122 @@ fun LibraryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Spacer(Modifier.height(6.dp))
-
-        if (LibraryConfig.CATALOG_URL.isBlank() && saved.isEmpty()) {
-            Text(
-                "کتابخانه هنوز راه‌اندازی نشده است. آدرس library.json را در فایل Library.kt بنویسید (راهنما: LIBRARY-SETUP.md).",
-                color = Color.Gray
-            )
-        }
-        if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-        if (offline && !loading) {
-            Text("اینترنت در دسترس نیست؛ فقط کتاب‌های ذخیره‌شده و آخرین فهرست نشان داده می‌شود.", color = Color.Gray, fontSize = 13.sp)
-            TextButton(onClick = { reloadKey += 1 }) { Text("🔄 تلاش دوباره") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { addOpen = true },
+                modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+            ) { Text("➕ افزودن کتاب") }
+            OutlinedButton(
+                onClick = { search.open = !search.open },
+                modifier = Modifier.weight(1f).heightIn(min = 50.dp)
+            ) { Text("🔎 جستجوی کتاب") }
         }
 
-        val savedById = saved.associateBy { it.id }
-        val inCatalog = catalog.map { it.id }.toSet()
-        // کتاب‌های ذخیره‌شده‌ای که دیگر در فهرست نیستند هم می‌مانند؛ پایه‌شان از روی نام حدس زده می‌شود
-        val orphans = saved.filter { it.id !in inCatalog }
-        val yearOfOrphan = { t: LibSaved -> if (t.year.isNotEmpty()) t.year else LibraryYears.of("", t.title, "") }
-        // همهٔ پایه‌ها (۱ تا ۱۲ و دانشگاه) همیشه قابل انتخاب‌اند، حتی اگر هنوز کتابی ندارند
-        val years = LibraryYears.all(catalog.map { it.year } + orphans.map(yearOfOrphan))
-        val chosen = year?.takeIf { it in years }
-
-        OutlinedButton(
-            onClick = { addOpen = true },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        ) { Text("➕ افزودن کتاب خودم (PDF)") }
-        Spacer(Modifier.height(4.dp))
+        if (search.open) {
+            Spacer(Modifier.height(10.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    OutlinedTextField(
+                        value = search.query,
+                        onValueChange = { search.query = it },
+                        label = { Text("چه کتابی؟ (مثلاً ریاضی هفتم)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { doSearch() }),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = { doSearch() },
+                        enabled = search.query.isNotBlank() && !searching,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                    ) { Text(if (searching) "در حال جستجو..." else "🔍 جستجو", fontSize = 16.sp) }
+                    if (searching) {
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+            val results = search.results
+            if (results != null) {
+                Spacer(Modifier.height(10.dp))
+                if (results.isEmpty()) {
+                    Text(
+                        "فایل PDF قابل دانلود پیدا نشد. عبارت ساده‌تری بنویسید.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 14.sp
+                    )
+                }
+                results.forEach { r ->
+                    val p = progress[r.url]
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text("📄 " + r.title, fontSize = 15.sp, maxLines = 3)
+                            if (r.host.isNotBlank()) Text(r.host, color = Color.Gray, fontSize = 12.sp)
+                            Spacer(Modifier.height(8.dp))
+                            if (p != null) {
+                                LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                                Text("در حال دانلود... ${(p * 100).toInt()}٪", fontSize = 12.sp, color = Color.Gray)
+                            } else if (search.done[r.url] == true) {
+                                Text("✅ در کتابخانه ذخیره شد", color = GreenDark, fontSize = 14.sp)
+                            } else {
+                                Button(
+                                    onClick = { download(r) },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                                ) { Text("⬇️ دانلود و ذخیره") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
 
         if (chosen == null) {
-            // اول سال تحصیلی پرسیده می‌شود؛ بعد کتاب‌های همان سال می‌آید (دسته‌بندی بر اساس دوره)
             Text("انتخاب پایهٔ تحصیلی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(2.dp))
-            Text("کتاب‌های همان پایه نشان داده می‌شود.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            Text("دوره را باز کنید و پایه را انتخاب کنید.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            Spacer(Modifier.height(8.dp))
             val levels = listOf(LibraryYears.LEVEL_PRIMARY, LibraryYears.LEVEL_MIDDLE, LibraryYears.LEVEL_HIGH, LibraryYears.LEVEL_UNI, LibraryYears.OTHER)
             levels.forEach { level ->
                 val inLevel = years.filter { LibraryYears.level(it) == level }
                 if (inLevel.isNotEmpty()) {
-                    SectionLabel(level, inLevel.sumOf { y ->
-                        catalog.count { it.year == y } + orphans.count { yearOfOrphan(it) == y }
-                    })
-                    inLevel.forEach { y ->
-                        val n = catalog.count { it.year == y } + orphans.count { yearOfOrphan(it) == y }
-                        YearCard(
-                            year = y,
-                            count = n,
-                            onClick = { onYearChange(y) }
-                        )
+                    LevelSection(level, inLevel.sumOf { y -> saved.count { yearOf(it) == y } }) {
+                        inLevel.forEach { y ->
+                            YearCard(year = y, count = saved.count { yearOf(it) == y }, onClick = { onYearChange(y) })
+                        }
                     }
                 }
             }
         } else {
-            if (chosen != null) {
-                YearHeader(year = chosen, onChange = { onYearChange(null) })
-                Spacer(Modifier.height(8.dp))
-            }
-
-            // کتاب‌های فهرست (+ وضعیت دانلود)
-            catalog.filter { chosen == null || it.year == chosen }.forEach { b ->
-                val s = savedById[b.id]
-                val p = progress[b.id]
-                BookCard(
-                    title = b.title,
-                    desc = b.desc,
-                    info = sizeText(b.size),
-                    saved = s != null,
-                    hasUpdate = s != null && b.rev > s.rev,
-                    progress = p,
-                    onDownload = { download(b) },
-                    onOpen = { onOpen(b.id, b.title) },
-                    onDelete = { s?.let { toDelete = it } }
+            YearHeader(year = chosen, onChange = { onYearChange(null) })
+            Spacer(Modifier.height(8.dp))
+            val books = saved.filter { yearOf(it) == chosen }
+            if (books.isEmpty()) {
+                Text(
+                    "هنوز کتابی در این پایه نیست. با «افزودن کتاب» یا «جستجوی کتاب» اضافه کنید.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 14.sp
                 )
             }
-
-            orphans.filter { chosen == null || yearOfOrphan(it) == chosen }.forEach { s ->
-                BookCard(
-                    title = s.title, desc = "", info = "", saved = true, hasUpdate = false, progress = null,
-                    onDownload = {}, onOpen = { onOpen(s.id, s.title) }, onDelete = { toDelete = s }
-                )
+            books.forEach { b ->
+                BookCard(title = b.title, onOpen = { onOpen(b.id, b.title) }, onDelete = { toDelete = b })
             }
-        }
-
-        if (catalog.isEmpty() && saved.isEmpty() && LibraryConfig.CATALOG_URL.isNotBlank() && !loading && !offline) {
-            Text("هنوز کتابی در فهرست نیست.", color = Color.Gray)
         }
     }
 
@@ -240,8 +298,7 @@ fun LibraryScreen(
     toDelete?.let { s ->
         ConfirmDeleteDialog(
             title = "آیا مطمئن هستید؟",
-            message = if (s.isOwn) "کتاب «${s.title}» از گوشی پاک می‌شود و برای داشتنش باید دوباره اضافه‌اش کنید."
-                else "کتاب «${s.title}» از گوشی پاک می‌شود. هر وقت بخواهید می‌توانید دوباره دانلودش کنید.",
+            message = "کتاب «${s.title}» از گوشی پاک می‌شود. برای داشتنش باید دوباره اضافه یا دانلودش کنید.",
             onConfirm = {
                 LibraryStore.delete(context, s.id)
                 saved = LibraryStore.saved(context)
@@ -249,6 +306,34 @@ fun LibraryScreen(
             },
             onDismiss = { toDelete = null }
         )
+    }
+}
+
+/** یک دورهٔ تحصیلی تاشو (پیش‌فرض بسته): با زدن سرِ کادر، پایه‌های همان دوره باز می‌شود */
+@Composable
+private fun LevelSection(title: String, count: Int, content: @Composable () -> Unit) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    val shape = MaterialTheme.shapes.medium
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().clip(shape).clickable { open = !open }.padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("$count کتاب", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                Spacer(Modifier.width(8.dp))
+                Text(if (open) "⌃" else "⌄", fontSize = 22.sp)
+            }
+            if (open) {
+                content()
+                Spacer(Modifier.height(6.dp))
+            }
+        }
     }
 }
 
@@ -438,37 +523,20 @@ private fun YearHeader(year: String, onChange: () -> Unit) {
 }
 
 @Composable
-private fun BookCard(
-    title: String, desc: String, info: String,
-    saved: Boolean, hasUpdate: Boolean, progress: Float?,
-    onDownload: () -> Unit, onOpen: () -> Unit, onDelete: () -> Unit
-) {
+private fun BookCard(title: String, onOpen: () -> Unit, onDelete: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            if (desc.isNotBlank()) Text(desc, color = Color.Gray, fontSize = 13.sp, lineHeight = 19.sp)
-            if (info.isNotBlank()) Text(info, color = Color.Gray, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
-            if (progress != null) {
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                Text("در حال دانلود... ${(progress * 100).toInt()}٪", fontSize = 12.sp, color = Color.Gray)
-            } else if (saved) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(
-                        onClick = onOpen,
-                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                    ) { Text("📖 باز کردن") }
-                    if (hasUpdate) OutlinedButton(onClick = onDownload) { Text("🔄 نسخهٔ جدید") }
-                    TextButton(onClick = onDelete) { Text("🗑 حذف", color = Color(0xFFC62828)) }
-                }
-            } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
-                    onClick = onDownload,
+                    onClick = onOpen,
                     colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                ) { Text("⬇ دانلود") }
+                ) { Text("📖 باز کردن") }
+                TextButton(onClick = onDelete) { Text("🗑 حذف", color = Color(0xFFC62828)) }
             }
         }
     }

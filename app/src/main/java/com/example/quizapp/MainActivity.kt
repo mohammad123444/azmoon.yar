@@ -82,6 +82,7 @@ import com.example.quizapp.screens.LibraryScreen
 import com.example.quizapp.screens.OnlineExamScreen
 import com.example.quizapp.screens.PdfSearchScreen
 import com.example.quizapp.screens.PdfSearchState
+import com.example.quizapp.screens.LibrarySearchState
 import com.example.quizapp.screens.RestoreBackupDialog
 import com.example.quizapp.screens.TeacherScreen
 import com.example.quizapp.ui.theme.QuizAppTheme
@@ -334,6 +335,7 @@ fun AppRoot(
     var screen by rememberSaveable(stateSaver = screenSaver { books }) { mutableStateOf<Screen>(Screen.Home) }
     // عبارت جستجو و نتیجه‌ها اینجا نگه داشته می‌شود تا با رفتن به صفحهٔ دیگر و برگشتن پاک نشود
     val searchState = remember { PdfSearchState() }
+    val librarySearch = remember { LibrarySearchState() }
     // جست‌وجوی صفحهٔ اصلی (کتاب، فصل، آزمون) هم همین‌طور
     var homeQuery by rememberSaveable { mutableStateOf("") }
     // با هر ذخیره یا پاک شدنِ وضعیت آزمون بالا می‌رود تا کارت «ادامهٔ آزمون» تازه شود
@@ -617,7 +619,8 @@ fun AppRoot(
                     is Screen.Library -> LibraryScreen(
                         year = libraryYear,
                         onYearChange = { libraryYear = it },
-                        onOpen = { id, title -> screen = Screen.LibraryBook(id, title) }
+                        onOpen = { id, title -> screen = Screen.LibraryBook(id, title) },
+                        search = librarySearch
                     )
                     is Screen.LibraryBook -> LibraryBookScreen(
                         id = s.id,
