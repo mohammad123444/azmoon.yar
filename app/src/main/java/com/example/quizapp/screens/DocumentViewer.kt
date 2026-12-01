@@ -85,8 +85,8 @@ private class PdfPool {
             var w = pw * fit * 2.5f
             var h = ph * fit * 2.5f
             val longest = maxOf(w, h)
-            if (longest > 3600f) {
-                val k = 3600f / longest
+            if (longest > 2600f) {
+                val k = 2600f / longest
                 w *= k
                 h *= k
             }

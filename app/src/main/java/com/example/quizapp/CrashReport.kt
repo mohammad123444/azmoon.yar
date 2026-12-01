@@ -37,7 +37,11 @@ object CrashReport {
             } catch (e: Throwable) {
                 // ثبت خطا نباید خودش مشکل تازه بسازد
             }
-            previous?.uncaughtException(thread, error)
+            // خطای کارهای پس‌زمینه (دانلود، جستجو، رندر PDF) نباید کل برنامه را ببندد؛ فقط همان کار متوقف می‌شود.
+            // فقط خطای صفحهٔ اصلی (ترد main) برنامه را می‌بندد.
+            val onMain = thread === android.os.Looper.getMainLooper().thread
+            if (onMain) previous?.uncaughtException(thread, error)
+            else try { File(app.filesDir, FILE).delete() } catch (e: Throwable) { }
         }
     }
 

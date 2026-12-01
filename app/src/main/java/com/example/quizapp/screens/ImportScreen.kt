@@ -107,8 +107,10 @@ fun ImportScreen(
                 onImported(shared)
             } catch (e: OnlineException) {
                 onlineMsg = e.userMessage
+                Toast.makeText(context, e.userMessage, Toast.LENGTH_LONG).show()
             } catch (e: Exception) {
                 onlineMsg = "دریافت انجام نشد. دوباره امتحان کنید."
+                Toast.makeText(context, "دریافت انجام نشد. دوباره امتحان کنید.", Toast.LENGTH_LONG).show()
             }
             onlineBusy = false
         }
@@ -181,13 +183,6 @@ fun ImportScreen(
             .verticalScroll(scroll)
             .padding(16.dp)
     ) {
-        ManageHeader(
-            icon = "📥",
-            title = "دریافت آزمون",
-            subtitle = "آزمونی که برایتان فرستاده‌اند را اینجا وارد کنید"
-        )
-        Spacer(Modifier.height(12.dp))
-
         val info = inspection
         if (info != null) {
             InspectionCard(
@@ -203,15 +198,24 @@ fun ImportScreen(
             Spacer(Modifier.height(12.dp))
         }
 
+        SectionLabel("ساخت آزمون")
+        CreateExamCard(
+            books = books,
+            onBooksChange = onBooksChange,
+            presetBook = presetBook,
+            presetChapter = presetChapter,
+            onCreate = onCreate
+        )
+
+        val waysColor = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF1B3040) else Color(0xFFE1F2FB)
         SectionLabel("راه‌های دریافت")
 
-        // راه اصلی: فایل JSON آزمون‌یار (همیشه باز)
+        // فایل JSON آزمون‌یار (همهٔ کارت‌ها پیش‌فرض بسته‌اند و با دکمهٔ خانه دوباره بسته می‌شوند)
         FoldCard(
             icon = "📁",
             title = "فایل آزمون (JSON)",
             desc = "فایلی که معلم یا دوستتان فرستاده است",
-            startOpen = true,
-            highlight = true
+            container = waysColor
         ) {
             Text(
                 "فایل آزمون را از حافظهٔ گوشی انتخاب کنید؛ پیش از ذخیره، نام و سالم بودن آن نشان داده می‌شود.",
@@ -232,7 +236,7 @@ fun ImportScreen(
                 icon = "🔢",
                 title = "کد آزمون",
                 desc = "کد کوتاهی که برایتان فرستاده‌اند",
-                startOpen = onlineCode.isNotBlank() || onlineMsg != null
+                container = waysColor
             ) {
                 OutlinedTextField(
                     value = onlineCode,
@@ -257,16 +261,7 @@ fun ImportScreen(
         }
 
         Spacer(Modifier.height(10.dp))
-        SearchCard(enabled = !busy, onClick = onOpenSearch)
-
-        SectionLabel("ساخت آزمون")
-        CreateExamCard(
-            books = books,
-            onBooksChange = onBooksChange,
-            presetBook = presetBook,
-            presetChapter = presetChapter,
-            onCreate = onCreate
-        )
+        SearchCard(enabled = !busy, onClick = onOpenSearch, container = waysColor)
         Spacer(Modifier.height(16.dp))
     }
 }
@@ -294,7 +289,8 @@ private fun CreateExamCard(
         icon = "✍️",
         title = "ساخت آزمون جدید",
         desc = "کتاب و فصل را انتخاب کنید و آزمون بسازید",
-        startOpen = presetBook.isNotBlank()
+        startOpen = presetBook.isNotBlank(),
+        highlight = true
     ) {
         NamePicker(
             label = "کتاب",
@@ -411,11 +407,12 @@ private fun NamePicker(
 
 /** جست‌وجو در اینترنت: کارت تاشوی یکدست (پیش‌فرض بسته) */
 @Composable
-private fun SearchCard(enabled: Boolean, onClick: () -> Unit) {
+private fun SearchCard(enabled: Boolean, onClick: () -> Unit, container: Color) {
     FoldCard(
         icon = "🔎",
         title = "جست‌وجو در اینترنت",
-        desc = "PDF آزمون را پیدا و دریافت کنید"
+        desc = "PDF آزمون را پیدا و دریافت کنید",
+        container = container
     ) {
         Text(
             "فقط این راه اینترنت می‌خواهد.",

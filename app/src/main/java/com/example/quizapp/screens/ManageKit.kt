@@ -247,6 +247,7 @@ fun FoldCard(
     desc: String? = null,
     startOpen: Boolean = false,
     highlight: Boolean = false,
+    container: Color? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     var open by rememberSaveable(title) { mutableStateOf(startOpen) }
@@ -255,7 +256,8 @@ fun FoldCard(
         modifier = Modifier.fillMaxWidth(),
         shape = shape,
         colors = CardDefaults.cardColors(
-            containerColor = if (highlight) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+            containerColor = container
+                ?: if (highlight) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)

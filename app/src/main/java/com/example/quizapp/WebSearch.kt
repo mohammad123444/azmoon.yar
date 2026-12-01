@@ -58,15 +58,20 @@ object WebSearch {
         "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
     private const val MAX_BYTES = 80L * 1024 * 1024
 
-    internal fun connect(startUrl: String, extra: Map<String, String> = emptyMap()): HttpURLConnection {
+    internal fun connect(
+        startUrl: String,
+        extra: Map<String, String> = emptyMap(),
+        connectMs: Int = 15000,
+        readMs: Int = 30000
+    ): HttpURLConnection {
         var current = startUrl
         for (i in 0 until 6) {
             // اندروید اتصال بدون رمزنگاری (http) را مسدود می‌کند؛ نسخهٔ https امتحان می‌شود
             if (current.startsWith("http://")) current = "https://" + current.removePrefix("http://")
             val c = URL(current).openConnection() as HttpURLConnection
             c.instanceFollowRedirects = false
-            c.connectTimeout = 15000
-            c.readTimeout = 30000
+            c.connectTimeout = connectMs
+            c.readTimeout = readMs
             c.setRequestProperty("User-Agent", UA)
             c.setRequestProperty("Accept-Language", "fa,en;q=0.8")
             for ((k, v) in extra) c.setRequestProperty(k, v)
@@ -89,8 +94,14 @@ object WebSearch {
     private fun looksLikePdf(url: String): Boolean =
         url.substringBefore('?').substringBefore('#').endsWith(".pdf", ignoreCase = true)
 
-    private fun fetchHtml(url: String, limitChars: Int = 3_000_000, extra: Map<String, String> = emptyMap()): String? {
-        val c = connect(url, extra)
+    private fun fetchHtml(
+        url: String,
+        limitChars: Int = 3_000_000,
+        extra: Map<String, String> = emptyMap(),
+        fast: Boolean = false
+    ): String? {
+        // موتور جستجویی که از پشت فیلتر یا فیلترشکن کند است زود رها می‌شود تا بقیه معطل نمانند
+        val c = if (fast) connect(url, extra, 8000, 14000) else connect(url, extra)
         return try {
             if (c.responseCode != 200) null
             else c.inputStream.bufferedReader(Charsets.UTF_8).use { r ->
@@ -154,6 +165,44 @@ object WebSearch {
             val host = hostOf(href) ?: continue
             val snippet = para.find(blk, m.range.last)?.groupValues?.get(1)?.let { cleanHtml(it) } ?: ""
             out.add(WebResult(cleanHtml(m.groupValues[2]).ifBlank { host }, href, host, looksLikePdf(href), snippet))
+        }
+        return out
+    }
+
+    private val ENGINE_HOSTS = listOf("google.com", "bing.com", "duckduckgo.com", "mojeek.com", "yahoo.com", "brave.com", "msn.com")
+
+    /** آدرس واقعی را از لینک‌های تغییر مسیر موتورها (uddg، url، q، u و RU در یاهو) بیرون می‌کشد */
+    private fun unwrapRedirect(raw: String): String? {
+        var h = raw.trim()
+        if (h.startsWith("//")) h = "https:$h"
+        Regex("""/RU=([^/]+)/R[KS]""").find(h)?.let {
+            return try { URLDecoder.decode(it.groupValues[1], "UTF-8") } catch (e: Exception) { null }
+        }
+        val host = hostOf(h)
+        if (host != null && ENGINE_HOSTS.none { host.endsWith(it) }) return if (h.startsWith("http")) h else null
+        for (key in listOf("uddg", "url", "q", "u", "target")) {
+            val m = Regex("[?&]$key=([^&]+)").find(h) ?: continue
+            val v = try { URLDecoder.decode(m.groupValues[1], "UTF-8") } catch (e: Exception) { continue }
+            if (v.startsWith("http")) return v
+        }
+        return null
+    }
+
+    /**
+     * تجزیه‌گر عمومی برای موتورهایی که قالب مخصوصی برایشان نوشته نشده: هر لینکی که به فایل .pdf برسد نتیجه حساب می‌شود.
+     * چون جستجو با filetype:pdf است، تقریباً همهٔ لینک‌های نتیجه همین‌اند.
+     */
+    private fun parseGeneric(html: String): List<WebResult> {
+        val regex = Regex("""<a\s[^>]*?href=["']([^"']+)["'][^>]*>(.{0,600}?)</a>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+        val out = mutableListOf<WebResult>()
+        for (m in regex.findAll(html)) {
+            val href0 = Html.fromHtml(m.groupValues[1], Html.FROM_HTML_MODE_LEGACY).toString()
+            val href = unwrapRedirect(href0) ?: continue
+            if (!looksLikePdf(href)) continue
+            val host = hostOf(href) ?: continue
+            if (ENGINE_HOSTS.any { host.endsWith(it) }) continue
+            val name = try { URLDecoder.decode(href.substringBefore('?').substringAfterLast('/'), "UTF-8") } catch (e: Exception) { host }
+            out.add(WebResult(cleanHtml(m.groupValues[2]).ifBlank { name.ifBlank { host } }, href, host, true))
         }
         return out
     }
@@ -451,9 +500,9 @@ object WebSearch {
         extra: Map<String, String> = emptyMap(),
         parse: (String) -> List<WebResult>
     ): List<WebResult>? {
-        val html = (try { fetchHtml(url, extra = extra) } catch (e: Exception) { null }) ?: return null
+        val html = (try { fetchHtml(url, extra = extra, fast = true) } catch (e: Throwable) { null }) ?: return null
         answered.set(true)
-        return try { parse(html) } catch (e: Exception) { null }
+        return try { parse(html) } catch (e: Throwable) { null }
     }
 
     private const val LYNX_UA = "Lynx/2.9.0 libwww-FM/2.14 SSL-MM/1.4.1"
@@ -471,34 +520,46 @@ object WebSearch {
         val pq = parseQuery(query)
         val answered = AtomicBoolean(false)
         val tasks = ArrayList<Callable<List<WebResult>?>>()
+        fun add(url: String, extra: Map<String, String> = emptyMap(), parse: (String) -> List<WebResult>) {
+            tasks.add(Callable<List<WebResult>?> { fetchEngine(url, answered, extra, parse) })
+        }
         variants.forEachIndexed { i, v ->
             val enc = URLEncoder.encode("$v filetype:pdf", "UTF-8")
-            // موتورهایی که با درخواست‌های زیاد مسدود می‌کنند فقط برای دو شکل اول (و گوگل فقط شکل اول در صفحه‌های بعد)
+            val off = page * 30
+            // شکل اولِ عبارت در همهٔ موتورها؛ شکل دوم فقط در سه موتور اصلی (تا درخواست‌ها زیاد نشود)
             if (i < 2 && (page == 0 || i == 0)) {
-                val off = page * 30
-                tasks.add(Callable<List<WebResult>?> {
-                    fetchEngine("https://html.duckduckgo.com/html/?q=$enc&s=$off&dc=${off + 1}", answered) { parseDuckDuckGo(it) }
-                })
-                tasks.add(Callable<List<WebResult>?> {
-                    fetchEngine(
-                        "https://www.google.com/search?q=$enc&num=30&start=$off&hl=fa&gbv=1", answered,
-                        mapOf("User-Agent" to LYNX_UA)
-                    ) { parseGoogle(it) }
-                })
+                add("https://www.bing.com/search?q=$enc&setlang=fa&count=30&first=${off + 1}") { parseBing(it) }
+                add("https://html.duckduckgo.com/html/?q=$enc&s=$off&dc=${off + 1}") { parseDuckDuckGo(it) }
+                add("https://www.google.com/search?q=$enc&num=30&start=$off&hl=fa&gbv=1", mapOf("User-Agent" to LYNX_UA)) { parseGoogle(it) }
             }
-            if (page == 0 || i == 0) {
-                tasks.add(Callable<List<WebResult>?> {
-                    fetchEngine("https://www.bing.com/search?q=$enc&setlang=fa&count=30&first=${page * 30 + 1}", answered) { parseBing(it) }
-                })
+            // موتورهای پشتیبان: وقتی یکی از موتورهای بالا روی اپراتور یا فیلترشکنِ کاربر بسته است، اینها جواب می‌دهند
+            if (i == 0) {
+                add("https://cn.bing.com/search?q=$enc&setlang=fa&count=30&first=${off + 1}") { parseBing(it) }
+                if (page == 0) {
+                    add("https://lite.duckduckgo.com/lite/?q=$enc") { parseGeneric(it) }
+                    add("https://www.mojeek.com/search?q=$enc") { parseGeneric(it) }
+                    add("https://search.yahoo.com/search?p=$enc&n=30") { parseGeneric(it) }
+                    add("https://search.brave.com/search?q=$enc&source=web") { parseGeneric(it) }
+                }
             }
         }
         val found = LinkedHashMap<String, WebResult>()
-        val pool = Executors.newFixedThreadPool(5)
+        val pool = Executors.newFixedThreadPool(6)
         try {
-            val futures = pool.invokeAll(tasks, 40, TimeUnit.SECONDS)
-            for (f in futures) {
-                if (f.isCancelled) continue
-                val list = (try { f.get() } catch (e: Exception) { null }) ?: continue
+            val done = java.util.concurrent.ExecutorCompletionService<List<WebResult>?>(pool)
+            repeat(tasks.size) { done.submit(tasks[it]) }
+            val startedAt = System.currentTimeMillis()
+            var firstHitAt = 0L
+            var left = tasks.size
+            while (left > 0) {
+                val now = System.currentTimeMillis()
+                // به محض رسیدن نتیجه، حداکثر ۶ ثانیهٔ دیگر برای بقیهٔ موتورها صبر می‌شود؛ سقف کل ۳۰ ثانیه
+                val limit = if (firstHitAt > 0L) minOf(startedAt + 30_000L, firstHitAt + 6_000L) else startedAt + 30_000L
+                val wait = limit - now
+                if (wait <= 0L) break
+                val f = done.poll(wait, TimeUnit.MILLISECONDS) ?: break
+                left--
+                val list = (try { f.get() } catch (e: Throwable) { null }) ?: continue
                 for (r in list) {
                     if (!r.isPdf) continue
                     val key = r.url.substringBefore('#')
@@ -506,6 +567,7 @@ object WebSearch {
                     // اگر یک موتور چکیده نداشت و موتور دیگر داشت، نسخهٔ چکیده‌دار نگه داشته می‌شود
                     if (old == null || (old.snippet.isBlank() && r.snippet.isNotBlank())) found[key] = r
                 }
+                if (found.isNotEmpty() && firstHitAt == 0L) firstHitAt = System.currentTimeMillis()
             }
         } finally {
             pool.shutdownNow()
@@ -885,9 +947,9 @@ object WebSearch {
             val rf = try { openRemote(url) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
             if (rf != null) {
                 check()
-                val pages = try {
-                    remotePreview(context, rf)?.let { p -> try { p.pageCount } finally { p.close() } } ?: 0
-                } catch (e: Throwable) { 0 }
+                // شمردن برگه‌ها با PdfRenderer روی فایل راه‌دور گاهی در بخش بومی اندروید خراب می‌شود و برنامه را می‌بندد؛
+                // پس برای فایل‌های راه‌دور فقط حجم و تاریخ گرفته می‌شود.
+                val pages = 0
                 val created = try { remoteCreationMillis(rf) } catch (e: Exception) { 0L }
                 return PdfMeta(
                     lastModified = rf.lastModified, createdMillis = created, sizeBytes = rf.total,
@@ -984,4 +1046,39 @@ private class RemoteCallback(private val rf: RemoteFileReader) : android.os.Prox
         }
 
     override fun onRelease() {}
+}
+
+
+/**
+ * لینکی که برای دیگران فرستاده می‌شود: فاصله و حرف فارسی داخل آدرس به شکل %XX نوشته می‌شود
+ * (در غیر این صورت پیام‌رسان‌ها لینک را وسط می‌شکنند و باز نمی‌شود)، و http به https ارتقا می‌یابد.
+ */
+fun shareableLink(url: String): String {
+    var u = url.trim().substringBefore('#')
+    if (u.startsWith("http://")) u = "https://" + u.removePrefix("http://")
+    val sb = StringBuilder()
+    for (ch in u) {
+        if (ch.code in 0x21..0x7E && ch != '"' && ch != '<' && ch != '>' && ch != '\\' && ch != '^' && ch != '`' && ch != '{' && ch != '}' && ch != '|') {
+            sb.append(ch)
+        } else {
+            for (b in ch.toString().toByteArray(Charsets.UTF_8)) sb.append("%%%02X".format(b.toInt() and 0xFF))
+        }
+    }
+    return sb.toString()
+}
+
+/** آیا لینک الان هم فایل PDF می‌دهد؟ (برای هشدار پیش از ارسال لینک). مسدودکننده؛ روی Dispatchers.IO صدا زده شود. */
+fun linkStillWorks(url: String): Boolean = try {
+    val c = WebSearch.connect(url, mapOf("Range" to "bytes=0-7"), 10000, 12000)
+    try {
+        val ok = c.responseCode == 200 || c.responseCode == 206
+        ok && c.inputStream.use { ins ->
+            val b = ByteArray(4)
+            ins.read(b) == 4 && b[0] == 0x25.toByte() && b[1] == 0x50.toByte() && b[2] == 0x44.toByte() && b[3] == 0x46.toByte()
+        }
+    } finally {
+        c.disconnect()
+    }
+} catch (e: Throwable) {
+    false
 }

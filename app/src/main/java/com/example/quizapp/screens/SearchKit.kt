@@ -102,7 +102,7 @@ fun fmtMetaLine(m: PdfMeta?): String {
         m.createdMillis > 0L -> parts.add("📅 ساخت فایل: " + PersianDate.format(m.createdMillis))
         else -> parts.add("📅 تاریخ: نامشخص")
     }
-    if (m.pages > 0) parts.add("📑 " + fmtFaNum(m.pages.toLong()) + " برگ") else parts.add("📑 برگ: نامشخص")
+    if (m.pages > 0) parts.add("📑 " + fmtFaNum(m.pages.toLong()) + " برگ")
     val sz = fmtSize(m.sizeBytes)
     parts.add(if (sz.isNotEmpty()) "💾 $sz" else "💾 حجم: نامشخص")
     return parts.joinToString("   ")

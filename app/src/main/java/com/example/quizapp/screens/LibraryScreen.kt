@@ -137,7 +137,7 @@ fun LibraryScreen(
             }
             searching = false
             if (found == null) {
-                Toast.makeText(context, "جستجو انجام نشد؛ اینترنت را بررسی کنید", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "جستجو انجام نشد؛ اینترنت را بررسی کنید. اگر فیلترشکن روشن است خاموش یا عوض کنید", Toast.LENGTH_LONG).show()
             } else {
                 search.page = 0
                 search.searchedQuery = q
@@ -327,7 +327,8 @@ fun LibraryScreen(
                 BookCard(
                     title = b.title,
                     hasLink = b.src.startsWith("http"),
-                    onShareLink = { shareBookLink(context, b) },
+                    onShareLink = { shareBookLink(context, scope, b) },
+                    onShareFile = { shareBookFile(context, b) },
                     onOpen = { onOpen(b.id, b.title) },
                     onEdit = { toEdit = b },
                     onDelete = { toDelete = b }
@@ -655,17 +656,50 @@ private fun yearIcon(y: String): String {
     return if (n != null) faDigits(n) else if (y == LibraryYears.LEVEL_UNI) "🎓" else "📚"
 }
 
-/** ارسال لینک دانلود اصلیِ کتاب (همان نشانی‌ای که هنگام دانلود از جست‌وجو تأیید شده) */
-private fun shareBookLink(context: android.content.Context, b: LibSaved) {
-    val text = b.title + "\n" + b.src
-    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(android.content.Intent.EXTRA_TEXT, text)
+/** ارسال لینک دانلود اصلیِ کتاب: اول بررسی می‌شود که لینک هنوز PDF می‌دهد؛ آدرس هم درست کدگذاری می‌شود */
+private fun shareBookLink(context: android.content.Context, scope: kotlinx.coroutines.CoroutineScope, b: LibSaved) {
+    scope.launch {
+        Toast.makeText(context, "در حال بررسی لینک...", Toast.LENGTH_SHORT).show()
+        val link = shareableLink(b.src)
+        val ok = withContext(Dispatchers.IO) { linkStillWorks(link) }
+        if (!ok) {
+            Toast.makeText(
+                context,
+                "این لینک الان فایل PDF نمی‌دهد (منقضی شده یا دانلود مستقیم را نمی‌پذیرد). «ارسال فایل کتاب» را بزنید.",
+                Toast.LENGTH_LONG
+            ).show()
+            return@launch
+        }
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_TEXT, b.title + "\n" + link)
+        }
+        try {
+            context.startActivity(android.content.Intent.createChooser(send, "ارسال لینک دانلود").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            Toast.makeText(context, "ارسال انجام نشد", Toast.LENGTH_SHORT).show()
+        }
     }
+}
+
+/** ارسال خود فایل PDF کتاب (از حافظهٔ برنامه) با پیام‌رسان‌ها */
+private fun shareBookFile(context: android.content.Context, b: LibSaved) {
     try {
-        context.startActivity(android.content.Intent.createChooser(send, "ارسال لینک دانلود").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (e: Exception) {
-        Toast.makeText(context, "ارسال انجام نشد", Toast.LENGTH_SHORT).show()
+        val src = LibraryStore.file(context, b.id)
+        val dir = java.io.File(context.cacheDir, "shared").apply { mkdirs() }
+        val safe = b.title.replace(Regex("[\\\\/:*?\"<>|\\n]"), " ").trim().take(60).ifEmpty { "book" }
+        val out = java.io.File(dir, "$safe.pdf")
+        src.copyTo(out, overwrite = true)
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(android.content.Intent.EXTRA_STREAM, uri)
+            putExtra(android.content.Intent.EXTRA_TEXT, b.title)
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(android.content.Intent.createChooser(send, "ارسال فایل کتاب").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: Throwable) {
+        Toast.makeText(context, "ارسال فایل انجام نشد", Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -675,6 +709,7 @@ private fun BookCard(
     title: String,
     hasLink: Boolean,
     onShareLink: () -> Unit,
+    onShareFile: () -> Unit,
     onOpen: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -683,12 +718,12 @@ private fun BookCard(
         ItemCard(
             icon = "📖",
             title = title,
-            subtitle = if (hasLink) "دانلودشده از اینترنت · لینک اصلی ذخیره است" else "فایل شخصی شما",
             onClick = onOpen,
             trailing = {
                 RowMenu(
                     buildList {
                         if (hasLink) add(MenuAction("ارسال لینک دانلود", "🔗") { onShareLink() })
+                        add(MenuAction("ارسال فایل کتاب", "📤") { onShareFile() })
                         add(MenuAction("ویرایش نام و پایه", "✏️") { onEdit() })
                         add(MenuAction("حذف کتاب", "🗑", danger = true) { onDelete() })
                     }
