@@ -23,7 +23,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,7 +47,6 @@ fun TeacherScreen(
     onOpenBook: (String) -> Unit
 ) {
     val context = LocalContext.current
-    var newBook by remember { mutableStateOf("") }
     var renameTarget by remember { mutableStateOf<Book?>(null) }
     var renameText by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<Book?>(null) }
@@ -62,44 +60,20 @@ fun TeacherScreen(
     ) {
         TeacherAccountCard()
 
-        SectionLabel("کتاب جدید")
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                OutlinedTextField(
-                    value = newBook,
-                    onValueChange = { newBook = it },
-                    label = { Text("نام کتاب (مثلاً عربی هفتم)") },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        val name = newBook.trim()
-                        if (books.any { it.name == name }) {
-                            Toast.makeText(context, "این کتاب قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
-                        } else {
-                            onBooksChange(ExamStore.addBook(books, name))
-                            newBook = ""
-                        }
-                    },
-                    enabled = newBook.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = GreenPrimary,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Text("➕ افزودن کتاب", fontSize = 16.sp)
+        CompactAddBox(
+            buttonLabel = "افزودن کتاب",
+            fieldLabel = "نام کتاب (مثلاً عربی هفتم)",
+            onSubmit = { name ->
+                if (books.any { it.name == name }) {
+                    Toast.makeText(context, "این کتاب قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
+                    false
+                } else {
+                    onBooksChange(ExamStore.addBook(books, name))
+                    true
                 }
             }
-        }
+        )
+        Spacer(Modifier.height(8.dp))
 
         SectionLabel("کتاب‌های شما", books.size)
         if (books.isEmpty()) {

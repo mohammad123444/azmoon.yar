@@ -21,7 +21,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -297,8 +296,7 @@ fun QuizScreen(
                 BarButton(
                     "🏁 پایان آزمون",
                     onClick = { askFinish = true },
-                    kind = if (isLast) BarKind.Info else BarKind.Outline,
-                    enabled = if (isLast) canGoNext else true
+                    kind = if (isLast && canGoNext) BarKind.Info else BarKind.Outline
                 )
             }
         }
@@ -318,6 +316,9 @@ fun QuizScreen(
             confirmButton = {
                 TextButton(onClick = {
                     askFinish = false
+                    analysisFor = null
+                    showAnswer = false
+                    reviewing = false
                     finished = true
                 }) { Text("بله، پایان") }
             },

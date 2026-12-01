@@ -41,7 +41,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import com.example.quizapp.LibSaved
 import com.example.quizapp.LibraryStore
 import com.example.quizapp.LibraryYears
+import com.example.quizapp.PdfMeta
 import com.example.quizapp.WebResult
 import com.example.quizapp.WebSearch
 import com.example.quizapp.ui.theme.GreenPrimary
@@ -86,6 +86,11 @@ class LibrarySearchState {
     var results by mutableStateOf<List<WebResult>?>(null)
     /** نشانی کتاب‌هایی که در همین جلسه دانلود و ذخیره شده‌اند */
     val done = mutableStateMapOf<String, Boolean>()
+    /** تاریخ، تعداد برگ و حجم هر نتیجه (پشت صحنه پر می‌شود) */
+    val metas = mutableStateMapOf<String, PdfMeta>()
+    var page by mutableStateOf(0)
+    var searchedQuery by mutableStateOf("")
+    var sort by mutableStateOf(0)
 }
 
 /**
@@ -107,6 +112,10 @@ fun LibraryScreen(
     var toDelete by remember { mutableStateOf<LibSaved?>(null) }
     var addOpen by remember { mutableStateOf(false) }
     var searching by remember { mutableStateOf(false) }
+    var previewing by remember { mutableStateOf<WebResult?>(null) }
+    var loadingMore by remember { mutableStateOf(false) }
+
+    LoadMetas(search.results, search.metas)
 
     val yearOf = { t: LibSaved -> if (t.year.isNotEmpty()) t.year else LibraryYears.of("", t.title, "") }
     // همهٔ پایه‌ها (۱ تا ۱۲ و دانشگاه) همیشه قابل انتخاب‌اند، حتی اگر هنوز کتابی ندارند
@@ -119,14 +128,43 @@ fun LibraryScreen(
         scope.launch {
             searching = true
             search.results = null
+            search.metas.clear()
+            withContext(Dispatchers.IO) { WebSearch.clearCache(context) }
             val found = withContext(Dispatchers.IO) {
-                try { WebSearch.searchPdfs(q) } catch (e: Exception) { null }
+                try { WebSearch.searchPdfs(q, 0) } catch (e: Exception) { null }
             }
             searching = false
             if (found == null) {
                 Toast.makeText(context, "جستجو انجام نشد؛ اینترنت را بررسی کنید", Toast.LENGTH_LONG).show()
             } else {
+                search.page = 0
+                search.searchedQuery = q
                 search.results = found
+            }
+        }
+    }
+
+    fun loadMore() {
+        val q = search.searchedQuery
+        val old = search.results ?: return
+        if (loadingMore || searching || q.isBlank()) return
+        scope.launch {
+            loadingMore = true
+            val next = search.page + 1
+            val more = withContext(Dispatchers.IO) {
+                try { WebSearch.searchPdfs(q, next) } catch (e: Exception) { null }
+            }
+            loadingMore = false
+            if (more == null) {
+                Toast.makeText(context, "نتیجهٔ بیشتری گرفته نشد؛ اینترنت را بررسی کنید", Toast.LENGTH_LONG).show()
+            } else {
+                val merged = mergeResults(old, more)
+                if (merged.size == old.size) {
+                    Toast.makeText(context, "نتیجهٔ تازه‌ای پیدا نشد", Toast.LENGTH_SHORT).show()
+                } else {
+                    search.page = next
+                    search.results = merged
+                }
             }
         }
     }
@@ -161,6 +199,7 @@ fun LibraryScreen(
         }
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -173,11 +212,11 @@ fun LibraryScreen(
                 onClick = { addOpen = true },
                 modifier = Modifier.weight(1f).heightIn(min = 50.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-            ) { Text("➕ افزودن کتاب") }
+            ) { Text("افزودن کتاب") }
             OutlinedButton(
                 onClick = { search.open = !search.open },
                 modifier = Modifier.weight(1f).heightIn(min = 50.dp)
-            ) { Text("🔎 جستجوی کتاب") }
+            ) { Text("جستجوی کتاب") }
         }
 
         if (search.open) {
@@ -188,63 +227,64 @@ fun LibraryScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    OutlinedTextField(
-                        value = search.query,
-                        onValueChange = { search.query = it },
-                        label = { Text("چه کتابی؟ (مثلاً ریاضی هفتم)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { doSearch() }),
-                        modifier = Modifier.fillMaxWidth()
+                    SmartSearchBox(
+                        query = search.query,
+                        onQueryChange = { search.query = it },
+                        label = "چه کتابی؟ (مثلاً ریاضی هفتم)",
+                        historyKey = "book",
+                        busy = searching,
+                        onSearch = { doSearch() }
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = { doSearch() },
-                        enabled = search.query.isNotBlank() && !searching,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                    ) { Text(if (searching) "در حال جستجو..." else "🔍 جستجو", fontSize = 16.sp) }
                     if (searching) {
                         Spacer(Modifier.height(8.dp))
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
-            val results = search.results
-            if (results != null) {
+            val all = search.results
+            if (all != null) {
+                val shown = arrangeResults(all, search.metas, search.sort, false)
+                val stillChecking = all.any { r -> search.metas[r.url]?.loaded != true }
                 Spacer(Modifier.height(10.dp))
-                if (results.isEmpty()) {
+                if (all.isNotEmpty()) {
+                    ResultFilterBar(
+                        sort = search.sort, onSort = { search.sort = it },
+                        onlyAnswer = false, onOnlyAnswer = { },
+                        showAnswerFilter = false
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "${fmtFaNum(shown.size.toLong())} فایل" + (if (stillChecking) " (در حال بررسی بقیه...)" else ""),
+                        color = Color.Gray, fontSize = 12.sp
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
+                if (shown.isEmpty() && !stillChecking) {
                     Text(
                         "فایل PDF قابل دانلود پیدا نشد. عبارت ساده‌تری بنویسید.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 14.sp
                     )
                 }
-                results.forEach { r ->
-                    val p = progress[r.url]
-                    Card(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text("📄 " + r.title, fontSize = 15.sp, maxLines = 3)
-                            if (r.host.isNotBlank()) Text(r.host, color = Color.Gray, fontSize = 12.sp)
-                            Spacer(Modifier.height(8.dp))
-                            if (p != null) {
-                                LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
-                                Text("در حال دانلود... ${(p * 100).toInt()}٪", fontSize = 12.sp, color = Color.Gray)
-                            } else if (search.done[r.url] == true) {
-                                Text("✅ در کتابخانه ذخیره شد", color = GreenDark, fontSize = 14.sp)
-                            } else {
-                                Button(
-                                    onClick = { download(r) },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                                ) { Text("⬇️ دانلود و ذخیره") }
-                            }
-                        }
-                    }
+                shown.forEach { r ->
+                    SearchResultCard(
+                        r = r,
+                        meta = search.metas[r.url],
+                        query = search.searchedQuery,
+                        enabled = progress[r.url] == null,
+                        onPreview = { previewing = r },
+                        actionLabel = "⬇️ دانلود و ذخیره",
+                        onAction = { download(r) },
+                        progress = progress[r.url],
+                        doneText = if (search.done[r.url] == true) "✅ در کتابخانه ذخیره شد" else null
+                    )
+                }
+                if (all.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = { loadMore() },
+                        enabled = !loadingMore && !searching,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) { Text(if (loadingMore) "در حال گرفتن نتیجه‌های بیشتر..." else "نتایج بیشتر") }
                 }
             }
         }
@@ -281,6 +321,24 @@ fun LibraryScreen(
                 BookCard(title = b.title, onOpen = { onOpen(b.id, b.title) }, onDelete = { toDelete = b })
             }
         }
+    }
+
+    val pv = previewing
+    if (pv != null) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            PdfPreviewPanel(
+                title = pv.title,
+                url = pv.url,
+                meta = search.metas[pv.url],
+                downloadLabel = "⬇️ دانلود کامل و ذخیره در کتابخانه",
+                onDownload = {
+                    previewing = null
+                    download(pv)
+                },
+                onClose = { previewing = null }
+            )
+        }
+    }
     }
 
     if (addOpen) {

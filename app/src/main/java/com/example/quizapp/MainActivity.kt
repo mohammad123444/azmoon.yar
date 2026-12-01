@@ -39,7 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.example.quizapp.screens.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -259,8 +259,8 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
 )
 
 @Composable
-private fun AppHeader(onSettings: () -> Unit) {
-    // نام برنامه در یک گوشه و دکمهٔ تنظیمات در گوشهٔ مقابل
+private fun AppHeader(onHome: () -> Unit, onSettings: () -> Unit) {
+    // نام برنامه در یک گوشه؛ دکمهٔ «خانه» و «تنظیمات» کنار هم در گوشهٔ مقابل (در همهٔ صفحه‌ها)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -279,6 +279,15 @@ private fun AppHeader(onSettings: () -> Unit) {
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.weight(1f)
         )
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { onHome() },
+            contentAlignment = Alignment.Center
+        ) { Text("🏠", fontSize = 20.sp) }
+        Spacer(Modifier.width(8.dp))
         Box(
             modifier = Modifier
                 .size(40.dp)
@@ -497,7 +506,11 @@ fun AppRoot(
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
-            if (showChrome && !keyboardOpen) AppHeader(onSettings = { screen = Screen.Settings })
+            // دکمهٔ «خانه» کنار «تنظیمات» در همهٔ صفحه‌هاست تا بدون چند بار «برگشت» به صفحهٔ اول برگردیم
+            if (!keyboardOpen) AppHeader(
+                onHome = { if (screen !is Screen.Home) screen = Screen.Home },
+                onSettings = { if (screen !is Screen.Settings) screen = Screen.Settings }
+            )
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when (val s = screen) {
                     is Screen.Home -> HomeScreen(

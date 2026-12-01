@@ -1,6 +1,11 @@
 package com.example.quizapp.screens
 
 import androidx.compose.foundation.BorderStroke
+import com.example.quizapp.ui.theme.GreenPrimary
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +28,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -200,7 +204,7 @@ fun ItemCard(
                 IconBadge(icon)
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     if (!subtitle.isNullOrBlank() && (!collapsible || expanded)) {
                         Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, maxLines = 2)
                     }
@@ -290,3 +294,59 @@ fun groupExams(exams: List<Exam>): List<Pair<String, List<Exam>>> = listOf(
     "آزمون‌های تشریحی" to exams.filter { !it.isFileExam && !it.isTest && it.questions.none { q -> q.isTest } },
     "آزمون‌های PDF و عکس" to exams.filter { it.isFileExam }
 ).filter { it.second.isNotEmpty() }
+
+
+/**
+ * کادر افزودنِ کوچک و تاشو (مدیریت): فقط یک دکمهٔ کوچک دیده می‌شود. با زدن آن، کادر نام و دکمهٔ «ثبت» باز می‌شود
+ * و بعد از ثبت موفق دوباره بسته می‌شود. onSubmit باید true برگرداند اگر ثبت انجام شد.
+ */
+@Composable
+fun CompactAddBox(
+    buttonLabel: String,
+    fieldLabel: String,
+    onSubmit: (String) -> Boolean
+) {
+    var open by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf("") }
+    if (!open) {
+        OutlinedButton(
+            onClick = { open = true },
+            modifier = Modifier.heightIn(min = 40.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
+        ) { Text(buttonLabel, fontSize = 14.sp) }
+    } else {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text(fieldLabel, fontSize = 12.sp) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = {
+                        if (onSubmit(text.trim())) { text = ""; open = false }
+                    },
+                    enabled = text.isNotBlank(),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                ) { Text("ثبت", fontSize = 14.sp) }
+                TextButton(
+                    onClick = { text = ""; open = false },
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                ) { Text("✕", fontSize = 16.sp) }
+            }
+        }
+    }
+}

@@ -6,6 +6,11 @@ import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.text.Html
 import android.util.Base64
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.storage.StorageManager
+import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -19,7 +24,14 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** یک نتیجهٔ جستجو */
-data class WebResult(val title: String, val url: String, val host: String, val isPdf: Boolean)
+data class WebResult(
+    val title: String,
+    val url: String,
+    val host: String,
+    val isPdf: Boolean,
+    /** چکیدهٔ زیر عنوان که موتور جستجو نشان می‌دهد (مثل گوگل)؛ ممکن است خالی باشد */
+    val snippet: String = ""
+)
 
 /**
  * مشخصات یک فایل PDF پیش از دانلود نهایی.
@@ -46,7 +58,7 @@ object WebSearch {
         "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
     private const val MAX_BYTES = 80L * 1024 * 1024
 
-    private fun connect(startUrl: String, extra: Map<String, String> = emptyMap()): HttpURLConnection {
+    internal fun connect(startUrl: String, extra: Map<String, String> = emptyMap()): HttpURLConnection {
         var current = startUrl
         for (i in 0 until 6) {
             // اندروید اتصال بدون رمزنگاری (http) را مسدود می‌کند؛ نسخهٔ https امتحان می‌شود
@@ -77,8 +89,8 @@ object WebSearch {
     private fun looksLikePdf(url: String): Boolean =
         url.substringBefore('?').substringBefore('#').endsWith(".pdf", ignoreCase = true)
 
-    private fun fetchHtml(url: String, limitChars: Int = 3_000_000): String? {
-        val c = connect(url)
+    private fun fetchHtml(url: String, limitChars: Int = 3_000_000, extra: Map<String, String> = emptyMap()): String? {
+        val c = connect(url, extra)
         return try {
             if (c.responseCode != 200) null
             else c.inputStream.bufferedReader(Charsets.UTF_8).use { r ->
@@ -101,24 +113,31 @@ object WebSearch {
     /** نتیجهٔ DuckDuckGo: آدرس واقعی داخل پارامتر uddg است */
     private fun parseDuckDuckGo(html: String): List<WebResult> {
         val regex = Regex("""<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL)
+        val snipRegex = Regex("""class="result__snippet"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL)
+        val ms = regex.findAll(html).toList()
         val out = mutableListOf<WebResult>()
-        for (m in regex.findAll(html)) {
+        for ((i, m) in ms.withIndex()) {
             var href = Html.fromHtml(m.groupValues[1], Html.FROM_HTML_MODE_LEGACY).toString()
             val uddg = Regex("""[?&]uddg=([^&]+)""").find(href)
             if (uddg != null) href = URLDecoder.decode(uddg.groupValues[1], "UTF-8")
             if (href.startsWith("//")) href = "https:$href"
             if (!href.startsWith("http")) continue
             val host = hostOf(href) ?: continue
-            out.add(WebResult(cleanHtml(m.groupValues[2]).ifBlank { host }, href, host, looksLikePdf(href)))
+            val from = m.range.last + 1
+            val to = ms.getOrNull(i + 1)?.range?.first ?: minOf(html.length, from + 4000)
+            val snippet = if (from < to) snipRegex.find(html.substring(from, to))?.groupValues?.get(1)?.let { cleanHtml(it) } ?: "" else ""
+            out.add(WebResult(cleanHtml(m.groupValues[2]).ifBlank { host }, href, host, looksLikePdf(href), snippet))
         }
         return out
     }
 
     /** نتیجهٔ Bing: گاهی آدرس واقعی با پیشوند a1 و base64 داخل پارامتر u است */
     private fun parseBing(html: String): List<WebResult> {
-        val regex = Regex("""<li class="b_algo"[^>]*>.*?<h2[^>]*><a[^>]*href="([^"]+)"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL)
+        val head = Regex("""<h2[^>]*><a[^>]*href="([^"]+)"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL)
+        val para = Regex("""<p[^>]*>(.*?)</p>""", RegexOption.DOT_MATCHES_ALL)
         val out = mutableListOf<WebResult>()
-        for (m in regex.findAll(html)) {
+        for (blk in html.split("<li class=\"b_algo\"").drop(1)) {
+            val m = head.find(blk) ?: continue
             var href = Html.fromHtml(m.groupValues[1], Html.FROM_HTML_MODE_LEGACY).toString()
             val u = Regex("""[?&]u=([^&]+)""").find(href)
             if (href.contains("bing.com/ck/") && u != null) {
@@ -133,20 +152,39 @@ object WebSearch {
             }
             if (!href.startsWith("http")) continue
             val host = hostOf(href) ?: continue
-            out.add(WebResult(cleanHtml(m.groupValues[2]).ifBlank { host }, href, host, looksLikePdf(href)))
+            val snippet = para.find(blk, m.range.last)?.groupValues?.get(1)?.let { cleanHtml(it) } ?: ""
+            out.add(WebResult(cleanHtml(m.groupValues[2]).ifBlank { host }, href, host, looksLikePdf(href), snippet))
+        }
+        return out
+    }
+
+    /** نتیجهٔ گوگل (نسخهٔ ساده و بدون جاوااسکریپت): آدرس واقعی داخل /url?q= است. اگر گوگل پاسخ ندهد فهرست خالی است. */
+    private fun parseGoogle(html: String): List<WebResult> {
+        val regex = Regex("""<a href="/url\?q=([^"&]+)[^"]*"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL)
+        val out = mutableListOf<WebResult>()
+        for (m in regex.findAll(html)) {
+            val href = try { URLDecoder.decode(m.groupValues[1], "UTF-8") } catch (e: Exception) { continue }
+            if (!href.startsWith("http")) continue
+            val host = hostOf(href) ?: continue
+            if (host.endsWith("google.com") || host.endsWith("googleusercontent.com")) continue
+            val title = cleanHtml(m.groupValues[2])
+            if (title.isBlank()) continue
+            out.add(WebResult(title, href, host, looksLikePdf(href)))
         }
         return out
     }
 
     // ------------------------------------------------------------------
-    // جستجوی هوشمند: عبارت کاربر به چند شکل نوشته می‌شود و نتیجه‌ها بر اساس نزدیکی به عبارت مرتب می‌شوند
+    // جستجوی هوشمند (در حد موتور جستجو): عملگرها، هم‌معنی‌ها، غلط‌یابی ساده، چند موتور و رتبه‌بندی
+    //   "عبارت دقیق"   -کلمهٔ ناخواسته   site:example.com
     // ------------------------------------------------------------------
 
-    private const val MAX_RESULTS = 20
+    private const val MAX_RESULTS = 30
 
     /** گروه‌های هم‌معنی؛ اگر کاربر یکی را بنویسد، فایل‌هایی که یکی دیگر از گروه را دارند هم نزدیک حساب می‌شوند */
     private val EXAM_WORDS = listOf("سوال", "سوالات", "آزمون", "امتحان", "امتحانی", "امتحانات", "نمونه سوال", "exam", "quiz")
     private val ANSWER_WORDS = listOf("پاسخ", "پاسخنامه", "پاسخ نامه", "جواب", "جواب نامه", "کلید", "answer", "pasokh", "javab")
+    private val BOOK_WORDS = listOf("کتاب", "جزوه", "کتاب درسی", "pdf", "book")
     private val ORDINAL_WORDS = listOf(
         listOf("اول", "یکم", "1"), listOf("دوم", "2"), listOf("سوم", "3"), listOf("چهارم", "4"),
         listOf("پنجم", "5"), listOf("ششم", "6"), listOf("هفتم", "7"), listOf("هشتم", "8"),
@@ -156,17 +194,23 @@ object WebSearch {
         listOf("ریاضی", "ریاضیات", "math"),
         listOf("علوم", "علوم تجربی", "science"),
         listOf("ادبیات", "فارسی", "نگارش"),
+        listOf("فیزیک", "physics"),
+        listOf("شیمی", "chemistry"),
+        listOf("زیست", "زیست شناسی", "biology"),
+        listOf("عربی", "arabic"),
+        listOf("انگلیسی", "زبان انگلیسی", "english"),
         listOf("ترم", "نیمسال", "نوبت"),
         listOf("پایانی", "نهایی", "پایان ترم"),
         listOf("پایه", "کلاس"),
         listOf("فصل", "درس")
     )
     /** گروه‌هایی که در جستجوی «یا» (OR) هم به موتور جستجو داده می‌شوند */
-    private val OR_GROUPS: List<List<String>> = listOf(EXAM_WORDS, ANSWER_WORDS) + ORDINAL_WORDS
+    private val OR_GROUPS: List<List<String>> = listOf(EXAM_WORDS, ANSWER_WORDS, BOOK_WORDS) + ORDINAL_WORDS
     private val ALL_GROUPS: List<List<String>> = OR_GROUPS + OTHER_GROUPS
     private val STOP_WORDS = setOf("با", "و", "برای", "در", "از", "به", "را", "که", "یک", "این", "های", "ی")
 
-    private fun hasAnswer(r: WebResult): Boolean {
+    /** آیا نتیجه پاسخ هم دارد (در نام یا نشانی فایل «پاسخ/جواب/کلید» آمده) */
+    fun hasAnswer(r: WebResult): Boolean {
         val text = r.title + " " + (try { URLDecoder.decode(r.url, "UTF-8") } catch (e: Exception) { r.url })
         val spaced = fold(text)
         val compact = spaced.replace(" ", "")
@@ -200,6 +244,7 @@ object WebSearch {
             when {
                 c == 'ي' || c == 'ى' -> sb.append('ی')
                 c == 'ك' -> sb.append('ک')
+                c == '\u201C' || c == '\u201D' || c == '«' || c == '»' -> sb.append('"')
                 c == '\u0640' || c in '\u064B'..'\u065F' || c == '\u0670' -> {}
                 else -> sb.append(c)
             }
@@ -240,6 +285,37 @@ object WebSearch {
     private fun queryTokens(query: String): List<String> =
         fold(query).split(' ').filter { it.isNotEmpty() && it !in STOP_WORDS }
 
+    /** عبارت کاربر پس از جدا کردن عملگرها */
+    private class ParsedQuery(
+        val tokens: List<String>,
+        val phrases: List<String>,
+        val excluded: List<String>,
+        val site: String?,
+        val advanced: Boolean
+    )
+
+    private fun parseQuery(query: String): ParsedQuery {
+        var rest = cleanQuery(query)
+        val phrases = ArrayList<String>()
+        for (m in Regex("\"([^\"]+)\"").findAll(rest)) {
+            val p = fold(m.groupValues[1])
+            if (p.isNotEmpty()) phrases.add(p)
+        }
+        rest = rest.replace(Regex("\"[^\"]*\""), " ")
+        var site: String? = null
+        val excluded = ArrayList<String>()
+        val plain = ArrayList<String>()
+        for (w in rest.split(' ').filter { it.isNotEmpty() }) {
+            when {
+                w.startsWith("site:", ignoreCase = true) && w.length > 5 -> site = w.substring(5).lowercase().removePrefix("www.")
+                w.length > 1 && w.startsWith("-") -> fold(w.substring(1)).takeIf { it.isNotEmpty() }?.let { excluded.add(it) }
+                else -> plain.add(w)
+            }
+        }
+        val tokens = queryTokens(plain.joinToString(" "))
+        return ParsedQuery(tokens, phrases, excluded, site, phrases.isNotEmpty() || excluded.isNotEmpty() || site != null)
+    }
+
     /** همهٔ شکل‌هایی که یک واژه می‌تواند در نام فایل داشته باشد */
     private fun altsOf(token: String): Set<String> {
         val alts = LinkedHashSet<String>()
@@ -263,26 +339,60 @@ object WebSearch {
         }
     }
 
-    /** چه بخشی از واژه‌های عبارت کاربر (با هم‌معنی‌ها) در متن دیده می‌شود: عددی بین ۰ و ۱ */
+    /** آیا دو واژه حداکثر یک حرف (کم، زیاد یا عوض) با هم فرق دارند؟ برای غلط املایی */
+    private fun within1(a: String, b: String): Boolean {
+        if (Math.abs(a.length - b.length) > 1) return false
+        var i = 0
+        var j = 0
+        var edits = 0
+        while (i < a.length && j < b.length) {
+            if (a[i] == b[j]) { i++; j++; continue }
+            edits++
+            if (edits > 1) return false
+            when {
+                a.length > b.length -> i++
+                a.length < b.length -> j++
+                else -> { i++; j++ }
+            }
+        }
+        edits += (a.length - i) + (b.length - j)
+        return edits <= 1
+    }
+
+    /** چه بخشی از واژه‌های عبارت کاربر (با هم‌معنی‌ها و غلط املایی) در متن دیده می‌شود: عددی بین ۰ و ۱ */
     private fun relevance(tokens: List<String>, text: String): Double {
         if (tokens.isEmpty()) return 0.0
         val spaced = fold(text)
         val compact = spaced.replace(" ", "")
-        var hit = 0
-        for (t in tokens) if (altsOf(t).any { matches(spaced, compact, it) }) hit++
-        return hit.toDouble() / tokens.size
+        val words by lazy { spaced.split(' ') }
+        var hit = 0.0
+        for (t in tokens) {
+            if (altsOf(t).any { matches(spaced, compact, it) }) hit += 1.0
+            else if (t.length >= 5 && !t.all { it in '0'..'9' } && words.any { within1(it, t) }) hit += 0.6
+        }
+        return hit / tokens.size
     }
 
-    /** نتیجه‌هایی که به عبارت کاربر نزدیک‌ترند اول می‌آیند؛ اگر پاسخ هم داشته باشند کمی بالاتر می‌روند */
-    private fun rank(list: List<WebResult>, query: String): List<WebResult> {
-        val tokens = queryTokens(query)
-        return list
-            .map { r ->
-                val text = r.title + " " + (try { URLDecoder.decode(r.url, "UTF-8") } catch (e: Exception) { r.url })
-                Pair(r, relevance(tokens, text) + (if (hasAnswer(r)) 0.3 else 0.0))
-            }
-            .sortedByDescending { it.second }
-            .map { it.first }
+    /**
+     * رتبه‌بندی مثل موتور جستجو: نزدیکی عنوان و آدرس به عبارت، نزدیکی چکیده، عبارت دقیق، داشتن پاسخ.
+     * عملگرها: site: فقط همان سایت، -کلمه حذف نتیجه‌هایی که آن کلمه را دارند.
+     */
+    private fun rank(list: List<WebResult>, pq: ParsedQuery): List<WebResult> {
+        val scored = ArrayList<Pair<WebResult, Double>>()
+        for (r in list) {
+            if (pq.site != null && !r.host.lowercase().contains(pq.site)) continue
+            val urlText = try { URLDecoder.decode(r.url, "UTF-8") } catch (e: Exception) { r.url }
+            val whole = fold(r.title + " " + urlText + " " + r.snippet)
+            val wholeCompact = whole.replace(" ", "")
+            if (pq.excluded.any { wholeCompact.contains(it.replace(" ", "")) }) continue
+            var score = relevance(pq.tokens, r.title + " " + urlText) * 0.55 +
+                relevance(pq.tokens, r.snippet) * 0.2 +
+                relevance(pq.tokens, r.title) * 0.25
+            for (p in pq.phrases) if (wholeCompact.contains(p.replace(" ", ""))) score += 0.5
+            if (hasAnswer(r)) score += 0.25
+            scored.add(Pair(r, score))
+        }
+        return scored.sortedByDescending { it.second }.map { it.first }
     }
 
     /** یک واژه را به شکل «(الف OR ب OR ج)» درمی‌آورد؛ اگر هم‌معنی نداشت خودش برمی‌گردد */
@@ -314,10 +424,14 @@ object WebSearch {
         val out = LinkedHashSet<String>()
         if (base.isEmpty()) return emptyList()
         out.add(base)
+        // عملگرهای کاربر (نقل‌قول، منفی، site:) دست‌نخورده می‌ماند؛ فقط رقم لاتین امتحان می‌شود
+        if (parseQuery(base).advanced) {
+            out.add(toAsciiDigits(base))
+            return out.toList().take(3)
+        }
         val tokens = base.split(' ').filter { it.isNotEmpty() }
         // شکل «یا»: سوال یا سوالات یا آزمون، پاسخ یا جواب، هشتم یا ۸ ...
-        val orQuery = tokens.joinToString(" ") { orForm(it) }
-        out.add(orQuery)
+        out.add(tokens.joinToString(" ") { orForm(it) })
         // رقم لاتین به‌جای فارسی (و برعکس)
         out.add(toAsciiDigits(base))
         // نیم‌فاصله به‌جای فاصله
@@ -331,43 +445,92 @@ object WebSearch {
         return out.toList().take(5)
     }
 
-    private fun fetchEngine(url: String, answered: AtomicBoolean, parse: (String) -> List<WebResult>): List<WebResult>? {
-        val html = (try { fetchHtml(url) } catch (e: Exception) { null }) ?: return null
+    private fun fetchEngine(
+        url: String,
+        answered: AtomicBoolean,
+        extra: Map<String, String> = emptyMap(),
+        parse: (String) -> List<WebResult>
+    ): List<WebResult>? {
+        val html = (try { fetchHtml(url, extra = extra) } catch (e: Exception) { null }) ?: return null
         answered.set(true)
         return try { parse(html) } catch (e: Exception) { null }
     }
 
+    private const val LYNX_UA = "Lynx/2.9.0 libwww-FM/2.14 SSL-MM/1.4.1"
+
     /**
-     * جستجو در کل اینترنت؛ فقط فایل‌های PDF (قابل دانلود) برمی‌گردند، حداکثر ۲۰ تا.
-     * عبارت به چند شکل (املای دیگر، رقم لاتین، هم‌معنی‌ها) و در دو موتور جستجو هم‌زمان امتحان می‌شود
-     * و نتیجه‌ها بر اساس نزدیکی به عبارت کاربر مرتب می‌شوند.
+     * جستجو در کل اینترنت؛ فقط فایل‌های PDF (قابل دانلود) برمی‌گردند.
+     * عبارت به چند شکل (املای دیگر، رقم لاتین، هم‌معنی‌ها) و در سه موتور جستجو (Bing، گوگل، DuckDuckGo) هم‌زمان
+     * امتحان می‌شود و نتیجه‌ها (همراه چکیده) بر اساس نزدیکی به عبارت کاربر مرتب می‌شوند.
+     * page از ۰ شروع می‌شود؛ برای «نتایج بیشتر» ۱، ۲، ... داده شود.
      * null یعنی هیچ موتوری در دسترس نبود (مثلاً اینترنت قطع است).
      */
-    fun searchPdfs(query: String): List<WebResult>? {
+    fun searchPdfs(query: String, page: Int = 0): List<WebResult>? {
         val variants = buildVariants(query)
         if (variants.isEmpty()) return emptyList()
+        val pq = parseQuery(query)
         val answered = AtomicBoolean(false)
         val tasks = ArrayList<Callable<List<WebResult>?>>()
         variants.forEachIndexed { i, v ->
             val enc = URLEncoder.encode("$v filetype:pdf", "UTF-8")
-            // DuckDuckGo با درخواست‌های زیاد پشت‌سرهم مسدود می‌کند؛ فقط برای دو شکل اول
-            if (i < 2) tasks.add(Callable<List<WebResult>?> { fetchEngine("https://html.duckduckgo.com/html/?q=$enc", answered) { parseDuckDuckGo(it) } })
-            tasks.add(Callable<List<WebResult>?> { fetchEngine("https://www.bing.com/search?q=$enc&setlang=fa&count=30", answered) { parseBing(it) } })
+            // موتورهایی که با درخواست‌های زیاد مسدود می‌کنند فقط برای دو شکل اول (و گوگل فقط شکل اول در صفحه‌های بعد)
+            if (i < 2 && (page == 0 || i == 0)) {
+                val off = page * 30
+                tasks.add(Callable<List<WebResult>?> {
+                    fetchEngine("https://html.duckduckgo.com/html/?q=$enc&s=$off&dc=${off + 1}", answered) { parseDuckDuckGo(it) }
+                })
+                tasks.add(Callable<List<WebResult>?> {
+                    fetchEngine(
+                        "https://www.google.com/search?q=$enc&num=30&start=$off&hl=fa&gbv=1", answered,
+                        mapOf("User-Agent" to LYNX_UA)
+                    ) { parseGoogle(it) }
+                })
+            }
+            if (page == 0 || i == 0) {
+                tasks.add(Callable<List<WebResult>?> {
+                    fetchEngine("https://www.bing.com/search?q=$enc&setlang=fa&count=30&first=${page * 30 + 1}", answered) { parseBing(it) }
+                })
+            }
         }
         val found = LinkedHashMap<String, WebResult>()
-        val pool = Executors.newFixedThreadPool(4)
+        val pool = Executors.newFixedThreadPool(5)
         try {
             val futures = pool.invokeAll(tasks, 40, TimeUnit.SECONDS)
             for (f in futures) {
                 if (f.isCancelled) continue
                 val list = (try { f.get() } catch (e: Exception) { null }) ?: continue
-                for (r in list) if (r.isPdf) found.putIfAbsent(r.url.substringBefore('#'), r)
+                for (r in list) {
+                    if (!r.isPdf) continue
+                    val key = r.url.substringBefore('#')
+                    val old = found[key]
+                    // اگر یک موتور چکیده نداشت و موتور دیگر داشت، نسخهٔ چکیده‌دار نگه داشته می‌شود
+                    if (old == null || (old.snippet.isBlank() && r.snippet.isNotBlank())) found[key] = r
+                }
             }
         } finally {
             pool.shutdownNow()
         }
         if (!answered.get()) return null
-        return rank(found.values.toList(), query).take(MAX_RESULTS)
+        return rank(found.values.toList(), pq).take(MAX_RESULTS)
+    }
+
+    /** پیشنهادهای حین نوشتن (مثل گوگل)؛ اگر اینترنت نبود یا چیزی پیدا نشد فهرست خالی است */
+    fun suggest(query: String): List<String> {
+        val t = cleanQuery(query)
+        if (t.length < 2) return emptyList()
+        return try {
+            val url = "https://suggestqueries.google.com/complete/search?client=firefox&hl=fa&q=" + URLEncoder.encode(t, "UTF-8")
+            val body = fetchHtml(url, 200_000) ?: return emptyList()
+            val list = org.json.JSONArray(body).getJSONArray(1)
+            val out = ArrayList<String>()
+            for (i in 0 until minOf(list.length(), 7)) {
+                val s = list.optString(i).trim()
+                if (s.isNotEmpty() && !s.equals(t, ignoreCase = true)) out.add(s)
+            }
+            out
+        } catch (e: Exception) {
+            emptyList()
+        }
     }
 
     /** دریافت PDF در فایل dest؛ اگر فایل PDF نباشد خطا می‌دهد */
@@ -444,7 +607,7 @@ object WebSearch {
      * تاریخ (از سرور)، حجم و تعداد برگه‌های یک PDF را درمی‌آورد. برای شمردن برگه‌ها فایل (تا ۱۰ مگابایت)
      * در cache ذخیره می‌شود. check بین خواندن‌ها صدا زده می‌شود تا بشود کار را لغو کرد.
      */
-    fun fetchMeta(url: String, cache: File, check: () -> Unit = {}): PdfMeta {
+    private fun fetchMetaFull(url: String, cache: File, check: () -> Unit = {}): PdfMeta {
         val c = connect(url)
         val part = File(cache.parentFile, cache.name + ".part")
         try {
@@ -604,4 +767,221 @@ object WebSearch {
         }
         return names
     }
+
+    // ------------------------------------------------------------------
+    // پیش‌نمایش ۳ صفحهٔ اول بدون دانلود کل فایل
+    // ------------------------------------------------------------------
+
+    /** حداکثر تعداد صفحه‌ای که در پیش‌نمایش نشان داده می‌شود؛ برای دیدن بقیه باید فایل کامل دانلود شود */
+    const val PREVIEW_PAGES = 3
+
+    /** فایلِ بازشده برای پیش‌نمایش؛ صفحه‌ها فقط وقتی لازم شوند از اینترنت خوانده می‌شوند */
+    class PdfPreview internal constructor(
+        private val pfd: ParcelFileDescriptor,
+        private val renderer: PdfRenderer,
+        private val thread: HandlerThread?,
+        val pageCount: Int
+    ) {
+        private var closed = false
+
+        @Synchronized
+        fun render(page: Int, width: Int): Bitmap? {
+            if (closed || page < 1 || page > pageCount) return null
+            return try { renderPage(renderer, page - 1, width) } catch (e: Throwable) { null }
+        }
+
+        @Synchronized
+        fun close() {
+            if (closed) return
+            closed = true
+            try { renderer.close() } catch (e: Throwable) { }
+            try { pfd.close() } catch (e: Throwable) { }
+            thread?.quitSafely()
+        }
+    }
+
+    /** سرور می‌گوید تکه‌تکه دادن (Range) را پشتیبانی می‌کند؟ اگر بله، حجم و مشخصات فایل برمی‌گردد */
+    internal fun openRemote(url: String): RemoteFileReader? {
+        val c = connect(url, mapOf("Range" to "bytes=0-0"))
+        try {
+            if (c.responseCode != 206) return null
+            val total = c.getHeaderField("Content-Range")?.substringAfter('/')?.trim()?.toLongOrNull() ?: return null
+            if (total <= 4L) return null
+            val first = c.inputStream.use { it.read() }
+            if (first != 0x25) return null
+            return RemoteFileReader(c.url.toString(), total, c.lastModified)
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun localPreview(f: File): PdfPreview? = try {
+        val pfd = ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)
+        try {
+            val r = PdfRenderer(pfd)
+            PdfPreview(pfd, r, null, r.pageCount)
+        } catch (e: Throwable) {
+            pfd.close()
+            null
+        }
+    } catch (e: Throwable) {
+        null
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+    private fun remotePreview(context: Context, rf: RemoteFileReader): PdfPreview? {
+        val ht = HandlerThread("pdf-proxy").also { it.start() }
+        return try {
+            val sm = context.getSystemService(Context.STORAGE_SERVICE) as StorageManager
+            val pfd = sm.openProxyFileDescriptor(ParcelFileDescriptor.MODE_READ_ONLY, RemoteCallback(rf), Handler(ht.looper))
+            try {
+                val r = PdfRenderer(pfd)
+                PdfPreview(pfd, r, ht, r.pageCount)
+            } catch (e: Throwable) {
+                pfd.close()
+                throw e
+            }
+        } catch (e: Throwable) {
+            ht.quitSafely()
+            null
+        }
+    }
+
+    /**
+     * فایل را برای پیش‌نمایش باز می‌کند. اگر سرور اجازه بدهد فقط تکه‌های لازم (برای ۳ صفحهٔ اول) خوانده می‌شود؛
+     * وگرنه فایل در cache دانلود می‌شود. در هر دو حالت فقط PREVIEW_PAGES صفحهٔ اول نشان داده می‌شود.
+     * null یعنی فایل باز نشد.
+     */
+    fun openPreview(context: Context, url: String, cache: File, check: () -> Unit = {}): PdfPreview? {
+        if (cache.exists() && cache.length() > 0L) localPreview(cache)?.let { return it }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                check()
+                val rf = openRemote(url)
+                if (rf != null) remotePreview(context, rf)?.let { return it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // به روش دانلود می‌رویم
+            }
+        }
+        return try {
+            check()
+            downloadPdf(url, cache, check = check)
+            localPreview(cache)
+        } catch (e: CancellationException) {
+            cache.delete()
+            throw e
+        } catch (e: Exception) {
+            cache.delete()
+            null
+        }
+    }
+
+    /** مشخصات فایل: اگر سرور Range بدهد بدون دانلود کامل (حتی برای فایل‌های بزرگ)، وگرنه با دانلود تا ۱۰ مگابایت */
+    fun fetchMeta(context: Context, url: String, cache: File, check: () -> Unit = {}): PdfMeta {
+        check()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val rf = try { openRemote(url) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            if (rf != null) {
+                check()
+                val pages = try {
+                    remotePreview(context, rf)?.let { p -> try { p.pageCount } finally { p.close() } } ?: 0
+                } catch (e: Throwable) { 0 }
+                val created = try { remoteCreationMillis(rf) } catch (e: Exception) { 0L }
+                return PdfMeta(
+                    lastModified = rf.lastModified, createdMillis = created, sizeBytes = rf.total,
+                    pages = pages, loaded = true, exists = true
+                )
+            }
+        }
+        return fetchMetaFull(url, cache, check)
+    }
+
+    private fun remoteCreationMillis(rf: RemoteFileReader): Long {
+        val chunk = minOf(rf.total, 64L * 1024).toInt()
+        val head = rf.readBytes(0L, chunk)
+        val tail = rf.readBytes(rf.total - chunk, chunk)
+        val text = String(head, Charsets.ISO_8859_1) + "\n" + String(tail, Charsets.ISO_8859_1)
+        val m = Regex("""/CreationDate\s*\(\s*D:(\d{4})(\d{2})(\d{2})""").find(text)
+            ?: Regex("""/ModDate\s*\(\s*D:(\d{4})(\d{2})(\d{2})""").find(text)
+            ?: return 0L
+        val y = m.groupValues[1].toInt()
+        val mo = m.groupValues[2].toInt()
+        val d = m.groupValues[3].toInt()
+        if (y !in 1995..2100 || mo !in 1..12 || d !in 1..31) return 0L
+        return Calendar.getInstance().apply { clear(); set(y, mo - 1, d) }.timeInMillis
+    }
+}
+
+/** خواندن تکه‌ای (Range) از یک PDF روی اینترنت؛ تکه‌های خوانده‌شده در حافظه نگه داشته می‌شوند */
+internal class RemoteFileReader(val finalUrl: String, val total: Long, val lastModified: Long) {
+    private val blockSize = 256 * 1024
+    private val cache = object : LinkedHashMap<Long, ByteArray>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, ByteArray>?): Boolean = this.size > 40
+    }
+
+    @Synchronized
+    private fun block(i: Long): ByteArray {
+        cache[i]?.let { return it }
+        val start = i * blockSize
+        val end = minOf(start + blockSize, total) - 1
+        var last: Exception? = null
+        for (attempt in 0 until 2) {
+            try {
+                val c = WebSearch.connect(finalUrl, mapOf("Range" to "bytes=$start-$end"))
+                try {
+                    if (c.responseCode != 206) throw IOException("range")
+                    val bytes = c.inputStream.use { it.readBytes() }
+                    cache[i] = bytes
+                    return bytes
+                } finally {
+                    c.disconnect()
+                }
+            } catch (e: Exception) {
+                last = e
+            }
+        }
+        throw last ?: IOException("range")
+    }
+
+    /** از offset تا size بایت می‌خواند و در dst می‌ریزد؛ تعداد خوانده‌شده برمی‌گردد (۰ یعنی پایان فایل) */
+    fun read(offset: Long, size: Int, dst: ByteArray): Int {
+        var done = 0
+        var pos = offset
+        while (done < size && pos < total) {
+            val bi = pos / blockSize
+            val b = block(bi)
+            val bo = (pos - bi * blockSize).toInt()
+            val n = minOf(b.size - bo, size - done)
+            if (n <= 0) break
+            System.arraycopy(b, bo, dst, done, n)
+            done += n
+            pos += n
+        }
+        return done
+    }
+
+    fun readBytes(offset: Long, len: Int): ByteArray {
+        val out = ByteArray(len)
+        val n = read(offset, len, out)
+        return if (n == len) out else out.copyOf(n)
+    }
+}
+
+/** پلی میان PdfRenderer و اینترنت: هر وقت PdfRenderer بخشی از فایل را خواست، همان بخش را می‌گیرد */
+@androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+private class RemoteCallback(private val rf: RemoteFileReader) : android.os.ProxyFileDescriptorCallback() {
+    @Throws(android.system.ErrnoException::class)
+    override fun onGetSize(): Long = rf.total
+
+    @Throws(android.system.ErrnoException::class)
+    override fun onRead(offset: Long, size: Int, data: ByteArray): Int =
+        try {
+            rf.read(offset, size, data)
+        } catch (e: Exception) {
+            throw android.system.ErrnoException("onRead", android.system.OsConstants.EIO)
+        }
+
+    override fun onRelease() {}
 }

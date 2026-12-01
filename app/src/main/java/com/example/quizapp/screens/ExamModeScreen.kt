@@ -35,7 +35,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -53,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -139,8 +139,19 @@ fun ExamModeScreen(
         if (limitMin > 0) ((startedAt + limitMs - nowMs) / 1000).coerceAtLeast(0L) else -1L
     val timeUp = limitMin > 0 && remainingSec == 0L && !finished
 
+    val focusManager = LocalFocusManager.current
     fun finishNow() {
-        marks.putAll(SessionLogic.finalizeMarks(questions, answers.toMap(), marks.toMap()))
+        if (finished) return
+        // کیبورد بسته می‌شود و پنجره‌های باز پایان/خروج بسته می‌شوند تا صفحهٔ نتیجه بدون مزاحمت باز شود
+        try { focusManager.clearFocus(force = true) } catch (e: Exception) { }
+        askFinish = false
+        askLeave = false
+        try {
+            marks.putAll(SessionLogic.finalizeMarks(questions, answers.toMap(), marks.toMap()))
+        } catch (e: Exception) {
+            // خطا در تصحیح خودکار نباید جلوی پایان آزمون را بگیرد؛ سوال‌های تصحیح‌نشده «نادرست» حساب می‌شوند
+            for (i in 0 until total) if (!marks.containsKey(i)) marks[i] = false
+        }
         val end = System.currentTimeMillis()
         finishedAt = if (limitMin > 0) minOf(end, startedAt + limitMs) else end
         finished = true
@@ -367,10 +378,7 @@ fun ExamModeScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    askFinish = false
-                    finishNow()
-                }) { Text("بله، پایان") }
+                TextButton(onClick = { finishNow() }) { Text("بله، پایان") }
             },
             dismissButton = { TextButton(onClick = { askFinish = false }) { Text("ادامهٔ امتحان") } }
         )

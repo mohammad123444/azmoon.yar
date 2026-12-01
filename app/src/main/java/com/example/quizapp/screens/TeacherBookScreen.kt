@@ -24,7 +24,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,7 +55,6 @@ fun TeacherBookScreen(
     val chapters = book?.allChapters ?: emptyList()
     val unsorted = book?.unsortedExams ?: emptyList()
 
-    var newChapter by remember { mutableStateOf("") }
     var renameTarget by remember { mutableStateOf<String?>(null) }
     var renameText by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<String?>(null) }
@@ -76,39 +74,20 @@ fun TeacherBookScreen(
             onEdit = { renameBookOpen = true }
         )
 
-        SectionLabel("فصل جدید")
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                OutlinedTextField(
-                    value = newChapter,
-                    onValueChange = { newChapter = it },
-                    label = { Text("نام فصل (مثلاً فصل ۱)") },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        val name = newChapter.trim()
-                        if (name in chapters) {
-                            Toast.makeText(context, "این فصل قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
-                        } else {
-                            onBooksChange(ExamStore.addChapter(books, bookName, name))
-                            newChapter = ""
-                        }
-                    },
-                    enabled = newChapter.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                ) { Text("➕ افزودن فصل", fontSize = 16.sp) }
+        CompactAddBox(
+            buttonLabel = "افزودن فصل",
+            fieldLabel = "نام فصل (مثلاً فصل ۱)",
+            onSubmit = { name ->
+                if (name in chapters) {
+                    Toast.makeText(context, "این فصل قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
+                    false
+                } else {
+                    onBooksChange(ExamStore.addChapter(books, bookName, name))
+                    true
+                }
             }
-        }
+        )
+        Spacer(Modifier.height(8.dp))
 
         SectionLabel("فصل‌ها", chapters.size)
         if (chapters.isEmpty() && unsorted.isEmpty()) {
