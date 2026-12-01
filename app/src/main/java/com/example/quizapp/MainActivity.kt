@@ -787,7 +787,7 @@ fun AppRoot(
                             finishImport(importing)
                         },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) { Text("جایگزین کردن (آزمون قبلی پاک می‌شود)") }
+                    ) { Text("جایگزین کردن") }
                     TextButton(
                         onClick = { cancelImport() },
                         modifier = Modifier.fillMaxWidth()

@@ -190,16 +190,12 @@ object OnlineApi {
         return if (base.startsWith("https://")) "$base?c=$code" else "azmoon://exam?c=$code"
     }
 
-    /** پیام کوتاهِ ارسال: توضیح کوتاه + لینک (+ کد) */
-    fun shareMessage(title: String, count: Int, timeLimitMin: Int, link: String, code: String? = null): String {
+    /** پیام کوتاهِ ارسال: یک خط توضیح + لینک کوتاه + یک خط راهنما */
+    fun shareMessage(title: String, count: Int, timeLimitMin: Int, link: String): String {
         val sb = StringBuilder("📝 آزمون «$title»")
-        val extra = ArrayList<String>()
-        if (count > 0) extra.add("$count سوال")
-        if (timeLimitMin > 0) extra.add("$timeLimitMin دقیقه")
-        if (extra.isNotEmpty()) sb.append(" (").append(extra.joinToString("، ")).append(")")
-        sb.append("\n\n👇 برای دریافت، روی لینک بزنید (برنامهٔ آزمون‌یار باید نصب باشد):\n").append(link)
-        if (code != null) sb.append("\n\n🔢 کد آزمون: ").append(code)
-        sb.append("\n\nاگر لینک باز نشد: آن را کپی کنید و در آزمون‌یار ← 📥 دریافت آزمون ← «🔗 لینک آزمون» بچسبانید.")
+        if (count > 0) sb.append(" (").append(count).append(" سوال)")
+        sb.append("\n👇 برای دریافت لمس کنید:\n").append(link)
+        sb.append("\n(باز نشد؟ لینک را کپی کنید ← آزمون‌یار ← دریافت آزمون ← لینک آزمون)")
         return sb.toString()
     }
 

@@ -97,6 +97,7 @@ fun ImportScreen(
     var onlineBusy by remember { mutableStateOf(false) }
     var linkText by remember { mutableStateOf("") }
     var linkMsg by remember { mutableStateOf<String?>(null) }
+    var linkOpen by rememberSaveable { mutableStateOf(false) }
 
     // دریافت آزمون آنلاین با کد (دانش‌آموز بدون ورود)
     fun fetchOnline(raw: String) {
@@ -221,7 +222,14 @@ fun ImportScreen(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
-                Text("🔗 لینک آزمون", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { linkOpen = !linkOpen },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("🔗 لینک آزمون", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(if (linkOpen) "⌃" else "⌄", fontSize = 22.sp)
+                }
+                if (linkOpen) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "اگر با لمس لینک، آزمون در برنامه باز نشد، لینک را کپی کنید و اینجا بچسبانید.",
@@ -251,6 +259,7 @@ fun ImportScreen(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
                 ) { Text("دریافت آزمون از لینک", fontSize = 16.sp) }
+                }
             }
         }
         Spacer(Modifier.height(10.dp))

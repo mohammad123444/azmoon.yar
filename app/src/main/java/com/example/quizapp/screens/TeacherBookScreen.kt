@@ -73,7 +73,6 @@ fun TeacherBookScreen(
             title = bookName,
             crumb = "مدیریت ‹ کتاب",
             onBack = onBack,
-            onEdit = { renameBookOpen = true },
             trailing = { if (!addOpen) CompactAddButton("افزودن فصل") { addOpen = true } }
         )
         if (addOpen) {

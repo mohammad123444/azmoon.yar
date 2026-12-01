@@ -7,6 +7,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// نام فایل خروجی: AzmoonYar-debug.apk
+base {
+    archivesName.set("AzmoonYar")
+}
+
 android {
     namespace = "com.example.quizapp"
     compileSdk = 34

@@ -120,8 +120,8 @@ fun LibraryScreen(
     LoadMetas(search.results, search.metas)
 
     val yearOf = { t: LibSaved -> if (t.year.isNotEmpty()) t.year else LibraryYears.of("", t.title, "") }
-    // همهٔ پایه‌ها (۱ تا ۱۲ و دانشگاه) همیشه قابل انتخاب‌اند، حتی اگر هنوز کتابی ندارند
-    val years = LibraryYears.all(saved.map(yearOf))
+    // فقط پایه‌هایی که کتاب دارند دیده می‌شوند، به ترتیب پایه (سوم، پنجم، هفتم، ...)
+    val years = LibraryYears.sorted(saved.map(yearOf))
     val chosen = year?.takeIf { it in years }
 
     fun doSearch() {
@@ -294,7 +294,13 @@ fun LibraryScreen(
         }
         Spacer(Modifier.height(8.dp))
 
-        if (chosen == null) {
+        if (chosen == null && years.isEmpty()) {
+            Text(
+                "هنوز کتابی ذخیره نشده است. با «افزودن کتاب» یا «جستجوی کتاب» شروع کنید؛ پایهٔ هر کتاب خودکار اینجا پیدا می‌شود.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.sp
+            )
+        } else if (chosen == null) {
             Text("انتخاب پایهٔ تحصیلی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(2.dp))
             Text("دوره را باز کنید و پایه را انتخاب کنید.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)

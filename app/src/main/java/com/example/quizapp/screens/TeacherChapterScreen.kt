@@ -72,9 +72,7 @@ fun TeacherChapterScreen(
             title = if (chapter.isBlank()) "آزمون‌های بدون فصل" else chapter,
             crumb = "کتاب: $bookName",
             subtitle = "${exams.size} آزمون",
-            onBack = onBack,
-            onEdit = if (chapter.isBlank()) null else ({ renameChapterOpen = true }),
-            crumbEdit = { renameBookOpen = true }
+            onBack = onBack
         )
         Spacer(Modifier.height(12.dp))
 

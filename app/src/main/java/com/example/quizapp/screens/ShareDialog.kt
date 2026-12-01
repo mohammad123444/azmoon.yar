@@ -55,8 +55,7 @@ private fun launchShare(context: Context, file: File, mime: String, bookName: St
         putExtra(Intent.EXTRA_STREAM, uri)
         putExtra(
             Intent.EXTRA_TEXT,
-            "📚 $bookName\n📝 ${exam.title}\n\n" +
-                "فایل را در برنامهٔ آزمون‌یار باز کنید، یا در برنامه: «📥 دریافت آزمون» ← «📁 انتخاب فایل آزمون»."
+            "📝 ${exam.title}\nبا «باز کردن با آزمون‌یار» دریافت کنید."
         )
         clipData = ClipData.newRawUri("", uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -165,8 +164,6 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
 
-    val link = remember(bookName, exam) { if (exam.isFileExam) "" else ExamText.toShareLink(bookName, exam) }
-    val linkIsShort = !exam.isFileExam && link.length <= ExamText.MAX_SHARE_LINK_LENGTH
     // آزمون تستی + اتصال آنلاین + حساب معلم ← لینک خیلی کوتاه با کد
     val canPublish = remember(exam) { exam.isTest && OnlineApi.configured && OnlineApi.account(context) != null }
 
@@ -186,21 +183,17 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
                         "فایل‌های سوال و پاسخ داخل یک zip می‌روند و ممکن است حجیم باشد.\n" +
                             "دانش‌آموز فایل را باز می‌کند و «باز کردن با آزمون‌یار» را می‌زند؛ یا در برنامه: «دریافت آزمون ← فایل آزمون»."
                     } else {
-                        "با «ارسال لینک»، یک پیام کوتاه (توضیح + لینک) می‌رود که با لمس لینک در آزمون‌یار باز می‌شود.\n" +
-                            "اگر لینک باز نشد، دانش‌آموز آن را کپی می‌کند و در «دریافت آزمون ← لینک آزمون» می‌چسباند."
+                        if (canPublish) {
+                            "«ارسال لینک» یک پیام کوتاه با لینک می‌فرستد که با لمس در آزمون‌یار باز می‌شود."
+                        } else {
+                            "آزمون به‌صورت فایل ارسال می‌شود. گیرنده فایل را باز می‌کند و «باز کردن با آزمون‌یار» را می‌زند؛ یا در برنامه: «دریافت آزمون ← فایل آزمون».\n" +
+                                "(برای ارسال با لینک کوتاه، اتصال آنلاین و ورود به حساب معلم لازم است.)"
+                        }
                     },
                     fontSize = 13.sp,
                     color = Color.Gray,
                     lineHeight = 20.sp
                 )
-                if (!exam.isFileExam && !linkIsShort) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "این آزمون برای لینک بیش از حد بزرگ است، پس فقط ارسال فایل ممکن است.",
-                        fontSize = 12.sp,
-                        color = Color.Gray
-                    )
-                }
                 if (exam.isFileExam) {
                     Spacer(Modifier.height(8.dp))
                     TextButton(
@@ -231,7 +224,7 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
                 // ۱) ارسال پیام کوتاه: توضیح + لینک قابل لمس (پیامک، پیام‌رسان‌ها، ...)
-                if (!exam.isFileExam && (linkIsShort || canPublish)) {
+                if (canPublish) {
                     Button(
                         enabled = !busy,
                         onClick = {
@@ -248,14 +241,8 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
                                     }
                                 }
                                 busy = false
-                                val msg = when {
-                                    code != null -> OnlineApi.shareMessage(
-                                        exam.title, exam.questions.size, exam.timeLimitMin, OnlineApi.linkFor(code), code
-                                    )
-                                    linkIsShort -> OnlineApi.shareMessage(
-                                        exam.title, exam.questions.size, exam.timeLimitMin, link
-                                    )
-                                    else -> null
+                                val msg = code?.let {
+                                    OnlineApi.shareMessage(exam.title, exam.questions.size, exam.timeLimitMin, OnlineApi.linkFor(it))
                                 }
                                 if (msg != null) {
                                     shareTextMessage(context, msg, "ارسال آزمون")
@@ -301,7 +288,7 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
                             }
                         }
                     }
-                ) { Text("📎 ارسال به‌صورت فایل") }
+                ) { Text(if (canPublish) "📎 ارسال به‌صورت فایل" else "📤 ارسال") }
             }
         },
         dismissButton = {

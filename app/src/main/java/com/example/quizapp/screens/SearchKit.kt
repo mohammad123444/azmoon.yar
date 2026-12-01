@@ -284,15 +284,13 @@ fun SmartSearchBox(
         colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
     ) { Text(if (busy) "در حال جستجو..." else "جستجو", fontSize = 16.sp) }
 
-    if (query.isBlank()) {
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "نکته: عبارت دقیق را بین «\"\"» بگذارید، کلمهٔ ناخواسته را با «-» حذف کنید و سایت را با «site:» مشخص کنید. مثال: ریاضی هفتم \"فصل ۲\" -دانشگاه",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp,
-            lineHeight = 18.sp
-        )
-    }
+    Spacer(Modifier.height(6.dp))
+    Text(
+        "بدون فیلترشکن جستجو کنید",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontSize = 12.sp,
+        lineHeight = 18.sp
+    )
 }
 
 /** گزینهٔ کوچک و گرد (مرتب‌سازی، فیلتر، سابقه) */
