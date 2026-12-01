@@ -59,7 +59,6 @@ fun TeacherChapterScreen(
     var shareTarget by remember { mutableStateOf<Exam?>(null) }
     var deleteTarget by remember { mutableStateOf<Exam?>(null) }
     var moveTarget by remember { mutableStateOf<Exam?>(null) }
-    var moreFor by remember { mutableStateOf<String?>(null) }
     var renameBookOpen by remember { mutableStateOf(false) }
     var renameChapterOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -102,6 +101,7 @@ fun TeacherChapterScreen(
                         else if (exam.isTest) onEditTest(exam.key)
                         else onEdit(exam.key)
                     },
+                    collapsible = true,
                     footer = {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -118,9 +118,8 @@ fun TeacherChapterScreen(
                             } else {
                                 TextButton(onClick = { shareTarget = exam }) { Text("📤 ارسال") }
                             }
-                            TextButton(onClick = { moreFor = if (moreFor == exam.key) null else exam.key }) { Text("⋯ بیشتر") }
                         }
-                        if (moreFor == exam.key) {
+                        run {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,

@@ -1,6 +1,7 @@
 package com.example.quizapp.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -157,33 +158,31 @@ fun LibraryScreen(
         val chosen = year?.takeIf { it in years || years.isEmpty() }
 
         if (chosen == null && years.isNotEmpty()) {
-            // اول سال تحصیلی پرسیده می‌شود؛ بعد کتاب‌های همان سال می‌آید
-            Text("کدام سال تحصیلی؟", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text("پایه‌تان را انتخاب کنید تا کتاب‌های همان سال نشان داده شود.", color = Color.Gray, fontSize = 13.sp)
-            Spacer(Modifier.height(10.dp))
-            years.forEach { y ->
-                val n = catalog.count { it.year == y } + orphans.count { yearOfOrphan(it) == y }
-                YearCard(
-                    label = if (y == LibraryYears.OTHER) y else "پایهٔ $y",
-                    count = n,
-                    onClick = { onYearChange(y) }
-                )
+            // اول سال تحصیلی پرسیده می‌شود؛ بعد کتاب‌های همان سال می‌آید (دسته‌بندی بر اساس دوره)
+            Text("انتخاب پایهٔ تحصیلی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(2.dp))
+            Text("کتاب‌های همان پایه نشان داده می‌شود.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            val levels = listOf(LibraryYears.LEVEL_PRIMARY, LibraryYears.LEVEL_MIDDLE, LibraryYears.LEVEL_HIGH, LibraryYears.OTHER)
+            levels.forEach { level ->
+                val inLevel = years.filter { LibraryYears.level(it) == level }
+                if (inLevel.isNotEmpty()) {
+                    SectionLabel(if (level == LibraryYears.OTHER) "سایر" else level, inLevel.sumOf { y ->
+                        catalog.count { it.year == y } + orphans.count { yearOfOrphan(it) == y }
+                    })
+                    inLevel.forEach { y ->
+                        val n = catalog.count { it.year == y } + orphans.count { yearOfOrphan(it) == y }
+                        YearCard(
+                            year = y,
+                            count = n,
+                            onClick = { onYearChange(y) }
+                        )
+                    }
+                }
             }
         } else {
             if (chosen != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        if (chosen == LibraryYears.OTHER) "سال تحصیلی: سایر" else "سال تحصیلی: $chosen",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedButton(onClick = { onYearChange(null) }) { Text("🔄 تغییر سال") }
-                }
+                YearHeader(year = chosen, onChange = { onYearChange(null) })
+                Spacer(Modifier.height(8.dp))
             }
 
             // کتاب‌های فهرست (+ وضعیت دانلود)
@@ -230,22 +229,89 @@ fun LibraryScreen(
     }
 }
 
+/** کارت پایه: نشان شمارهٔ پایه، نام پایه و تعداد کتاب */
 @Composable
-private fun YearCard(label: String, count: Int, onClick: () -> Unit) {
+private fun YearCard(year: String, count: Int, onClick: () -> Unit) {
+    val shape = MaterialTheme.shapes.medium
     Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(shape).clickable(onClick = onClick),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("🎓", fontSize = 22.sp)
+            YearBadge(year)
             Spacer(Modifier.width(12.dp))
-            Text(label, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-            Text("$count کتاب", color = Color.Gray, fontSize = 13.sp)
-            Spacer(Modifier.width(8.dp))
-            Text("‹", fontSize = 24.sp, color = MaterialTheme.colorScheme.outline)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    if (year == LibraryYears.OTHER) year else "پایهٔ $year",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text("$count کتاب", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            }
+            Text("‹", fontSize = 26.sp, color = MaterialTheme.colorScheme.outline)
+        }
+    }
+}
+
+/** نشان گرد با شمارهٔ پایه (برای «سایر» شکلک کتاب) */
+@Composable
+private fun YearBadge(year: String, size: Int = 44) {
+    val n = LibraryYears.number(year)
+    Box(
+        modifier = Modifier
+            .size(size.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            if (n != null) faDigits(n) else "📚",
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            fontWeight = FontWeight.Bold,
+            fontSize = if (n != null) (size * 0.42f).sp else (size * 0.5f).sp
+        )
+    }
+}
+
+private fun faDigits(n: Int): String =
+    n.toString().map { if (it in '0'..'9') ('۰' + (it - '0')) else it }.joinToString("")
+
+/** سرتیتر پایهٔ انتخاب‌شده با دکمهٔ تغییر پایه */
+@Composable
+private fun YearHeader(year: String, onChange: () -> Unit) {
+    val shape = MaterialTheme.shapes.medium
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            YearBadge(year, size = 40)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    if (year == LibraryYears.OTHER) "سایر" else "پایهٔ $year",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                if (year != LibraryYears.OTHER) {
+                    Text(
+                        LibraryYears.level(year),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    )
+                }
+            }
+            OutlinedButton(onClick = onChange) { Text("تغییر پایه") }
         }
     }
 }

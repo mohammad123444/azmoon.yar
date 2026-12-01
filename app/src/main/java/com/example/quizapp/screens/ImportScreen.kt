@@ -166,10 +166,6 @@ fun ImportScreen(
         }
     }
 
-    val examPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        inspectPicked(uri)
-    }
-
     // بعد از انتخاب فایل، نتیجهٔ بررسی بالای صفحه دیده می‌شود
     LaunchedEffect(inspection) {
         if (inspection != null) scroll.animateScrollTo(0)
@@ -239,25 +235,7 @@ fun ImportScreen(
             Spacer(Modifier.height(10.dp))
         }
 
-        RouteCard(
-            title = "📁 فایل آزمون",
-            help = "فایل آزمونی با پسوند json که در آزمون‌یار ساخته شده و معلم فرستاده است.",
-            button = "انتخاب فایل آزمون",
-            enabled = !busy,
-            primary = true,
-            onClick = { examPicker.launch(arrayOf("*/*")) }
-        )
-        Spacer(Modifier.height(10.dp))
-
-        // هر دو راه همیشه دیده می‌شوند (تاشو نیست)
-        RouteCard(
-            title = "🔎 جست‌وجو در اینترنت",
-            help = "PDF آزمون را پیدا و دریافت کنید. فقط این راه اینترنت می‌خواهد.",
-            button = "جست‌وجوی آزمون",
-            enabled = !busy,
-            primary = false,
-            onClick = onOpenSearch
-        )
+        SearchCard(enabled = !busy, onClick = onOpenSearch)
         Spacer(Modifier.height(16.dp))
     }
 }
@@ -412,35 +390,42 @@ private fun NamePicker(
     }
 }
 
+/** جست‌وجو در اینترنت: مثل «ساخت آزمون جدید» تاشو است (پیش‌فرض بسته) */
 @Composable
-private fun RouteCard(
-    title: String,
-    help: String,
-    button: String,
-    enabled: Boolean,
-    primary: Boolean,
-    onClick: () -> Unit
-) {
+private fun SearchCard(enabled: Boolean, onClick: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            TitleWithHelp(title = title, help = help, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(10.dp))
-            if (primary) {
-                Button(
-                    onClick = onClick,
-                    enabled = enabled,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                ) { Text(button, fontSize = 16.sp) }
-            } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { open = !open },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "🔎 جست‌وجو در اینترنت",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(if (open) "⌃" else "⌄", fontSize = 22.sp)
+            }
+            if (open) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "PDF آزمون را پیدا و دریافت کنید. فقط این راه اینترنت می‌خواهد.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp
+                )
+                Spacer(Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = onClick,
                     enabled = enabled,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                ) { Text(button, fontSize = 16.sp) }
+                ) { Text("جست‌وجوی آزمون", fontSize = 16.sp) }
             }
         }
     }

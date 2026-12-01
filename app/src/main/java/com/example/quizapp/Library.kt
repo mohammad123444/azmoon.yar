@@ -238,6 +238,21 @@ object LibraryYears {
         return guess(title) ?: guess(desc) ?: OTHER
     }
 
+    /** شمارهٔ پایه (۱ تا ۱۲)؛ برای پایه‌های ناشناخته null */
+    fun number(year: String): Int? = ORDER.indexOf(year).takeIf { it >= 0 }?.plus(1)
+
+    /** دوره‌های تحصیلی برای دسته‌بندی صفحهٔ انتخاب پایه */
+    const val LEVEL_PRIMARY = "دورهٔ ابتدایی"
+    const val LEVEL_MIDDLE = "متوسطهٔ اول"
+    const val LEVEL_HIGH = "متوسطهٔ دوم"
+
+    fun level(year: String): String = when (number(year)) {
+        in 1..6 -> LEVEL_PRIMARY
+        in 7..9 -> LEVEL_MIDDLE
+        in 10..12 -> LEVEL_HIGH
+        else -> OTHER
+    }
+
     /** پایه‌های موجود به ترتیب (پایه‌های ناشناخته بعد از آن‌ها و «سایر» آخر) */
     fun sorted(years: Collection<String>): List<String> {
         val set = years.toSet()
