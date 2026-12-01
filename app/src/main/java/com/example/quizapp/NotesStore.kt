@@ -1,27 +1,66 @@
 package com.example.quizapp
 
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** یک خط از خلاصهٔ نکته‌ها: عنوان یا نکته */
 data class NoteLine(val heading: Boolean, val text: String)
 
+/** یک مرور درس: عنوان (مثلاً «مرور کل فصل») و متن خلاصهٔ نکته‌ها */
+data class Review(val title: String, val text: String)
+
 /**
- * خلاصهٔ نکته‌های هر فصل (متنی که از پیام «خلاصهٔ نکته‌ها» گرفته و چسبانده می‌شود).
+ * مرور درس‌های هر فصل (یک یا چند مورد؛ هر کدام عنوان و متنِ خلاصهٔ نکته‌ها دارد).
  * روی گوشی و جدا از آزمون‌ها نگه داشته می‌شود؛ کلید = نام کتاب + نام فصل.
+ * نسخه‌های قبلی فقط یک خلاصه برای هر فصل داشتند؛ آن خلاصه خودکار به‌عنوان اولین مرور درس خوانده می‌شود.
  */
 object NotesStore {
     private const val PREFS = "chapter_notes"
 
     private fun key(book: String, chapter: String) = book + "\u0001" + chapter
+    private fun listKey(book: String, chapter: String) = book + "\u0002" + chapter
 
-    fun get(context: Context, book: String, chapter: String): String =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key(book, chapter), "") ?: ""
+    /** مرور درس‌های یک فصل (فهرست خالی اگر چیزی ذخیره نشده باشد) */
+    fun reviews(context: Context, book: String, chapter: String): List<Review> {
+        val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = sp.getString(listKey(book, chapter), null)
+        if (raw != null) {
+            return try {
+                val arr = JSONArray(raw)
+                (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val text = o.optString("t").trim()
+                    if (text.isEmpty()) null else Review(o.optString("n").trim(), text)
+                }
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
+        // خلاصهٔ تک‌متنیِ نسخه‌های قبل
+        val legacy = (sp.getString(key(book, chapter), "") ?: "").trim()
+        return if (legacy.isEmpty()) emptyList() else listOf(Review("", legacy))
+    }
 
-    fun set(context: Context, book: String, chapter: String, text: String) {
+    /** کل فهرست مرور درس‌های فصل را جایگزین می‌کند (فهرست خالی = پاک کردن همه) */
+    fun saveReviews(context: Context, book: String, chapter: String, list: List<Review>) {
         val e = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-        val t = text.trim()
-        if (t.isEmpty()) e.remove(key(book, chapter)) else e.putString(key(book, chapter), t)
+        val clean = list.filter { it.text.isNotBlank() }
+        e.remove(key(book, chapter)) // خلاصهٔ قدیمی دیگر لازم نیست؛ در فهرست تازه آمده است
+        if (clean.isEmpty()) {
+            e.remove(listKey(book, chapter))
+        } else {
+            val arr = JSONArray()
+            clean.forEach { arr.put(JSONObject().put("n", it.title.trim()).put("t", it.text.trim())) }
+            e.putString(listKey(book, chapter), arr.toString())
+        }
         e.apply()
+    }
+
+    /** یک مرور درس تازه به آخر فهرست فصل اضافه می‌شود */
+    fun addReview(context: Context, book: String, chapter: String, title: String, text: String) {
+        if (text.isBlank()) return
+        saveReviews(context, book, chapter, reviews(context, book, chapter) + Review(title.trim(), text.trim()))
     }
 
     private val NUMBERING = Regex("^\\s*(?:[0-9۰-۹]+\\s*[.)\\-–:]|[-*•▪●])\\s*")

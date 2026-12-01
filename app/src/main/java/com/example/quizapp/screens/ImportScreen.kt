@@ -51,6 +51,7 @@ import com.example.quizapp.ExamText
 import com.example.quizapp.FileInspection
 import com.example.quizapp.FileInspector
 import com.example.quizapp.FileKind
+import com.example.quizapp.NotesStore
 import com.example.quizapp.OnlineApi
 import com.example.quizapp.OnlineException
 import com.example.quizapp.ResultCodec
@@ -284,11 +285,16 @@ private fun CreateExamCard(
     val chapters = book?.allChapters.orEmpty()
     val curBook = book?.name.orEmpty()
     val curChapter = selChapter.takeIf { it in chapters }.orEmpty()
+    // فرم «مرور درس» باز است؟ و شمار مرور درس‌های ذخیره‌شدهٔ همین فصل (برای نمایش در کارت)
+    var reviewOpen by rememberSaveable { mutableStateOf(false) }
+    var reviewCount by remember(curBook, curChapter) {
+        mutableStateOf(if (curChapter.isEmpty()) 0 else NotesStore.reviews(context, curBook, curChapter).size)
+    }
 
     FoldCard(
         icon = "✍️",
         title = "ساخت آزمون جدید",
-        desc = "کتاب و فصل را انتخاب کنید و آزمون بسازید",
+        desc = "کتاب و فصل را انتخاب کنید؛ آزمون یا مرور درس بسازید",
         startOpen = presetBook.isNotBlank(),
         highlight = true
     ) {
@@ -297,7 +303,7 @@ private fun CreateExamCard(
             selected = curBook,
             options = books.map { it.name },
             newLabel = "نام کتاب تازه (مثلاً عربی هفتم)",
-            onSelect = { selBook = it; selChapter = "" },
+            onSelect = { selBook = it; selChapter = ""; reviewOpen = false },
             onAdd = { name ->
                 if (books.any { it.name == name }) {
                     Toast.makeText(context, "این کتاب قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
@@ -305,6 +311,7 @@ private fun CreateExamCard(
                     onBooksChange(ExamStore.addBook(books, name))
                     selBook = name
                     selChapter = ""
+                    reviewOpen = false
                 }
             }
         )
@@ -315,13 +322,14 @@ private fun CreateExamCard(
                 selected = curChapter,
                 options = chapters,
                 newLabel = "نام فصل تازه (مثلاً فصل ۱)",
-                onSelect = { selChapter = it },
+                onSelect = { selChapter = it; reviewOpen = false },
                 onAdd = { name ->
                     if (name in chapters) {
                         Toast.makeText(context, "این فصل قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
                     } else {
                         onBooksChange(ExamStore.addChapter(books, curBook, name))
                         selChapter = name
+                        reviewOpen = false
                     }
                 }
             )
@@ -334,6 +342,40 @@ private fun CreateExamCard(
                 ActionCard("📝", "سوال‌ها و پاسخ‌ها یکجا", "سوال‌ها، پاسخ‌ها و تحلیل را بچسبانید", { onCreate(0, curBook, curChapter) })
                 ActionCard("☑️", "آزمون تستی (گزینه‌به‌گزینه)", "سوال با چهار گزینه و گزینهٔ درست", { onCreate(1, curBook, curChapter) })
                 ActionCard("📎", "آزمون از PDF یا عکس", "سوال‌ها را از فایل بگیرید", { onCreate(2, curBook, curChapter) })
+                ActionCard(
+                    "📚",
+                    "مرور درس (خلاصهٔ نکته‌ها)",
+                    if (reviewCount > 0) "${reviewCount.toString().map { if (it in '0'..'9') ('۰' + (it - '0')) else it }.joinToString("")} مرور درس در این فصل ذخیره شده؛ مورد تازه اضافه کنید"
+                    else "نکته‌های مهم فصل را برای مرور بگذارید (یک یا چند مورد)",
+                    { reviewOpen = !reviewOpen }
+                )
+                if (reviewOpen) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            ReviewEditor(
+                                initialTitle = "",
+                                initialText = "",
+                                defaultTitle = "مرور درس " + (reviewCount + 1).toString()
+                                    .map { if (it in '0'..'9') ('۰' + (it - '0')) else it }.joinToString(""),
+                                saveLabel = "ذخیرهٔ مرور درس",
+                                onSave = { t, x ->
+                                    NotesStore.addReview(context, curBook, curChapter, t, x)
+                                    reviewCount = NotesStore.reviews(context, curBook, curChapter).size
+                                    reviewOpen = false
+                                    Toast.makeText(
+                                        context,
+                                        "مرور درس ذخیره شد؛ می‌توانید مرور درس دیگری هم اضافه کنید",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                },
+                                onCancel = { reviewOpen = false }
+                            )
+                        }
+                    }
+                }
             }
         }
     }
