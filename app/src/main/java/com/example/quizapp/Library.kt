@@ -56,6 +56,11 @@ object LibraryStore {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("page_$id").apply()
     }
 
+    /** تغییر نام (و پایهٔ) کتاب ذخیره‌شده */
+    fun rename(context: Context, id: String, title: String, year: String) {
+        writeSaved(context, saved(context).map { if (it.id == id) it.copy(title = title, year = year) else it })
+    }
+
     /**
      * افزودن کتاب PDF از حافظهٔ گوشی (کتاب شخصی). مسدودکننده؛ روی Dispatchers.IO صدا زده شود.
      * ابتدا در فایل نیمه‌کاره کپی می‌شود و فقط اگر PDF سالم بود ذخیره می‌شود.

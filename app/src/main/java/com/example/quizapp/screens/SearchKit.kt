@@ -378,32 +378,13 @@ fun SearchResultCard(
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                r.host + "  ›  " + fileNameOf(r.url),
-                color = GreenDark,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                r.title,
+                r.title.removeSuffix(".pdf").removeSuffix(".PDF").trim().ifEmpty { r.title },
                 color = MaterialTheme.colorScheme.primary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            if (r.snippet.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    highlight(r.snippet, query),
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
             Spacer(Modifier.height(6.dp))
             Text(fmtMetaLine(meta), color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(8.dp))

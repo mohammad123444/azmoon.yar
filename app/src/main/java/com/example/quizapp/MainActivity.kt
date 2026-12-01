@@ -490,6 +490,16 @@ fun AppRoot(
         is Screen.TeacherResults -> Screen.TeacherChapter(s.bookName, s.chapter)
     }
 
+    // صفحهٔ اصلیِ تبی که الان در آن هستیم (دکمهٔ «خانه» به همین‌جا برمی‌گردد)
+    fun tabRootOf(s: Screen): Screen = when (s) {
+        is Screen.Library, is Screen.LibraryBook -> Screen.Library
+        is Screen.Import, is Screen.Search, is Screen.Online -> Screen.Import()
+        is Screen.Teacher, is Screen.TeacherBook, is Screen.TeacherChapter,
+        is Screen.ExamEditor, is Screen.FileExamEditor, is Screen.TestEditor,
+        is Screen.TeacherResults -> Screen.Teacher
+        else -> Screen.Home
+    }
+
     BackHandler(enabled = screen !is Screen.Home) {
         screen = parentOf(screen)
     }
@@ -508,7 +518,11 @@ fun AppRoot(
         Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
             // دکمهٔ «خانه» کنار «تنظیمات» در همهٔ صفحه‌هاست تا بدون چند بار «برگشت» به صفحهٔ اول برگردیم
             if (!keyboardOpen) AppHeader(
-                onHome = { if (screen !is Screen.Home) screen = Screen.Home },
+                onHome = {
+                    val root = tabRootOf(screen)
+                    if (root is Screen.Library) libraryYear = null
+                    if (screen != root) screen = root
+                },
                 onSettings = { if (screen !is Screen.Settings) screen = Screen.Settings }
             )
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {

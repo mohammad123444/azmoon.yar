@@ -114,6 +114,8 @@ fun LibraryScreen(
     var searching by remember { mutableStateOf(false) }
     var previewing by remember { mutableStateOf<WebResult?>(null) }
     var loadingMore by remember { mutableStateOf(false) }
+    var pendingDownload by remember { mutableStateOf<WebResult?>(null) }
+    var toEdit by remember { mutableStateOf<LibSaved?>(null) }
 
     LoadMetas(search.results, search.metas)
 
@@ -171,10 +173,12 @@ fun LibraryScreen(
 
     fun download(r: WebResult) {
         if (progress.containsKey(r.url)) return
+        pendingDownload = r
+    }
+
+    fun startDownload(r: WebResult, title: String, y: String) {
+        if (progress.containsKey(r.url)) return
         progress[r.url] = 0f
-        val title = r.title.removeSuffix(".pdf").trim().ifEmpty { "کتاب" }.take(80)
-        // پایه: همان پایهٔ بازشده؛ وگرنه از روی عبارت جستجو یا نام کتاب حدس زده می‌شود
-        val y = chosen ?: LibraryYears.of("", search.query, title)
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -318,7 +322,12 @@ fun LibraryScreen(
                 )
             }
             books.forEach { b ->
-                BookCard(title = b.title, onOpen = { onOpen(b.id, b.title) }, onDelete = { toDelete = b })
+                BookCard(
+                    title = b.title,
+                    onOpen = { onOpen(b.id, b.title) },
+                    onEdit = { toEdit = b },
+                    onDelete = { toDelete = b }
+                )
             }
         }
     }
@@ -349,6 +358,38 @@ fun LibraryScreen(
                 saved = LibraryStore.saved(context)
                 addOpen = false
                 onYearChange(added.year.ifEmpty { LibraryYears.OTHER })
+            }
+        )
+    }
+
+    pendingDownload?.let { r ->
+        val defTitle = r.title.removeSuffix(".pdf").removeSuffix(".PDF").trim().ifEmpty { "کتاب" }.take(80)
+        BookNameYearDialog(
+            heading = "ذخیرهٔ کتاب در کتابخانه",
+            confirmText = "دانلود و ذخیره",
+            initialTitle = defTitle,
+            // پایه: همان پایهٔ بازشده؛ وگرنه از روی عبارت جستجو یا نام کتاب حدس زده می‌شود
+            initialYear = chosen ?: LibraryYears.of("", search.query, defTitle),
+            onDismiss = { pendingDownload = null },
+            onConfirm = { t, y ->
+                pendingDownload = null
+                startDownload(r, t, y)
+            }
+        )
+    }
+
+    toEdit?.let { b ->
+        BookNameYearDialog(
+            heading = "ویرایش کتاب",
+            confirmText = "ذخیره",
+            initialTitle = b.title,
+            initialYear = yearOf(b),
+            onDismiss = { toEdit = null },
+            onConfirm = { t, y ->
+                LibraryStore.rename(context, b.id, t, y)
+                saved = LibraryStore.saved(context)
+                toEdit = null
+                Toast.makeText(context, "ویرایش شد", Toast.LENGTH_SHORT).show()
             }
         )
     }
@@ -393,6 +434,66 @@ private fun LevelSection(title: String, count: Int, content: @Composable () -> U
             }
         }
     }
+}
+
+/** پرسیدن «با چه نامی» و «در کدام پایه» ذخیره شود (برای دانلود و ویرایش) */
+@Composable
+private fun BookNameYearDialog(
+    heading: String,
+    confirmText: String,
+    initialTitle: String,
+    initialYear: String,
+    onDismiss: () -> Unit,
+    onConfirm: (title: String, year: String) -> Unit
+) {
+    var title by remember { mutableStateOf(initialTitle) }
+    var pickedYear by remember { mutableStateOf(initialYear) }
+    val allYears = remember(initialYear) {
+        (LibraryYears.ORDER + LibraryYears.OTHER).let { if (initialYear in it) it else it + initialYear }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(heading) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(80) },
+                    label = { Text("به چه نامی ذخیره شود؟") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+                Text("در کدام پایه ذخیره شود؟", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    allYears.forEach { y ->
+                        val on = y == pickedYear
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { pickedYear = y }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                y,
+                                fontSize = 13.sp,
+                                color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = title.isNotBlank(), onClick = { onConfirm(title.trim(), pickedYear) }) { Text(confirmText) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
 }
 
 /** افزودن کتاب شخصی: انتخاب PDF، نام کتاب و پایه */
@@ -581,7 +682,7 @@ private fun YearHeader(year: String, onChange: () -> Unit) {
 }
 
 @Composable
-private fun BookCard(title: String, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun BookCard(title: String, onOpen: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -594,6 +695,7 @@ private fun BookCard(title: String, onOpen: () -> Unit, onDelete: () -> Unit) {
                     onClick = onOpen,
                     colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
                 ) { Text("📖 باز کردن") }
+                TextButton(onClick = onEdit) { Text("✏️ ویرایش") }
                 TextButton(onClick = onDelete) { Text("🗑 حذف", color = Color(0xFFC62828)) }
             }
         }
