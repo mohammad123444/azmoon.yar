@@ -303,18 +303,10 @@ fun LibraryScreen(
         } else if (chosen == null) {
             Text("انتخاب پایهٔ تحصیلی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(2.dp))
-            Text("دوره را باز کنید و پایه را انتخاب کنید.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            Text("پایه را انتخاب کنید.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
-            val levels = listOf(LibraryYears.LEVEL_PRIMARY, LibraryYears.LEVEL_MIDDLE, LibraryYears.LEVEL_HIGH, LibraryYears.LEVEL_UNI, LibraryYears.OTHER)
-            levels.forEach { level ->
-                val inLevel = years.filter { LibraryYears.level(it) == level }
-                if (inLevel.isNotEmpty()) {
-                    LevelSection(level, inLevel.sumOf { y -> saved.count { yearOf(it) == y } }) {
-                        inLevel.forEach { y ->
-                            YearCard(year = y, count = saved.count { yearOf(it) == y }, onClick = { onYearChange(y) })
-                        }
-                    }
-                }
+            years.forEach { y ->
+                YearCard(year = y, count = saved.count { yearOf(it) == y }, onClick = { onYearChange(y) })
             }
         } else {
             YearHeader(year = chosen, onChange = { onYearChange(null) })
@@ -674,13 +666,6 @@ private fun YearHeader(year: String, onChange: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
-                if (LibraryYears.level(year) != LibraryYears.OTHER && year != LibraryYears.LEVEL_UNI) {
-                    Text(
-                        LibraryYears.level(year),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                    )
-                }
             }
             OutlinedButton(onClick = onChange) { Text("تغییر پایه") }
         }

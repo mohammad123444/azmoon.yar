@@ -68,74 +68,53 @@ fun TeacherChapterScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        PageHeader(
+        ManageHeader(
+            icon = "📖",
             title = if (chapter.isBlank()) "آزمون‌های بدون فصل" else chapter,
-            crumb = "کتاب: $bookName",
+            crumb = "مدیریت ‹ $bookName",
             subtitle = "${exams.size} آزمون",
             onBack = onBack
         )
-        Spacer(Modifier.height(12.dp))
 
-        // ساخت آزمون جدید به صفحهٔ «دریافت آزمون» رفته است (اولین گزینه)
         if (exams.isEmpty()) {
-            Text("هنوز آزمونی در این فصل نیست.", color = MaterialTheme.colorScheme.outline, fontSize = 13.sp)
+            EmptyHint("📝", "هنوز آزمونی در این فصل نیست.\nآزمون را از تب «دریافت آزمون» بسازید یا وارد کنید.")
         }
-        OutlinedButton(
-            onClick = onCreateHere,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        ) { Text("✍️ ساخت آزمون جدید در این فصل (در «دریافت آزمون»)") }
 
         groupExams(exams).forEach { (groupTitle, group) ->
             SectionLabel(groupTitle, group.size)
             group.forEach { exam ->
                 val pos = exams.indexOf(exam)
+                val edit = {
+                    if (exam.isFileExam) onEditFile(exam.key)
+                    else if (exam.isTest) onEditTest(exam.key)
+                    else onEdit(exam.key)
+                }
                 ItemCard(
                     icon = examKindIcon(exam),
                     title = exam.title,
                     chips = examChips(exam),
-                    onClick = {
-                        if (exam.isFileExam) onEditFile(exam.key)
-                        else if (exam.isTest) onEditTest(exam.key)
-                        else onEdit(exam.key)
+                    onClick = { edit() },
+                    trailing = {
+                        RowMenu(
+                            listOf(
+                                MenuAction("انتقال به بالا", "▲", enabled = pos > 0) {
+                                    onBooksChange(ExamStore.moveExam(books, bookName, exam.key, -1))
+                                },
+                                MenuAction("انتقال به پایین", "▼", enabled = pos < exams.lastIndex) {
+                                    onBooksChange(ExamStore.moveExam(books, bookName, exam.key, 1))
+                                },
+                                MenuAction("انتقال به فصل دیگر", "📁") { moveTarget = exam },
+                                MenuAction("حذف آزمون", "🗑", danger = true) { deleteTarget = exam }
+                            )
+                        )
                     },
-                    collapsible = true,
                     footer = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            TextButton(onClick = {
-                                if (exam.isFileExam) onEditFile(exam.key)
-                                else if (exam.isTest) onEditTest(exam.key)
-                                else onEdit(exam.key)
-                            }) { Text("✏️ ویرایش") }
-                            TextButton(onClick = { shareTarget = exam }) { Text("📤 ارسال") }
-                            if (exam.isTest) {
-                                TextButton(onClick = { onResults(exam.key) }) { Text("📊 نتایج") }
-                            }
-                        }
-                        run {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                TextButton(
-                                    onClick = { onBooksChange(ExamStore.moveExam(books, bookName, exam.key, -1)) },
-                                    enabled = pos > 0
-                                ) { Text("▲") }
-                                TextButton(
-                                    onClick = { onBooksChange(ExamStore.moveExam(books, bookName, exam.key, 1)) },
-                                    enabled = pos < exams.lastIndex
-                                ) { Text("▼") }
-                                TextButton(onClick = { moveTarget = exam }) { Text("📁 انتقال") }
-                                if (exam.isTest) {
-                                    TextButton(onClick = { shareTarget = exam }) { Text("📎 فایل") }
-                                }
-                                TextButton(onClick = { deleteTarget = exam }) { Text("🗑 حذف", color = Color(0xFFC62828)) }
-                            }
-                        }
+                        CardPrimaryActions(
+                            onEdit = { edit() },
+                            onSend = { shareTarget = exam },
+                            extraLabel = if (exam.isTest) "نتایج" else null,
+                            onExtra = if (exam.isTest) ({ onResults(exam.key) }) else null
+                        )
                     }
                 )
                 Spacer(Modifier.height(10.dp))

@@ -95,9 +95,7 @@ fun ImportScreen(
     var onlineCode by remember { mutableStateOf("") }
     var onlineMsg by remember { mutableStateOf<String?>(null) }
     var onlineBusy by remember { mutableStateOf(false) }
-    var linkText by remember { mutableStateOf("") }
-    var linkMsg by remember { mutableStateOf<String?>(null) }
-    var linkOpen by rememberSaveable { mutableStateOf(false) }
+    var fileOpen by rememberSaveable { mutableStateOf(false) }
 
     // دریافت آزمون آنلاین با کد (دانش‌آموز بدون ورود)
     fun fetchOnline(raw: String) {
@@ -110,22 +108,10 @@ fun ImportScreen(
                 onImported(shared)
             } catch (e: OnlineException) {
                 onlineMsg = e.userMessage
-                linkMsg = e.userMessage
             } catch (e: Exception) {
                 onlineMsg = "دریافت انجام نشد. دوباره امتحان کنید."
             }
             onlineBusy = false
-        }
-    }
-
-    // دریافت آزمون از لینک (کپی‌شده از پیام): لینک کامل، لینک کوتاه با کد، یا کد
-    fun importFromLink(raw: String) {
-        val t = raw.trim()
-        val offline = ExamText.fromShareText(t)
-        when {
-            offline != null -> { linkText = ""; linkMsg = null; onImported(offline) }
-            OnlineApi.configured && OnlineApi.codeFromText(t) != null -> { linkMsg = null; fetchOnline(t) }
-            else -> linkMsg = "لینک معتبر نیست. کل لینک را همان‌طور که دریافت کرده‌اید بچسبانید."
         }
     }
 
@@ -148,6 +134,10 @@ fun ImportScreen(
             inspection = result
             busy = false
         }
+    }
+
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? ->
+        inspectPicked(u)
     }
 
     fun clearPicked() {
@@ -223,42 +213,25 @@ fun ImportScreen(
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { linkOpen = !linkOpen },
+                    modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { fileOpen = !fileOpen },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("🔗 لینک آزمون", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text(if (linkOpen) "⌃" else "⌄", fontSize = 22.sp)
+                    Text("📁 دریافت فایل JSON از حافظه", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(if (fileOpen) "⌃" else "⌄", fontSize = 22.sp)
                 }
-                if (linkOpen) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "اگر با لمس لینک، آزمون در برنامه باز نشد، لینک را کپی کنید و اینجا بچسبانید.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 20.sp
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = linkText,
-                    onValueChange = { linkText = it; linkMsg = null },
-                    label = { Text("لینک آزمون") },
-                    maxLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                val lm = linkMsg
-                if (lm != null) {
-                    Spacer(Modifier.height(6.dp))
-                    Text("❌ $lm", color = ImportRed, fontSize = 14.sp, lineHeight = 21.sp)
-                }
-                if (onlineBusy) {
-                    Spacer(Modifier.height(6.dp))
-                    Text("در حال دریافت...", fontSize = 13.sp, color = Color.Gray)
-                }
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = { importFromLink(linkText) },
-                    enabled = !onlineBusy && linkText.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                ) { Text("دریافت آزمون از لینک", fontSize = 16.sp) }
+                if (fileOpen) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "فایل آزمونی که برایتان فرستاده‌اند (JSON) را از حافظهٔ گوشی انتخاب کنید.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 20.sp
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = { filePicker.launch(arrayOf("*/*")) },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                    ) { Text("انتخاب فایل از حافظه", fontSize = 16.sp) }
                 }
             }
         }

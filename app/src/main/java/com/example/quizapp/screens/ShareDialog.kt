@@ -242,7 +242,7 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
                                 }
                                 busy = false
                                 val msg = code?.let {
-                                    OnlineApi.shareMessage(exam.title, exam.questions.size, exam.timeLimitMin, OnlineApi.linkFor(it))
+                                    OnlineApi.shareMessage(exam.title, exam.questions.size, exam.timeLimitMin, OnlineApi.linkFor(it), it)
                                 }
                                 if (msg != null) {
                                     shareTextMessage(context, msg, "ارسال آزمون")

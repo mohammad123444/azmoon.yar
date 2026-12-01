@@ -60,6 +60,8 @@ fun TeacherBookScreen(
     var deleteTarget by remember { mutableStateOf<String?>(null) }
     var renameBookOpen by remember { mutableStateOf(false) }
 
+    var addOpen by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -67,16 +69,16 @@ fun TeacherBookScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        var addOpen by remember { mutableStateOf(false) }
-        // «افزودن فصل» روبه‌روی نام کتاب (سوی مقابل)
-        PageHeader(
+        ManageHeader(
+            icon = "📚",
             title = bookName,
             crumb = "مدیریت ‹ کتاب",
+            subtitle = (if (chapters.isNotEmpty()) "${chapters.size} فصل · " else "") + "${book?.exams?.size ?: 0} آزمون",
             onBack = onBack,
-            trailing = { if (!addOpen) CompactAddButton("افزودن فصل") { addOpen = true } }
+            action = { if (!addOpen) HeaderActionButton("افزودن فصل") { addOpen = true } }
         )
         if (addOpen) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             CompactAddForm(
                 fieldLabel = "نام فصل (مثلاً فصل ۱)",
                 onSubmit = { name ->
@@ -91,11 +93,10 @@ fun TeacherBookScreen(
                 onClose = { addOpen = false }
             )
         }
-        Spacer(Modifier.height(8.dp))
 
         SectionLabel("فصل‌ها", chapters.size)
         if (chapters.isEmpty() && unsorted.isEmpty()) {
-            Text("هنوز فصلی در این کتاب نیست.", color = MaterialTheme.colorScheme.outline, fontSize = 13.sp)
+            EmptyHint("📖", "هنوز فصلی در این کتاب نیست.\nبا «افزودن فصل» شروع کنید.")
         }
         chapters.forEach { chapter ->
             val count = book?.examsIn(chapter)?.size ?: 0
@@ -104,23 +105,22 @@ fun TeacherBookScreen(
                 title = chapter,
                 subtitle = "$count آزمون",
                 onClick = { onOpenChapter(chapter) },
-                collapsible = true,
-                footer = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(
-                            onClick = { onBooksChange(ExamStore.moveChapter(books, bookName, chapter, -1)) },
-                            enabled = chapter != chapters.first()
-                        ) { Text("▲") }
-                        TextButton(
-                            onClick = { onBooksChange(ExamStore.moveChapter(books, bookName, chapter, 1)) },
-                            enabled = chapter != chapters.last()
-                        ) { Text("▼") }
-                        TextButton(onClick = {
-                            renameTarget = chapter
-                            renameText = chapter
-                        }) { Text("✏️ نام") }
-                        TextButton(onClick = { deleteTarget = chapter }) { Text("🗑 حذف", color = Color(0xFFC62828)) }
-                    }
+                trailing = {
+                    RowMenu(
+                        listOf(
+                            MenuAction("ویرایش نام", "✏️") {
+                                renameTarget = chapter
+                                renameText = chapter
+                            },
+                            MenuAction("انتقال به بالا", "▲", enabled = chapter != chapters.first()) {
+                                onBooksChange(ExamStore.moveChapter(books, bookName, chapter, -1))
+                            },
+                            MenuAction("انتقال به پایین", "▼", enabled = chapter != chapters.last()) {
+                                onBooksChange(ExamStore.moveChapter(books, bookName, chapter, 1))
+                            },
+                            MenuAction("حذف فصل", "🗑", danger = true) { deleteTarget = chapter }
+                        )
+                    )
                 }
             )
             Spacer(Modifier.height(10.dp))

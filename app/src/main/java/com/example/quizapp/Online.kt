@@ -191,11 +191,11 @@ object OnlineApi {
     }
 
     /** پیام کوتاهِ ارسال: یک خط توضیح + لینک کوتاه + یک خط راهنما */
-    fun shareMessage(title: String, count: Int, timeLimitMin: Int, link: String): String {
+    fun shareMessage(title: String, count: Int, timeLimitMin: Int, link: String, code: String): String {
         val sb = StringBuilder("📝 آزمون «$title»")
         if (count > 0) sb.append(" (").append(count).append(" سوال)")
         sb.append("\n👇 برای دریافت لمس کنید:\n").append(link)
-        sb.append("\n(باز نشد؟ لینک را کپی کنید ← آزمون‌یار ← دریافت آزمون ← لینک آزمون)")
+        sb.append("\n(باز نشد؟ در آزمون‌یار ← دریافت آزمون ← کد آزمون: ").append(code).append(")")
         return sb.toString()
     }
 

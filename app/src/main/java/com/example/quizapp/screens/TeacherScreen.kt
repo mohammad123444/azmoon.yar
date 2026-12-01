@@ -51,6 +51,8 @@ fun TeacherScreen(
     var renameText by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<Book?>(null) }
 
+    var addOpen by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -58,42 +60,52 @@ fun TeacherScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        TeacherAccountCard()
-
-        CompactAddBox(
-            buttonLabel = "افزودن کتاب",
-            fieldLabel = "نام کتاب (مثلاً عربی هفتم)",
-            onSubmit = { name ->
-                if (books.any { it.name == name }) {
-                    Toast.makeText(context, "این کتاب قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
-                    false
-                } else {
-                    onBooksChange(ExamStore.addBook(books, name))
-                    true
-                }
-            }
+        ManageHeader(
+            icon = "🗂️",
+            title = "مدیریت",
+            subtitle = "${books.size} کتاب · ${books.sumOf { it.exams.size }} آزمون",
+            action = { if (!addOpen) HeaderActionButton("افزودن کتاب") { addOpen = true } }
         )
-        Spacer(Modifier.height(8.dp))
+        if (addOpen) {
+            Spacer(Modifier.height(8.dp))
+            CompactAddForm(
+                fieldLabel = "نام کتاب (مثلاً عربی هفتم)",
+                onSubmit = { name ->
+                    if (books.any { it.name == name }) {
+                        Toast.makeText(context, "این کتاب قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
+                        false
+                    } else {
+                        onBooksChange(ExamStore.addBook(books, name))
+                        true
+                    }
+                },
+                onClose = { addOpen = false }
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        TeacherAccountCard()
 
         SectionLabel("کتاب‌های شما", books.size)
         if (books.isEmpty()) {
-            Text("هنوز کتابی نساخته‌اید. اول یک کتاب بسازید.", color = MaterialTheme.colorScheme.outline, fontSize = 13.sp)
+            EmptyHint("📚", "هنوز کتابی نساخته‌اید.\nبا «افزودن کتاب» شروع کنید.")
         }
         books.forEach { book ->
+            val chapterCount = book.allChapters.size
             ItemCard(
                 icon = "📚",
                 title = book.name,
-                subtitle = "${book.exams.size} آزمون",
+                subtitle = (if (chapterCount > 0) "$chapterCount فصل · " else "") + "${book.exams.size} آزمون",
                 onClick = { onOpenBook(book.name) },
-                collapsible = true,
-                footer = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = {
-                            renameTarget = book
-                            renameText = book.name
-                        }) { Text("✏️ ویرایش نام") }
-                        TextButton(onClick = { deleteTarget = book }) { Text("🗑 حذف", color = Color(0xFFC62828)) }
-                    }
+                trailing = {
+                    RowMenu(
+                        listOf(
+                            MenuAction("ویرایش نام", "✏️") {
+                                renameTarget = book
+                                renameText = book.name
+                            },
+                            MenuAction("حذف کتاب", "🗑", danger = true) { deleteTarget = book }
+                        )
+                    )
                 }
             )
             Spacer(Modifier.height(10.dp))

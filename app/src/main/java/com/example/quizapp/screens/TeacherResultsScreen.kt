@@ -415,7 +415,7 @@ private fun OnlineCard(bookName: String, exam: Exam, onFetched: () -> Unit) {
                             onClick = {
                                 shareTextMessage(
                                     context,
-                                    OnlineApi.shareMessage(exam.title, exam.questions.size, exam.timeLimitMin, OnlineApi.linkFor(c)),
+                                    OnlineApi.shareMessage(exam.title, exam.questions.size, exam.timeLimitMin, OnlineApi.linkFor(c), c),
                                     "ارسال کد آزمون"
                                 )
                             },
