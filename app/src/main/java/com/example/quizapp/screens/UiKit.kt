@@ -43,76 +43,18 @@ import com.example.quizapp.Exam
 
 /** اجزای مشترک ظاهر برنامه: عنوان صفحه، عنوان بخش، برچسب کوچک، کارت فهرست و کارت اقدام */
 
-/** دکمهٔ کوچک گردِ «؟»؛ با زدن، توضیح همراهش باز یا بسته می‌شود */
+/** عنوان ساده (بدون توضیح اضافه) */
 @Composable
-fun HelpMark(open: Boolean, onClick: () -> Unit) {
-    val bg = if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
-    val fg = if (open) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
-    Box(
-        modifier = Modifier
-            .size(22.dp)
-            .clip(CircleShape)
-            .background(bg)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) { Text("؟", color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
-}
-
-/** کادر توضیحِ بازشده زیر «؟» */
-@Composable
-fun HelpBox(text: String) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant
-    ) {
-        Text(
-            text,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 13.sp,
-            lineHeight = 21.sp,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-        )
-    }
-}
-
-/** فقط یک «؟» کوچک که توضیح را زیر خودش باز می‌کند (برای کنار یک کادر یا دکمه) */
-@Composable
-fun HelpTip(help: String, modifier: Modifier = Modifier) {
-    var open by rememberSaveable(help) { mutableStateOf(false) }
-    Column(modifier = modifier.fillMaxWidth()) {
-        HelpMark(open) { open = !open }
-        if (open) {
-            Spacer(Modifier.height(6.dp))
-            HelpBox(help)
-        }
-    }
-}
-
-/** عنوان همراه با «؟»؛ توضیح فقط با زدن «؟» دیده می‌شود */
-@Composable
-fun TitleWithHelp(
+fun TitleText(
     title: String,
-    help: String,
     style: TextStyle = MaterialTheme.typography.headlineSmall
 ) {
-    var open by rememberSaveable(help) { mutableStateOf(false) }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = style, modifier = Modifier.weight(1f, fill = false))
-            Spacer(Modifier.width(10.dp))
-            HelpMark(open) { open = !open }
-        }
-        if (open) {
-            Spacer(Modifier.height(6.dp))
-            HelpBox(help)
-        }
-    }
+    Text(title, style = style, modifier = Modifier.fillMaxWidth())
 }
 
 /**
  * عنوان صفحه با مسیر (مثلاً «کتاب: ...») و دکمهٔ بازگشت اختیاری.
- * help: توضیح اختیاری که پشت «؟» می‌رود. edit: اگر داده شود، کنار عنوان دکمهٔ ✏️ برای ویرایش نام می‌آید.
+ * edit: اگر داده شود، کنار عنوان دکمهٔ ✏️ برای ویرایش نام می‌آید.
  */
 @Composable
 fun PageHeader(
@@ -120,11 +62,9 @@ fun PageHeader(
     crumb: String? = null,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
-    help: String? = null,
     onEdit: (() -> Unit)? = null,
     crumbEdit: (() -> Unit)? = null
 ) {
-    var helpOpen by rememberSaveable(help) { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxWidth()) {
         if (onBack != null) TextButton(onClick = onBack) { Text("→ بازگشت") }
         if (crumb != null) {
@@ -144,14 +84,6 @@ fun PageHeader(
                     Text("✏️ ویرایش نام", fontSize = 13.sp)
                 }
             }
-            if (help != null) {
-                Spacer(Modifier.width(8.dp))
-                HelpMark(helpOpen) { helpOpen = !helpOpen }
-            }
-        }
-        if (help != null && helpOpen) {
-            Spacer(Modifier.height(6.dp))
-            HelpBox(help)
         }
         if (subtitle != null) {
             Spacer(Modifier.height(2.dp))
@@ -196,10 +128,9 @@ fun Pill(
     }
 }
 
-/** عنوان یک دسته (بخش) همراه با تعداد، خط جداکننده و (اختیاری) «؟» برای توضیح */
+/** عنوان یک دسته (بخش) همراه با تعداد، خط جداکننده */
 @Composable
-fun SectionLabel(text: String, count: Int? = null, help: String? = null) {
-    var open by rememberSaveable(help) { mutableStateOf(false) }
+fun SectionLabel(text: String, count: Int? = null) {
     Column(modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -210,10 +141,6 @@ fun SectionLabel(text: String, count: Int? = null, help: String? = null) {
                 Spacer(Modifier.width(8.dp))
                 Pill(count.toString(), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
             }
-            if (help != null) {
-                Spacer(Modifier.width(8.dp))
-                HelpMark(open) { open = !open }
-            }
             Spacer(Modifier.width(10.dp))
             Box(
                 modifier = Modifier
@@ -221,10 +148,6 @@ fun SectionLabel(text: String, count: Int? = null, help: String? = null) {
                     .height(1.dp)
                     .background(MaterialTheme.colorScheme.outlineVariant)
             )
-        }
-        if (help != null && open) {
-            Spacer(Modifier.height(8.dp))
-            HelpBox(help)
         }
     }
 }

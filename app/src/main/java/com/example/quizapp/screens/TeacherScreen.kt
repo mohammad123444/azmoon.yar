@@ -62,10 +62,7 @@ fun TeacherScreen(
     ) {
         TeacherAccountCard()
 
-        SectionLabel(
-            "کتاب جدید",
-            help = "مرحلهٔ ۱: کتاب بسازید  ←  مرحلهٔ ۲: داخل کتاب فصل بسازید  ←  مرحلهٔ ۳: داخل فصل آزمون اضافه کنید."
-        )
+        SectionLabel("کتاب جدید")
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,

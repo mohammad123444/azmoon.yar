@@ -103,9 +103,8 @@ fun ExamTestEditorScreen(
             if (chapter.isBlank()) "کتاب: $bookName" else "کتاب: $bookName — فصل: $chapter",
             color = Color.Gray
         )
-        TitleWithHelp(
-            title = if (originalKey == null) "آزمون تستی جدید" else "ویرایش آزمون تستی",
-            help = "۱) نام و زمان آزمون\n۲) سوال و گزینه‌ها؛ گزینهٔ درست را با دایره انتخاب کنید\n۳) ذخیره و ارسال"
+        TitleText(
+            title = if (originalKey == null) "آزمون تستی جدید" else "ویرایش آزمون تستی"
         )
         Spacer(Modifier.height(12.dp))
 

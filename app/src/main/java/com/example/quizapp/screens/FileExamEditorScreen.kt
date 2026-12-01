@@ -156,9 +156,8 @@ fun FileExamEditorScreen(
         Spacer(Modifier.height(20.dp))
 
         // ---- فایل سوال‌ها ----
-        TitleWithHelp(
+        TitleText(
             title = "۱) فایل سوال‌ها",
-            help = "یک یا چند فایل PDF یا عکس. ترتیب نمایش همین ترتیب است.",
             style = MaterialTheme.typography.titleMedium
         )
         Spacer(Modifier.height(8.dp))
@@ -171,9 +170,8 @@ fun FileExamEditorScreen(
         Spacer(Modifier.height(24.dp))
 
         // ---- پاسخ‌ها ----
-        TitleWithHelp(
+        TitleText(
             title = "۲) پاسخ‌ها",
-            help = "پاسخ را به‌صورت فایل بدهید (دانش‌آموز با یک دکمه بین سوال‌ها و پاسخ‌نامه جابه‌جا می‌شود) یا بنویسید و هر پاسخ را با شمارهٔ سوالش شروع کنید (۱. ۲. ...). اگر پاسخی ندارید، خالی بگذارید.",
             style = MaterialTheme.typography.titleMedium
         )
         Spacer(Modifier.height(8.dp))

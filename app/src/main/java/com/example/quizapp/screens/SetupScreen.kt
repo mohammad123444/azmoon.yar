@@ -124,13 +124,6 @@ fun SetupScreen(
             }
         }
         Spacer(Modifier.height(6.dp))
-        HelpTip(
-            if (mode == SessionLogic.MODE_EXAM) {
-                if (exam.isTest) "گزینه را انتخاب می‌کنید. پاسخ صحیح و نمره فقط در پایان دیده می‌شود." +
-                    (if (exam.timeLimitMin > 0) " با پایان زمان، آزمون خودکار تمام می‌شود." else "")
-                else "پاسخ را می‌نویسید. پاسخ صحیح فقط در پایان دیده می‌شود."
-            } else "پاسخ را می‌بینید و خودتان «صحیح» یا «اشتباه» می‌زنید."
-        )
         if (needName) {
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(

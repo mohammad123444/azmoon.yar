@@ -73,7 +73,6 @@ fun TeacherBookScreen(
             title = bookName,
             crumb = "مدیریت ‹ کتاب",
             onBack = onBack,
-            help = "فصل بسازید؛ بعد داخل هر فصل آزمون اضافه کنید.",
             onEdit = { renameBookOpen = true }
         )
 

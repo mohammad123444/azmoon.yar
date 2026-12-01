@@ -93,9 +93,8 @@ fun TeacherAccountCard(onChanged: (Account?) -> Unit = {}) {
                         modifier = Modifier.heightIn(min = 44.dp)
                     ) { Text("خروج از حساب") }
                 } else {
-                    TitleWithHelp(
+                    TitleText(
                         title = "👤 ورود",
-                        help = "برای انتشار آنلاین آزمون و دیدن نتیجه‌ها وارد شوید. اگر حساب ندارید «ساخت حساب» را بزنید.",
                         style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(Modifier.height(8.dp))

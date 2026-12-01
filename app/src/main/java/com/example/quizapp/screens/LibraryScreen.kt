@@ -1,6 +1,11 @@
 package com.example.quizapp.screens
 
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -89,6 +95,7 @@ fun LibraryScreen(
     var reloadKey by remember { mutableStateOf(0) }
     val progress = remember { mutableStateMapOf<String, Float>() }
     var toDelete by remember { mutableStateOf<LibSaved?>(null) }
+    var addOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(reloadKey) {
         if (LibraryConfig.CATALOG_URL.isBlank()) return@LaunchedEffect
@@ -131,10 +138,6 @@ fun LibraryScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        HelpTip(
-            "کتاب را یک بار دانلود کنید؛ روی گوشی می‌ماند و بدون اینترنت هم باز می‌شود. " +
-                "می‌توانید از صفحه تا صفحه ببینید و به برنامه‌های دیگر بفرستید."
-        )
         Spacer(Modifier.height(6.dp))
 
         if (LibraryConfig.CATALOG_URL.isBlank() && saved.isEmpty()) {
@@ -153,20 +156,27 @@ fun LibraryScreen(
         val inCatalog = catalog.map { it.id }.toSet()
         // کتاب‌های ذخیره‌شده‌ای که دیگر در فهرست نیستند هم می‌مانند؛ پایه‌شان از روی نام حدس زده می‌شود
         val orphans = saved.filter { it.id !in inCatalog }
-        val yearOfOrphan = { t: LibSaved -> LibraryYears.of("", t.title, "") }
-        val years = LibraryYears.sorted(catalog.map { it.year } + orphans.map(yearOfOrphan))
-        val chosen = year?.takeIf { it in years || years.isEmpty() }
+        val yearOfOrphan = { t: LibSaved -> if (t.year.isNotEmpty()) t.year else LibraryYears.of("", t.title, "") }
+        // همهٔ پایه‌ها (۱ تا ۱۲ و دانشگاه) همیشه قابل انتخاب‌اند، حتی اگر هنوز کتابی ندارند
+        val years = LibraryYears.all(catalog.map { it.year } + orphans.map(yearOfOrphan))
+        val chosen = year?.takeIf { it in years }
 
-        if (chosen == null && years.isNotEmpty()) {
+        OutlinedButton(
+            onClick = { addOpen = true },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        ) { Text("➕ افزودن کتاب خودم (PDF)") }
+        Spacer(Modifier.height(4.dp))
+
+        if (chosen == null) {
             // اول سال تحصیلی پرسیده می‌شود؛ بعد کتاب‌های همان سال می‌آید (دسته‌بندی بر اساس دوره)
             Text("انتخاب پایهٔ تحصیلی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(2.dp))
             Text("کتاب‌های همان پایه نشان داده می‌شود.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-            val levels = listOf(LibraryYears.LEVEL_PRIMARY, LibraryYears.LEVEL_MIDDLE, LibraryYears.LEVEL_HIGH, LibraryYears.OTHER)
+            val levels = listOf(LibraryYears.LEVEL_PRIMARY, LibraryYears.LEVEL_MIDDLE, LibraryYears.LEVEL_HIGH, LibraryYears.LEVEL_UNI, LibraryYears.OTHER)
             levels.forEach { level ->
                 val inLevel = years.filter { LibraryYears.level(it) == level }
                 if (inLevel.isNotEmpty()) {
-                    SectionLabel(if (level == LibraryYears.OTHER) "سایر" else level, inLevel.sumOf { y ->
+                    SectionLabel(level, inLevel.sumOf { y ->
                         catalog.count { it.year == y } + orphans.count { yearOfOrphan(it) == y }
                     })
                     inLevel.forEach { y ->
@@ -215,10 +225,23 @@ fun LibraryScreen(
         }
     }
 
+    if (addOpen) {
+        AddOwnBookDialog(
+            defaultYear = year,
+            onDismiss = { addOpen = false },
+            onAdded = { added ->
+                saved = LibraryStore.saved(context)
+                addOpen = false
+                onYearChange(added.year.ifEmpty { LibraryYears.OTHER })
+            }
+        )
+    }
+
     toDelete?.let { s ->
         ConfirmDeleteDialog(
             title = "آیا مطمئن هستید؟",
-            message = "کتاب «${s.title}» از گوشی پاک می‌شود. هر وقت بخواهید می‌توانید دوباره دانلودش کنید.",
+            message = if (s.isOwn) "کتاب «${s.title}» از گوشی پاک می‌شود و برای داشتنش باید دوباره اضافه‌اش کنید."
+                else "کتاب «${s.title}» از گوشی پاک می‌شود. هر وقت بخواهید می‌توانید دوباره دانلودش کنید.",
             onConfirm = {
                 LibraryStore.delete(context, s.id)
                 saved = LibraryStore.saved(context)
@@ -227,6 +250,104 @@ fun LibraryScreen(
             onDismiss = { toDelete = null }
         )
     }
+}
+
+/** افزودن کتاب شخصی: انتخاب PDF، نام کتاب و پایه */
+@Composable
+private fun AddOwnBookDialog(defaultYear: String?, onDismiss: () -> Unit, onAdded: (LibSaved) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var uri by remember { mutableStateOf<Uri?>(null) }
+    var title by remember { mutableStateOf("") }
+    var pickedYear by remember { mutableStateOf(defaultYear ?: LibraryYears.OTHER) }
+    var busy by remember { mutableStateOf(false) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? ->
+        if (u != null) {
+            uri = u
+            if (title.isBlank()) {
+                val name = try {
+                    context.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) c.getString(0) else null
+                    }
+                } catch (e: Exception) { null }
+                title = name.orEmpty().removeSuffix(".pdf").removeSuffix(".PDF").trim()
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("افزودن کتاب خودم") },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedButton(
+                    onClick = { picker.launch(arrayOf("application/pdf")) },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { Text(if (uri == null) "📎 انتخاب فایل PDF" else "📎 فایل انتخاب شد (تغییر)") }
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(80) },
+                    label = { Text("نام کتاب") },
+                    singleLine = true,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(10.dp))
+                Text("پایه", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    (LibraryYears.ORDER + LibraryYears.OTHER).forEach { y ->
+                        val on = y == pickedYear
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable(enabled = !busy) { pickedYear = y }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                y,
+                                fontSize = 13.sp,
+                                color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                if (busy) {
+                    Spacer(Modifier.height(10.dp))
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = uri != null && title.isNotBlank() && !busy,
+                onClick = {
+                    val u = uri ?: return@TextButton
+                    busy = true
+                    scope.launch {
+                        try {
+                            val item = withContext(Dispatchers.IO) { LibraryStore.addOwn(context, u, title.trim(), pickedYear) }
+                            Toast.makeText(context, "«${item.title}» اضافه شد", Toast.LENGTH_SHORT).show()
+                            onAdded(item)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            busy = false
+                            Toast.makeText(context, "اضافه نشد: ${e.message ?: "خطا"}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            ) { Text("افزودن") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("انصراف") } }
+    )
 }
 
 /** کارت پایه: نشان شمارهٔ پایه، نام پایه و تعداد کتاب */
@@ -247,10 +368,7 @@ private fun YearCard(year: String, count: Int, onClick: () -> Unit) {
             YearBadge(year)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    if (year == LibraryYears.OTHER) year else "پایهٔ $year",
-                    style = MaterialTheme.typography.titleMedium
-                )
+                Text(yearLabel(year), style = MaterialTheme.typography.titleMedium)
                 Text("$count کتاب", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
             }
             Text("‹", fontSize = 26.sp, color = MaterialTheme.colorScheme.outline)
@@ -270,13 +388,16 @@ private fun YearBadge(year: String, size: Int = 44) {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            if (n != null) faDigits(n) else "📚",
+            if (n != null) faDigits(n) else if (year == LibraryYears.LEVEL_UNI) "🎓" else "📚",
             color = MaterialTheme.colorScheme.onPrimaryContainer,
             fontWeight = FontWeight.Bold,
             fontSize = if (n != null) (size * 0.42f).sp else (size * 0.5f).sp
         )
     }
 }
+
+private fun yearLabel(y: String): String =
+    if (y == LibraryYears.OTHER || y == LibraryYears.LEVEL_UNI) y else "پایهٔ $y"
 
 private fun faDigits(n: Int): String =
     n.toString().map { if (it in '0'..'9') ('۰' + (it - '0')) else it }.joinToString("")
@@ -298,12 +419,12 @@ private fun YearHeader(year: String, onChange: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    if (year == LibraryYears.OTHER) "سایر" else "پایهٔ $year",
+                    yearLabel(year),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
-                if (year != LibraryYears.OTHER) {
+                if (LibraryYears.level(year) != LibraryYears.OTHER && year != LibraryYears.LEVEL_UNI) {
                     Text(
                         LibraryYears.level(year),
                         fontSize = 12.sp,

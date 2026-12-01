@@ -130,9 +130,8 @@ fun OnlineExamScreen(
         } else if (pageCount == 0) {
             Text("فایل PDF پیدا نشد یا باز نشد. دوباره امتحان کنید.", color = Color.Gray)
         } else {
-            TitleWithHelp(
-                title = "📄 این فایل $pageCount صفحه دارد",
-                help = "صفحه‌ها را ورق بزنید. اگر پاسخ‌ها آخر فایل است، به اولین صفحهٔ پاسخ بروید و دکمهٔ سبز را بزنید."
+            TitleText(
+                title = "📄 این فایل $pageCount صفحه دارد"
             )
             Spacer(Modifier.height(8.dp))
             Row(
@@ -161,9 +160,8 @@ fun OnlineExamScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
-                    TitleWithHelp(
+                    TitleText(
                         title = "📤 ارسال صفحه‌ها به برنامهٔ دیگر",
-                        help = "فقط صفحه‌های از … تا … ساخته و فرستاده می‌شود (مثلاً به تلگرام یا ایتا)، نه کل فایل.",
                         style = MaterialTheme.typography.titleSmall
                     )
                     Spacer(Modifier.height(6.dp))

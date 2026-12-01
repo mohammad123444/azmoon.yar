@@ -31,9 +31,14 @@ data class LibBook(
 )
 
 /** کتابی که روی گوشی ذخیره شده و تا وقتی خودِ کاربر حذف نکند می‌ماند */
-data class LibSaved(val id: String, val title: String, val rev: Int)
+/** year: برای کتاب‌هایی که خود کاربر اضافه کرده؛ برای کتاب‌های فهرست خالی است */
+data class LibSaved(val id: String, val title: String, val rev: Int, val year: String = "") {
+    /** کتابی که کاربر خودش اضافه کرده */
+    val isOwn: Boolean get() = id.startsWith(LibraryStore.OWN_PREFIX)
+}
 
 object LibraryStore {
+    const val OWN_PREFIX = "my_"
     private const val PREFS = "library"
     private const val KEY_SAVED = "saved"
     private const val KEY_CATALOG = "catalog"
@@ -59,7 +64,7 @@ object LibraryStore {
             (0 until arr.length()).mapNotNull {
                 val o = arr.getJSONObject(it)
                 val id = o.getString("id")
-                if (validId(id) && file(context, id).exists()) LibSaved(id, o.optString("title", id), o.optInt("rev", 0)) else null
+                if (validId(id) && file(context, id).exists()) LibSaved(id, o.optString("title", id), o.optInt("rev", 0), o.optString("year", "")) else null
             }
         } catch (e: Exception) {
             emptyList()
@@ -68,7 +73,7 @@ object LibraryStore {
 
     private fun writeSaved(context: Context, list: List<LibSaved>) {
         val arr = JSONArray()
-        list.forEach { arr.put(JSONObject().put("id", it.id).put("title", it.title).put("rev", it.rev)) }
+        list.forEach { arr.put(JSONObject().put("id", it.id).put("title", it.title).put("rev", it.rev).put("year", it.year)) }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_SAVED, arr.toString()).apply()
     }
 
@@ -76,6 +81,51 @@ object LibraryStore {
         file(context, id).delete()
         writeSaved(context, saved(context).filter { it.id != id })
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("page_$id").apply()
+    }
+
+    /**
+     * افزودن کتاب PDF از حافظهٔ گوشی (کتاب شخصی). مسدودکننده؛ روی Dispatchers.IO صدا زده شود.
+     * ابتدا در فایل نیمه‌کاره کپی می‌شود و فقط اگر PDF سالم بود ذخیره می‌شود.
+     */
+    fun addOwn(context: Context, uri: android.net.Uri, title: String, year: String): LibSaved {
+        val id = OWN_PREFIX + System.currentTimeMillis()
+        val dest = file(context, id)
+        val tmp = File(dest.parentFile, "$id.part")
+        try {
+            var total = 0L
+            val ins = context.contentResolver.openInputStream(uri) ?: throw IOException("فایل باز نشد")
+            ins.use { input ->
+                tmp.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    var first = true
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        if (first) {
+                            first = false
+                            val ok = n >= 4 && buf[0] == 0x25.toByte() && buf[1] == 0x50.toByte() &&
+                                buf[2] == 0x44.toByte() && buf[3] == 0x46.toByte()
+                            if (!ok) throw IOException("این فایل PDF نیست")
+                        }
+                        total += n
+                        if (total > MAX_BYTES) throw IOException("حجم فایل زیاد است")
+                        out.write(buf, 0, n)
+                    }
+                }
+            }
+            if (total <= 0L) throw IOException("فایل خالی بود")
+            if (WebSearch.pageCount(tmp) <= 0) throw IOException("فایل PDF خراب است")
+            if (!tmp.renameTo(dest)) {
+                tmp.copyTo(dest, overwrite = true)
+                tmp.delete()
+            }
+            val item = LibSaved(id, title, 0, year)
+            writeSaved(context, saved(context) + item)
+            return item
+        } catch (e: Throwable) {
+            tmp.delete()
+            throw e
+        }
     }
 
     // ---------- آخرین صفحهٔ دیده‌شده ----------
@@ -220,7 +270,7 @@ object LibraryYears {
     /** ترتیب نمایش پایه‌ها */
     val ORDER = listOf(
         "اول", "دوم", "سوم", "چهارم", "پنجم", "ششم",
-        "هفتم", "هشتم", "نهم", "دهم", "یازدهم", "دوازدهم"
+        "هفتم", "هشتم", "نهم", "دهم", "یازدهم", "دوازدهم", "دانشگاه"
     )
 
     private fun normalize(t: String): String =
@@ -239,18 +289,25 @@ object LibraryYears {
     }
 
     /** شمارهٔ پایه (۱ تا ۱۲)؛ برای پایه‌های ناشناخته null */
-    fun number(year: String): Int? = ORDER.indexOf(year).takeIf { it >= 0 }?.plus(1)
+    fun number(year: String): Int? = ORDER.indexOf(year).takeIf { it in 0..11 }?.plus(1)
 
     /** دوره‌های تحصیلی برای دسته‌بندی صفحهٔ انتخاب پایه */
     const val LEVEL_PRIMARY = "دورهٔ ابتدایی"
     const val LEVEL_MIDDLE = "متوسطهٔ اول"
     const val LEVEL_HIGH = "متوسطهٔ دوم"
+    const val LEVEL_UNI = "دانشگاه"
 
-    fun level(year: String): String = when (number(year)) {
+    fun level(year: String): String = if (year == "دانشگاه") LEVEL_UNI else when (number(year)) {
         in 1..6 -> LEVEL_PRIMARY
         in 7..9 -> LEVEL_MIDDLE
         in 10..12 -> LEVEL_HIGH
         else -> OTHER
+    }
+
+    /** همهٔ پایه‌ها برای انتخاب: ۱ تا ۱۲ و دانشگاه همیشه هستند؛ پایه‌های ناشناخته و «سایر» فقط اگر کتابی دارند */
+    fun all(present: Collection<String>): List<String> {
+        val extra = present.toSet().filter { it !in ORDER && it != OTHER }.sorted()
+        return ORDER + extra + (if (OTHER in present) listOf(OTHER) else emptyList())
     }
 
     /** پایه‌های موجود به ترتیب (پایه‌های ناشناخته بعد از آن‌ها و «سایر» آخر) */

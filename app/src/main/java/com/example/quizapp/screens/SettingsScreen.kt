@@ -229,8 +229,7 @@ fun SettingsScreen(
 
         SettingsCard(
             icon = "💾",
-            title = "پشتیبان‌گیری",
-            help = "پشتیبان شامل همهٔ کتاب‌ها، آزمون‌ها و فایل‌های PDF و عکس است. هنگام بازیابی، پیش از هر تغییر از شما تأیید گرفته می‌شود."
+            title = "پشتیبان‌گیری"
         ) {
             Button(
                 onClick = { runBackup() },
@@ -262,15 +261,13 @@ fun SettingsScreen(
     }
 }
 
-/** کارت یک بخش از تنظیمات: نشان گرد + عنوان + (اختیاری) «؟» و محتوا */
+/** کارت یک بخش از تنظیمات: نشان گرد + عنوان + محتوا */
 @Composable
 private fun SettingsCard(
     icon: String,
     title: String,
-    help: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    var helpOpen by rememberSaveable(title) { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -289,14 +286,6 @@ private fun SettingsCard(
                 ) { Text(icon, fontSize = 18.sp) }
                 Spacer(Modifier.width(10.dp))
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                if (help != null) {
-                    Spacer(Modifier.width(8.dp))
-                    HelpMark(helpOpen) { helpOpen = !helpOpen }
-                }
-            }
-            if (help != null && helpOpen) {
-                Spacer(Modifier.height(8.dp))
-                HelpBox(help)
             }
             Spacer(Modifier.height(14.dp))
             content()
@@ -365,20 +354,13 @@ private fun SwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    var open by rememberSaveable(title) { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(icon, fontSize = 20.sp)
             Spacer(Modifier.width(10.dp))
             Text(title, fontSize = 15.sp, modifier = Modifier.weight(1f, fill = false))
-            Spacer(Modifier.width(8.dp))
-            HelpMark(open) { open = !open }
             Spacer(Modifier.weight(1f))
             Switch(checked = checked, onCheckedChange = onCheckedChange)
-        }
-        if (open) {
-            Spacer(Modifier.height(4.dp))
-            HelpBox(subtitle)
         }
     }
 }
