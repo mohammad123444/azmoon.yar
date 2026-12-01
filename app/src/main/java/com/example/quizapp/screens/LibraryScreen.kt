@@ -62,6 +62,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.quizapp.LibSaved
+import com.example.quizapp.linkStillWorks
+import com.example.quizapp.shareableLink
 import com.example.quizapp.LibraryStore
 import com.example.quizapp.LibraryYears
 import com.example.quizapp.PdfMeta
