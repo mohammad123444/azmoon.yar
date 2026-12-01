@@ -64,6 +64,10 @@ object ExamSearch {
     fun bookSummary(book: Book): String {
         val chapters = book.allChapters.count { book.examsIn(it).isNotEmpty() }
         val exams = book.exams.size
-        return if (chapters > 0) "$chapters فصل • $exams آزمون" else "$exams آزمون"
+        return when {
+            chapters > 0 -> "$chapters فصل • $exams آزمون"
+            exams > 0 -> "$exams آزمون"
+            else -> "مرور درس"
+        }
     }
 }

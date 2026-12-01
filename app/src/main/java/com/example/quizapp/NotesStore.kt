@@ -57,6 +57,13 @@ object NotesStore {
         e.apply()
     }
 
+    fun hasReviews(context: Context, book: String, chapter: String): Boolean =
+        reviews(context, book, chapter).isNotEmpty()
+
+    /** فصل‌هایی از کتاب که آزمون یا مرور درس دارند (برای نمایش به دانش‌آموز) */
+    fun visibleChapters(context: Context, book: Book): List<String> =
+        book.allChapters.filter { book.examsIn(it).isNotEmpty() || hasReviews(context, book.name, it) }
+
     /** یک مرور درس تازه به آخر فهرست فصل اضافه می‌شود */
     fun addReview(context: Context, book: String, chapter: String, title: String, text: String) {
         if (text.isBlank()) return

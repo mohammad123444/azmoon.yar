@@ -293,7 +293,7 @@ private fun CreateExamCard(
 
     FoldCard(
         icon = "✍️",
-        title = "ساخت آزمون جدید",
+        title = "ساخت آزمون جدید / مرور فصل",
         desc = "کتاب و فصل را انتخاب کنید؛ آزمون یا مرور درس بسازید",
         startOpen = presetBook.isNotBlank(),
         highlight = true
@@ -339,9 +339,6 @@ private fun CreateExamCard(
             Text("اول کتاب و فصل را انتخاب کنید (یا تازه بسازید).", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionCard("📝", "سوال‌ها و پاسخ‌ها یکجا", "سوال‌ها، پاسخ‌ها و تحلیل را بچسبانید", { onCreate(0, curBook, curChapter) })
-                ActionCard("☑️", "آزمون تستی (گزینه‌به‌گزینه)", "سوال با چهار گزینه و گزینهٔ درست", { onCreate(1, curBook, curChapter) })
-                ActionCard("📎", "آزمون از PDF یا عکس", "سوال‌ها را از فایل بگیرید", { onCreate(2, curBook, curChapter) })
                 ActionCard(
                     "📚",
                     "مرور درس (خلاصهٔ نکته‌ها)",
@@ -376,6 +373,9 @@ private fun CreateExamCard(
                         }
                     }
                 }
+                ActionCard("📝", "سوال‌ها و پاسخ‌ها یکجا", "سوال‌ها، پاسخ‌ها و تحلیل را بچسبانید", { onCreate(0, curBook, curChapter) })
+                ActionCard("☑️", "آزمون تستی (گزینه‌به‌گزینه)", "سوال با چهار گزینه و گزینهٔ درست", { onCreate(1, curBook, curChapter) })
+                ActionCard("📎", "آزمون از PDF یا عکس", "سوال‌ها را از فایل بگیرید", { onCreate(2, curBook, curChapter) })
             }
         }
     }

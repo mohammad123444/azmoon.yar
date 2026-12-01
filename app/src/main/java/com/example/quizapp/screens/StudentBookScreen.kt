@@ -17,7 +17,8 @@ import com.example.quizapp.Book
 /** پنل دانش‌آموز — فصل‌های یک کتاب */
 @Composable
 fun StudentBookScreen(book: Book, onOpenChapter: (String) -> Unit, onBack: () -> Unit) {
-    val chapters = book.allChapters.filter { book.examsIn(it).isNotEmpty() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val chapters = com.example.quizapp.NotesStore.visibleChapters(context, book)
     val unsorted = book.unsortedExams
 
     Column(
@@ -31,7 +32,7 @@ fun StudentBookScreen(book: Book, onOpenChapter: (String) -> Unit, onBack: () ->
         Spacer(Modifier.height(2.dp))
 
         if (chapters.isEmpty() && unsorted.isEmpty()) {
-            Text("این کتاب هنوز آزمونی ندارد.", color = MaterialTheme.colorScheme.outline)
+            Text("این کتاب هنوز آزمون یا مرور درسی ندارد.", color = MaterialTheme.colorScheme.outline)
         }
         if (chapters.isNotEmpty()) SectionLabel("فصل‌ها", chapters.size)
         chapters.forEach { chapter ->
@@ -39,7 +40,8 @@ fun StudentBookScreen(book: Book, onOpenChapter: (String) -> Unit, onBack: () ->
             ItemCard(
                 icon = "📖",
                 title = chapter,
-                subtitle = "${exams.size} آزمون  •  ${exams.sumOf { it.questions.size }} سوال",
+                subtitle = if (exams.isEmpty()) "مرور درس"
+                else "${exams.size} آزمون  •  ${exams.sumOf { it.questions.size }} سوال",
                 onClick = { onOpenChapter(chapter) }
             )
         }

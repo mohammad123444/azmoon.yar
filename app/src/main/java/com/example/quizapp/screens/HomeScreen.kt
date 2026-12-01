@@ -51,7 +51,11 @@ fun HomeScreen(
     onGoTeacher: () -> Unit
 ) {
     // کتاب‌های بدون آزمون به دانش‌آموز نشان داده نمی‌شوند
-    val visibleBooks = books.filter { it.exams.isNotEmpty() }
+    // (کتابی که فقط مرور درس دارد هم نشان داده می‌شود)
+    val homeContext = androidx.compose.ui.platform.LocalContext.current
+    val visibleBooks = books.filter {
+        it.exams.isNotEmpty() || com.example.quizapp.NotesStore.visibleChapters(homeContext, it).isNotEmpty()
+    }
 
     Column(
         modifier = Modifier

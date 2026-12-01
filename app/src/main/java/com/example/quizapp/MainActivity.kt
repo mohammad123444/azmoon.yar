@@ -458,13 +458,13 @@ fun AppRoot(
     // آزمون‌هایی که فصل‌بندی دارند؛ اگر نه (آزمون‌های قدیمی)، مستقیم فهرست آزمون‌ها باز می‌شود
     fun hasChapters(bookName: String): Boolean {
         val book = books.firstOrNull { it.name == bookName } ?: return false
-        return book.allChapters.any { book.examsIn(it).isNotEmpty() }
+        return NotesStore.visibleChapters(context, book).isNotEmpty()
     }
 
     // اگر کتاب فقط یک فصل دارد (و آزمونِ بدون فصل ندارد)، انتخاب فصل حذف می‌شود تا مسیر کوتاه‌تر شود
     fun onlyChapter(bookName: String): String? {
         val book = books.firstOrNull { it.name == bookName } ?: return null
-        val chapters = book.allChapters.filter { book.examsIn(it).isNotEmpty() }
+        val chapters = NotesStore.visibleChapters(context, book)
         return if (chapters.size == 1 && book.unsortedExams.isEmpty()) chapters[0] else null
     }
 

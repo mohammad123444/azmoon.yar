@@ -293,14 +293,14 @@ fun FoldCard(
 
 /** نوار جست‌وجوی کلیک‌پذیر (شبیه کادر متن) برای باز کردن بخش جست‌وجو */
 @Composable
-fun SearchBarButton(text: String, onClick: () -> Unit) {
+fun SearchBarButton(text: String, container: Color? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(container ?: MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically

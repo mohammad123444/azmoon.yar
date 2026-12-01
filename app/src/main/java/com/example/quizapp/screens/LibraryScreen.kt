@@ -217,9 +217,7 @@ fun LibraryScreen(
             ManageHeader(
                 icon = "📚",
                 title = "کتابخانه",
-                subtitle = if (saved.isEmpty()) "کتاب‌های PDF شما اینجا نگه‌داری می‌شود"
-                else "${faDigits(saved.size)} کتاب روی گوشی · بدون اینترنت هم باز می‌شود",
-                action = { HeaderActionButton("افزودن کتاب") { addOpen = true } }
+                subtitle = "${faDigits(saved.size)} کتاب"
             )
         } else {
             ManageHeader(
@@ -227,13 +225,12 @@ fun LibraryScreen(
                 title = yearLabel(chosen),
                 crumb = "کتابخانه",
                 subtitle = "${faDigits(saved.count { yearOf(it) == chosen })} کتاب",
-                onBack = { onYearChange(null) },
-                action = { HeaderActionButton("افزودن کتاب") { addOpen = true } }
+                onBack = { onYearChange(null) }
             )
         }
         Spacer(Modifier.height(10.dp))
         if (!search.open) {
-            SearchBarButton("جست‌وجوی کتاب در اینترنت (مثلاً ریاضی هفتم)") { search.open = true }
+            SearchBarButton("جست‌وجوی کتاب در اینترنت", container = libraryBoxColor()) { search.open = true }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("🔎 جست‌وجوی کتاب", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
@@ -252,7 +249,7 @@ fun LibraryScreen(
                     SmartSearchBox(
                         query = search.query,
                         onQueryChange = { search.query = it },
-                        label = "چه کتابی؟ (مثلاً ریاضی هفتم)",
+                        label = "نام کتاب",
                         historyKey = "book",
                         busy = searching,
                         onSearch = { doSearch() }
@@ -337,6 +334,9 @@ fun LibraryScreen(
                 )
             }
         }
+        Spacer(Modifier.height(14.dp))
+        AddBookBox(onClick = { addOpen = true })
+        Spacer(Modifier.height(16.dp))
     }
 
     val pv = previewing
@@ -865,5 +865,32 @@ private fun HeaderPill(
             fontWeight = FontWeight.Bold,
             maxLines = 1
         )
+    }
+}
+
+
+/** رنگ مشترک نوار جست‌وجو و کادر افزودن کتاب؛ جدا از رنگ کارت پایه‌های تحصیلی */
+@Composable
+private fun libraryBoxColor(): Color =
+    if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF1B3040) else Color(0xFFE1F2FB)
+
+/** کادر «افزودن کتاب» انتهای صفحهٔ کتابخانه (هم‌رنگ نوار جست‌وجو) */
+@Composable
+private fun AddBookBox(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clip(shape)
+            .background(libraryBoxColor())
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("➕", fontSize = 18.sp)
+        Spacer(Modifier.width(10.dp))
+        Text("افزودن کتاب", fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text("‹", fontSize = 24.sp, color = MaterialTheme.colorScheme.outline)
     }
 }

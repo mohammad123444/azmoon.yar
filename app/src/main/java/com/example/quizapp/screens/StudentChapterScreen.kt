@@ -57,7 +57,10 @@ fun StudentChapterScreen(book: Book, chapter: String, onSelect: (Exam) -> Unit, 
             )
             NotesCard(bookName = book.name, chapter = chapter, editable = false)
 
-            if (exams.isEmpty()) {
+            val hasReview = com.example.quizapp.NotesStore.hasReviews(
+                androidx.compose.ui.platform.LocalContext.current, book.name, chapter
+            )
+            if (exams.isEmpty() && !hasReview) {
                 Text("این فصل هنوز آزمونی ندارد.", color = MaterialTheme.colorScheme.outline)
             }
             if (textExams.size >= 2) {
