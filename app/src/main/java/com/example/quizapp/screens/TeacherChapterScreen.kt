@@ -75,6 +75,8 @@ fun TeacherChapterScreen(
             subtitle = "${exams.size} آزمون",
             onBack = onBack
         )
+        Spacer(Modifier.height(10.dp))
+        NotesCard(bookName = bookName, chapter = chapter, editable = true)
 
         if (exams.isEmpty()) {
             EmptyHint("📝", "هنوز آزمونی در این فصل نیست.\nآزمون را از تب «دریافت آزمون» بسازید یا وارد کنید.")

@@ -55,6 +55,7 @@ fun StudentChapterScreen(book: Book, chapter: String, onSelect: (Exam) -> Unit, 
                 crumb = "کتاب: ${book.name}",
                 onBack = onBack
             )
+            NotesCard(bookName = book.name, chapter = chapter, editable = false)
 
             if (exams.isEmpty()) {
                 Text("این فصل هنوز آزمونی ندارد.", color = MaterialTheme.colorScheme.outline)
