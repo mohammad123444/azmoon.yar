@@ -254,7 +254,19 @@ fun SettingsScreen(
         Spacer(Modifier.height(22.dp))
         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("آزمون‌یار", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("نسخهٔ ۲۵", color = MaterialTheme.colorScheme.outline, fontSize = 12.sp)
+            val version = remember {
+                try {
+                    context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+                } catch (e: Exception) {
+                    ""
+                }
+            }
+            val faVersion = version.map { if (it in '0'..'9') ('۰' + (it - '0')) else if (it == '.') '٫' else it }.joinToString("")
+            Text(
+                (if (faVersion.isNotEmpty()) "نسخهٔ $faVersion · " else "") + "نویسنده: محمد یگانه",
+                color = MaterialTheme.colorScheme.outline,
+                fontSize = 12.sp
+            )
         }
         Spacer(Modifier.height(8.dp))
     }

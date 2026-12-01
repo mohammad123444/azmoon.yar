@@ -211,16 +211,32 @@ fun LibraryScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(
-                onClick = { addOpen = true },
-                modifier = Modifier.weight(1f).heightIn(min = 50.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-            ) { Text("افزودن کتاب") }
-            OutlinedButton(
-                onClick = { search.open = !search.open },
-                modifier = Modifier.weight(1f).heightIn(min = 50.dp)
-            ) { Text("جستجوی کتاب") }
+        if (chosen == null) {
+            ManageHeader(
+                icon = "📚",
+                title = "کتابخانه",
+                subtitle = if (saved.isEmpty()) "کتاب‌های PDF شما اینجا نگه‌داری می‌شود"
+                else "${faDigits(saved.size)} کتاب روی گوشی · بدون اینترنت هم باز می‌شود",
+                action = { HeaderActionButton("افزودن کتاب") { addOpen = true } }
+            )
+        } else {
+            ManageHeader(
+                icon = yearIcon(chosen),
+                title = yearLabel(chosen),
+                crumb = "کتابخانه",
+                subtitle = "${faDigits(saved.count { yearOf(it) == chosen })} کتاب",
+                onBack = { onYearChange(null) },
+                action = { HeaderActionButton("افزودن کتاب") { addOpen = true } }
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        if (!search.open) {
+            SearchBarButton("جست‌وجوی کتاب در اینترنت (مثلاً ریاضی هفتم)") { search.open = true }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("🔎 جست‌وجوی کتاب", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = { search.open = false }) { Text("بستن") }
+            }
         }
 
         if (search.open) {
@@ -292,36 +308,26 @@ fun LibraryScreen(
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
 
         if (chosen == null && years.isEmpty()) {
-            Text(
-                "هنوز کتابی ذخیره نشده است. با «افزودن کتاب» یا «جستجوی کتاب» شروع کنید؛ پایهٔ هر کتاب خودکار اینجا پیدا می‌شود.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 14.sp
-            )
+            EmptyHint("📚", "هنوز کتابی ذخیره نشده است.\nبا «افزودن کتاب» یا جست‌وجو شروع کنید؛ پایهٔ هر کتاب خودکار پیدا می‌شود.")
         } else if (chosen == null) {
-            Text("انتخاب پایهٔ تحصیلی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(2.dp))
-            Text("پایه را انتخاب کنید.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-            Spacer(Modifier.height(8.dp))
+            SectionLabel("پایه‌های تحصیلی", years.size)
             years.forEach { y ->
                 YearCard(year = y, count = saved.count { yearOf(it) == y }, onClick = { onYearChange(y) })
             }
         } else {
-            YearHeader(year = chosen, onChange = { onYearChange(null) })
-            Spacer(Modifier.height(8.dp))
             val books = saved.filter { yearOf(it) == chosen }
+            SectionLabel("کتاب‌ها", books.size)
             if (books.isEmpty()) {
-                Text(
-                    "هنوز کتابی در این پایه نیست. با «افزودن کتاب» یا «جستجوی کتاب» اضافه کنید.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp
-                )
+                EmptyHint("📖", "هنوز کتابی در این پایه نیست.\nبا «افزودن کتاب» یا جست‌وجو اضافه کنید.")
             }
             books.forEach { b ->
                 BookCard(
                     title = b.title,
+                    hasLink = b.src.startsWith("http"),
+                    onShareLink = { shareBookLink(context, b) },
                     onOpen = { onOpen(b.id, b.title) },
                     onEdit = { toEdit = b },
                     onDelete = { toDelete = b }
@@ -597,7 +603,7 @@ private fun AddOwnBookDialog(defaultYear: String?, onDismiss: () -> Unit, onAdde
 private fun YearCard(year: String, count: Int, onClick: () -> Unit) {
     val shape = MaterialTheme.shapes.medium
     Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(shape).clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(shape).clickable(onClick = onClick),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -644,52 +650,51 @@ private fun yearLabel(y: String): String =
 private fun faDigits(n: Int): String =
     n.toString().map { if (it in '0'..'9') ('۰' + (it - '0')) else it }.joinToString("")
 
-/** سرتیتر پایهٔ انتخاب‌شده با دکمهٔ تغییر پایه */
-@Composable
-private fun YearHeader(year: String, onChange: () -> Unit) {
-    val shape = MaterialTheme.shapes.medium
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = shape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            YearBadge(year, size = 40)
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    yearLabel(year),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-            OutlinedButton(onClick = onChange) { Text("تغییر پایه") }
-        }
+private fun yearIcon(y: String): String {
+    val n = LibraryYears.number(y)
+    return if (n != null) faDigits(n) else if (y == LibraryYears.LEVEL_UNI) "🎓" else "📚"
+}
+
+/** ارسال لینک دانلود اصلیِ کتاب (همان نشانی‌ای که هنگام دانلود از جست‌وجو تأیید شده) */
+private fun shareBookLink(context: android.content.Context, b: LibSaved) {
+    val text = b.title + "\n" + b.src
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_TEXT, text)
+    }
+    try {
+        context.startActivity(android.content.Intent.createChooser(send, "ارسال لینک دانلود").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: Exception) {
+        Toast.makeText(context, "ارسال انجام نشد", Toast.LENGTH_SHORT).show()
     }
 }
 
+/** کارت کتاب: همان قالب کارت‌های مدیریت؛ زدن روی کارت کتاب را باز می‌کند و کارهای کم‌کاربرد در «⋮» است */
 @Composable
-private fun BookCard(title: String, onOpen: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = onOpen,
-                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                ) { Text("📖 باز کردن") }
-                TextButton(onClick = onEdit) { Text("✏️ ویرایش") }
-                TextButton(onClick = onDelete) { Text("🗑 حذف", color = Color(0xFFC62828)) }
+private fun BookCard(
+    title: String,
+    hasLink: Boolean,
+    onShareLink: () -> Unit,
+    onOpen: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Box(modifier = Modifier.padding(vertical = 5.dp)) {
+        ItemCard(
+            icon = "📖",
+            title = title,
+            subtitle = if (hasLink) "دانلودشده از اینترنت · لینک اصلی ذخیره است" else "فایل شخصی شما",
+            onClick = onOpen,
+            trailing = {
+                RowMenu(
+                    buildList {
+                        if (hasLink) add(MenuAction("ارسال لینک دانلود", "🔗") { onShareLink() })
+                        add(MenuAction("ویرایش نام و پایه", "✏️") { onEdit() })
+                        add(MenuAction("حذف کتاب", "🗑", danger = true) { onDelete() })
+                    }
+                )
             }
-        }
+        )
     }
 }
 

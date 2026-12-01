@@ -10,7 +10,7 @@ import java.io.IOException
 
 /** کتابی که روی گوشی ذخیره شده و تا وقتی خودِ کاربر حذف نکند می‌ماند */
 /** پایهٔ کتاب (مثلاً «هفتم»، «دانشگاه» یا «سایر») */
-data class LibSaved(val id: String, val title: String, val rev: Int, val year: String = "")
+data class LibSaved(val id: String, val title: String, val rev: Int, val year: String = "", val src: String = "")
 
 object LibraryStore {
     const val OWN_PREFIX = "my_"
@@ -37,7 +37,7 @@ object LibraryStore {
             (0 until arr.length()).mapNotNull {
                 val o = arr.getJSONObject(it)
                 val id = o.getString("id")
-                if (validId(id) && file(context, id).exists()) LibSaved(id, o.optString("title", id), o.optInt("rev", 0), o.optString("year", "")) else null
+                if (validId(id) && file(context, id).exists()) LibSaved(id, o.optString("title", id), o.optInt("rev", 0), o.optString("year", ""), o.optString("src", "")) else null
             }
         } catch (e: Exception) {
             emptyList()
@@ -46,7 +46,7 @@ object LibraryStore {
 
     private fun writeSaved(context: Context, list: List<LibSaved>) {
         val arr = JSONArray()
-        list.forEach { arr.put(JSONObject().put("id", it.id).put("title", it.title).put("rev", it.rev).put("year", it.year)) }
+        list.forEach { arr.put(JSONObject().put("id", it.id).put("title", it.title).put("rev", it.rev).put("year", it.year).put("src", it.src)) }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_SAVED, arr.toString()).apply()
     }
 
@@ -138,7 +138,7 @@ object LibraryStore {
                 tmp.copyTo(dest, overwrite = true)
                 tmp.delete()
             }
-            val item = LibSaved(id, title, 0, year)
+            val item = LibSaved(id, title, 0, year, url)
             writeSaved(context, saved(context) + item)
             return item
         } catch (e: Throwable) {

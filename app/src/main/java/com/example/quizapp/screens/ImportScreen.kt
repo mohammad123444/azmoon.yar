@@ -95,7 +95,6 @@ fun ImportScreen(
     var onlineCode by remember { mutableStateOf("") }
     var onlineMsg by remember { mutableStateOf<String?>(null) }
     var onlineBusy by remember { mutableStateOf(false) }
-    var fileOpen by rememberSaveable { mutableStateOf(false) }
 
     // دریافت آزمون آنلاین با کد (دانش‌آموز بدون ورود)
     fun fetchOnline(raw: String) {
@@ -182,6 +181,13 @@ fun ImportScreen(
             .verticalScroll(scroll)
             .padding(16.dp)
     ) {
+        ManageHeader(
+            icon = "📥",
+            title = "دریافت آزمون",
+            subtitle = "آزمونی که برایتان فرستاده‌اند را اینجا وارد کنید"
+        )
+        Spacer(Modifier.height(12.dp))
+
         val info = inspection
         if (info != null) {
             InspectionCard(
@@ -191,13 +197,69 @@ fun ImportScreen(
                 onImport = { importPicked() },
                 onCancel = { clearPicked() }
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
         } else if (busy) {
             Text("در حال بررسی فایل...", color = Color.Gray)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
         }
 
-        // اولین گزینه: ساخت آزمون جدید (کتاب و فصل را انتخاب می‌کنید و نوع آزمون را)
+        SectionLabel("راه‌های دریافت")
+
+        // راه اصلی: فایل JSON آزمون‌یار (همیشه باز)
+        FoldCard(
+            icon = "📁",
+            title = "فایل آزمون (JSON)",
+            desc = "فایلی که معلم یا دوستتان فرستاده است",
+            startOpen = true,
+            highlight = true
+        ) {
+            Text(
+                "فایل آزمون را از حافظهٔ گوشی انتخاب کنید؛ پیش از ذخیره، نام و سالم بودن آن نشان داده می‌شود.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 20.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = { filePicker.launch(arrayOf("*/*")) },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+            ) { Text("انتخاب فایل از حافظه", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+        }
+
+        if (OnlineApi.configured) {
+            Spacer(Modifier.height(10.dp))
+            FoldCard(
+                icon = "🔢",
+                title = "کد آزمون",
+                desc = "کد کوتاهی که برایتان فرستاده‌اند",
+                startOpen = onlineCode.isNotBlank() || onlineMsg != null
+            ) {
+                OutlinedTextField(
+                    value = onlineCode,
+                    onValueChange = { onlineCode = it.take(40) },
+                    label = { Text("کد آزمون (مثلاً K7M2QX)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                val om = onlineMsg
+                if (om != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("❌ $om", color = ImportRed, fontSize = 14.sp, lineHeight = 21.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = { fetchOnline(onlineCode) },
+                    enabled = !onlineBusy && onlineCode.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                ) { Text(if (onlineBusy) "در حال دریافت..." else "دریافت آزمون", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        SearchCard(enabled = !busy, onClick = onOpenSearch)
+
+        SectionLabel("ساخت آزمون")
         CreateExamCard(
             books = books,
             onBooksChange = onBooksChange,
@@ -205,71 +267,6 @@ fun ImportScreen(
             presetChapter = presetChapter,
             onCreate = onCreate
         )
-        Spacer(Modifier.height(10.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { fileOpen = !fileOpen },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("📁 دریافت فایل JSON از حافظه", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text(if (fileOpen) "⌃" else "⌄", fontSize = 22.sp)
-                }
-                if (fileOpen) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "فایل آزمونی که برایتان فرستاده‌اند (JSON) را از حافظهٔ گوشی انتخاب کنید.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 20.sp
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Button(
-                        onClick = { filePicker.launch(arrayOf("*/*")) },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                    ) { Text("انتخاب فایل از حافظه", fontSize = 16.sp) }
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-
-        if (OnlineApi.configured) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text("🔢 کد آزمون", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = onlineCode,
-                        onValueChange = { onlineCode = it.take(40) },
-                        label = { Text("کد آزمون (مثلاً K7M2QX)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    val om = onlineMsg
-                    if (om != null) {
-                        Spacer(Modifier.height(6.dp))
-                        Text("❌ $om", color = ImportRed, fontSize = 14.sp, lineHeight = 21.sp)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = { fetchOnline(onlineCode) },
-                        enabled = !onlineBusy && onlineCode.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                    ) { Text(if (onlineBusy) "در حال دریافت..." else "دریافت آزمون", fontSize = 16.sp) }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-        }
-
-        SearchCard(enabled = !busy, onClick = onOpenSearch)
         Spacer(Modifier.height(16.dp))
     }
 }
@@ -284,7 +281,6 @@ private fun CreateExamCard(
     onCreate: (kind: Int, book: String, chapter: String) -> Unit
 ) {
     val context = LocalContext.current
-    var open by rememberSaveable { mutableStateOf(presetBook.isNotBlank()) }
     var selBook by rememberSaveable { mutableStateOf(presetBook) }
     var selChapter by rememberSaveable { mutableStateOf(presetChapter) }
 
@@ -294,65 +290,54 @@ private fun CreateExamCard(
     val curBook = book?.name.orEmpty()
     val curChapter = selChapter.takeIf { it in chapters }.orEmpty()
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    FoldCard(
+        icon = "✍️",
+        title = "ساخت آزمون جدید",
+        desc = "کتاب و فصل را انتخاب کنید و آزمون بسازید",
+        startOpen = presetBook.isNotBlank()
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { open = !open },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("✍️ ساخت آزمون جدید", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text(if (open) "⌃" else "⌄", fontSize = 22.sp)
-            }
-            if (open) {
-                Spacer(Modifier.height(10.dp))
-                NamePicker(
-                    label = "کتاب",
-                    selected = curBook,
-                    options = books.map { it.name },
-                    newLabel = "نام کتاب تازه (مثلاً عربی هفتم)",
-                    onSelect = { selBook = it; selChapter = "" },
-                    onAdd = { name ->
-                        if (books.any { it.name == name }) {
-                            Toast.makeText(context, "این کتاب قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
-                        } else {
-                            onBooksChange(ExamStore.addBook(books, name))
-                            selBook = name
-                            selChapter = ""
-                        }
-                    }
-                )
-                if (curBook.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    NamePicker(
-                        label = "فصل",
-                        selected = curChapter,
-                        options = chapters,
-                        newLabel = "نام فصل تازه (مثلاً فصل ۱)",
-                        onSelect = { selChapter = it },
-                        onAdd = { name ->
-                            if (name in chapters) {
-                                Toast.makeText(context, "این فصل قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
-                            } else {
-                                onBooksChange(ExamStore.addChapter(books, curBook, name))
-                                selChapter = name
-                            }
-                        }
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                if (curBook.isEmpty() || curChapter.isEmpty()) {
-                    Text("اول کتاب و فصل را انتخاب کنید (یا تازه بسازید).", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        NamePicker(
+            label = "کتاب",
+            selected = curBook,
+            options = books.map { it.name },
+            newLabel = "نام کتاب تازه (مثلاً عربی هفتم)",
+            onSelect = { selBook = it; selChapter = "" },
+            onAdd = { name ->
+                if (books.any { it.name == name }) {
+                    Toast.makeText(context, "این کتاب قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ActionCard("📝", "سوال‌ها و پاسخ‌ها یکجا", "سوال‌ها، پاسخ‌ها و تحلیل را بچسبانید", { onCreate(0, curBook, curChapter) })
-                        ActionCard("☑️", "آزمون تستی (گزینه‌به‌گزینه)", "سوال با چهار گزینه و گزینهٔ درست", { onCreate(1, curBook, curChapter) })
-                        ActionCard("📎", "آزمون از PDF یا عکس", "سوال‌ها را از فایل بگیرید", { onCreate(2, curBook, curChapter) })
+                    onBooksChange(ExamStore.addBook(books, name))
+                    selBook = name
+                    selChapter = ""
+                }
+            }
+        )
+        if (curBook.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            NamePicker(
+                label = "فصل",
+                selected = curChapter,
+                options = chapters,
+                newLabel = "نام فصل تازه (مثلاً فصل ۱)",
+                onSelect = { selChapter = it },
+                onAdd = { name ->
+                    if (name in chapters) {
+                        Toast.makeText(context, "این فصل قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
+                    } else {
+                        onBooksChange(ExamStore.addChapter(books, curBook, name))
+                        selChapter = name
                     }
                 }
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        if (curBook.isEmpty() || curChapter.isEmpty()) {
+            Text("اول کتاب و فصل را انتخاب کنید (یا تازه بسازید).", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionCard("📝", "سوال‌ها و پاسخ‌ها یکجا", "سوال‌ها، پاسخ‌ها و تحلیل را بچسبانید", { onCreate(0, curBook, curChapter) })
+                ActionCard("☑️", "آزمون تستی (گزینه‌به‌گزینه)", "سوال با چهار گزینه و گزینهٔ درست", { onCreate(1, curBook, curChapter) })
+                ActionCard("📎", "آزمون از PDF یا عکس", "سوال‌ها را از فایل بگیرید", { onCreate(2, curBook, curChapter) })
             }
         }
     }
@@ -424,44 +409,26 @@ private fun NamePicker(
     }
 }
 
-/** جست‌وجو در اینترنت: مثل «ساخت آزمون جدید» تاشو است (پیش‌فرض بسته) */
+/** جست‌وجو در اینترنت: کارت تاشوی یکدست (پیش‌فرض بسته) */
 @Composable
 private fun SearchCard(enabled: Boolean, onClick: () -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    FoldCard(
+        icon = "🔎",
+        title = "جست‌وجو در اینترنت",
+        desc = "PDF آزمون را پیدا و دریافت کنید"
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { open = !open },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "🔎 جست‌وجو در اینترنت",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(if (open) "⌃" else "⌄", fontSize = 22.sp)
-            }
-            if (open) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "PDF آزمون را پیدا و دریافت کنید. فقط این راه اینترنت می‌خواهد.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp
-                )
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = onClick,
-                    enabled = enabled,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                ) { Text("جست‌وجوی آزمون", fontSize = 16.sp) }
-            }
-        }
+        Text(
+            "فقط این راه اینترنت می‌خواهد.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 13.sp,
+            lineHeight = 19.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+        ) { Text("جست‌وجوی آزمون", fontSize = 16.sp) }
     }
 }
 

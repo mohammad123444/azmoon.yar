@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -57,6 +58,12 @@ fun HomeScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
+        ManageHeader(
+            icon = "🎓",
+            title = "آزمون‌ها",
+            subtitle = if (visibleBooks.isEmpty()) "کتاب‌ها و آزمون‌های شما اینجا نشان داده می‌شود"
+            else "${visibleBooks.size} کتاب · ${visibleBooks.sumOf { it.exams.size }} آزمون"
+        )
         if (visibleBooks.isEmpty()) {
             Spacer(Modifier.height(8.dp))
             EmptyHome(onGoImport = onGoImport, onGoTeacher = onGoTeacher)
@@ -81,7 +88,7 @@ private fun ColumnScope.HomeContent(
         if (hasQuery) ExamSearch.search(visibleBooks, query) else emptyList()
     }
 
-    Spacer(Modifier.height(4.dp))
+    Spacer(Modifier.height(10.dp))
 
     val clearIcon: (@Composable () -> Unit)? = if (hasQuery) {
         { TextButton(onClick = { onQueryChange("") }) { Text("✕") } }
@@ -93,7 +100,7 @@ private fun ColumnScope.HomeContent(
         onValueChange = onQueryChange,
         placeholder = { Text("🔎 جست‌وجوی کتاب، فصل یا آزمون") },
         singleLine = true,
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(14.dp),
         trailingIcon = clearIcon,
         modifier = Modifier.fillMaxWidth()
     )
@@ -101,14 +108,7 @@ private fun ColumnScope.HomeContent(
 
     if (hasQuery) {
         if (hits.isEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text("نتیجه‌ای برای «${query.trim()}» پیدا نشد.", fontSize = 16.sp)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "کلمهٔ کوتاه‌تری بنویسید؛ مثلاً فقط نام کتاب.",
-                color = MaterialTheme.colorScheme.outline,
-                fontSize = 13.sp
-            )
+            EmptyHint("🔎", "نتیجه‌ای برای «${query.trim()}» پیدا نشد.\nکلمهٔ کوتاه‌تری بنویسید؛ مثلاً فقط نام کتاب.")
             Spacer(Modifier.height(12.dp))
             OutlinedButton(
                 onClick = { onQueryChange("") },
@@ -160,26 +160,26 @@ private fun ColumnScope.HomeContent(
 
 @Composable
 private fun ResumeCard(session: SavedSession, exam: Exam, onResume: () -> Unit) {
+    val fg = MaterialTheme.colorScheme.onPrimaryContainer
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            val fg = MaterialTheme.colorScheme.onPrimaryContainer
+        Column(modifier = Modifier.padding(14.dp)) {
             Text("▶ ادامهٔ آزمون قبلی", color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Spacer(Modifier.height(4.dp))
-            Text("${session.bookName} — ${exam.title}", color = fg, fontSize = 14.sp)
-            Text(SessionLogic.progressText(session), color = fg, fontSize = 13.sp)
+            Text("${session.bookName} — ${exam.title}", color = fg, fontSize = 14.sp, maxLines = 1)
+            Text(SessionLogic.progressText(session), color = fg.copy(alpha = 0.8f), fontSize = 13.sp)
             Spacer(Modifier.height(10.dp))
             Button(
                 onClick = onResume,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 )
-            ) { Text("ادامه", fontSize = 16.sp) }
+            ) { Text("ادامه", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -188,22 +188,7 @@ private fun ResumeCard(session: SavedSession, exam: Exam, onResume: () -> Unit) 
 @Composable
 private fun EmptyHome(onGoImport: () -> Unit, onGoTeacher: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Text("🎓", fontSize = 36.sp)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "هنوز آزمونی وجود ندارد",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-        }
+        EmptyHint("🎓", "هنوز آزمونی وجود ندارد.\nیک آزمون دریافت کنید یا در مدیریت بسازید.")
         SectionLabel("دانش‌آموز")
         ActionCard("📥", "دریافت آزمون", "فایل آزمون را وارد کنید", onGoImport, primary = true)
         SectionLabel("مدیریت")
