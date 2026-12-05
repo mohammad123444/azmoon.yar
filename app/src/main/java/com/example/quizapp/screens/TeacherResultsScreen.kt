@@ -237,7 +237,7 @@ fun TeacherResultsScreen(
                     tick++
                 },
                 onDelete = { deleteTarget = s },
-                onRegister = { regEntries = listOf(s.result.studentName to effective(s)) }
+                onRegister = { v -> regEntries = listOf(s.result.studentName to v) }
             )
             Spacer(Modifier.height(10.dp))
         }
@@ -269,7 +269,7 @@ private fun ResultCard(
     exam: Exam,
     onScore: (Double?) -> Unit,
     onDelete: () -> Unit,
-    onRegister: () -> Unit
+    onRegister: (Double) -> Unit
 ) {
     val context = LocalContext.current
     val r = stored.result
@@ -318,12 +318,13 @@ private fun ResultCard(
                         } else {
                             // نمرهٔ برابر با نمرهٔ خودکار، «دستی» حساب نمی‌شود
                             onScore(if (Math.abs(v - auto) < 0.005) null else v)
-                            Toast.makeText(context, "نمره ثبت شد", Toast.LENGTH_SHORT).show()
+                            // نمره فقط در همین فهرست نمی‌ماند: بلافاصله پنجرهٔ «ثبت در دفتر نمرات» باز می‌شود
+                            onRegister(v)
                         }
                     },
                     modifier = Modifier.heightIn(min = 56.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                ) { Text("ثبت") }
+                ) { Text("ثبت در دفتر") }
             }
             Text(
                 if (stored.scoreOverride != null) "نمرهٔ دستی شما ثبت شده • نمرهٔ خودکار: ${ResultLogic.scoreText(auto)}"
@@ -335,7 +336,7 @@ private fun ResultCard(
                 if (ev.fromExam) {
                     TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "▲ پنهان کردن پاسخ‌ها" else "▼ دیدن پاسخ‌ها") }
                 }
-                TextButton(onClick = onRegister) { Text("📒 ثبت در دفتر") }
+                TextButton(onClick = { onRegister(ResultLogic.parseScore(scoreText) ?: shown) }) { Text("📒 ثبت در دفتر") }
                 TextButton(onClick = onDelete) { Text("🗑 حذف", color = ResRed) }
             }
 
