@@ -219,7 +219,7 @@ fun LibraryScreen(
         } else {
             ManageHeader(
                 title = yearLabel(chosen),
-                crumb = "کتابخانه",
+                crumb = "کتاب‌ها",
                 onBack = { onYearChange(null) }
             )
         }

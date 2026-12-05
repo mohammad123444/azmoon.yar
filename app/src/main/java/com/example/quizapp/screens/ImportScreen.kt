@@ -238,7 +238,7 @@ fun ImportScreen(
             GroupHeader("🤖", "ارسال به هوش مصنوعی", "فایل را بفرستید؛ سوال و پاسخ آماده می‌شود")
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChoiceCard(
-                    "📖", "متن کتاب (از کتابخانه)",
+                    "📖", "متن کتاب (از بخش کتاب‌ها)",
                     "صفحه‌های کتاب را بفرستید؛ هوش مصنوعی از روی آن‌ها آزمون می‌سازد (تستی، تشریحی، با پاسخ و تحلیل)",
                     onClick = {
                         libPrefs.edit().putBoolean("p_summary", false).apply()
@@ -381,7 +381,7 @@ private fun ChoiceCard(
 }
 
 /**
- * ساخت آزمون و مرور درس با دست: اول کتاب و فصل، بعد دو دستهٔ جدا:
+ * ساخت آزمون و مرور درس با دست: دو دستهٔ جدا (مقصد هنگام انتخاب پرسیده می‌شود):
  * «مرور درس» (نوشتن یا ساخت با هوش مصنوعی) و «آزمون» (سوال، پاسخ و پاسخ تحلیلی؛ تستی یا تشریحی)
  */
 @Composable
@@ -407,44 +407,64 @@ private fun CreateExamCard(
         mutableStateOf(if (curChapter.isEmpty()) 0 else NotesStore.reviews(context, curBook, curChapter).size)
     }
 
-    // ۱) کتاب و فصل (برای گزینه‌هایی که با دست ساخته می‌شوند)
-    FoldCard(icon = "📚", title = "کتاب و فصل", startOpen = curBook.isEmpty(), highlight = true) {
-        NamePicker(
-            label = "کتاب",
-            selected = curBook,
-            options = books.map { it.name },
-            newLabel = "نام کتاب تازه (مثلاً عربی هفتم)",
-            onSelect = { selBook = it; selChapter = ""; reviewOpen = false },
-            onAdd = { name ->
-                if (books.any { it.name == name }) {
-                    Toast.makeText(context, "این کتاب قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
-                } else {
-                    onBooksChange(ExamStore.addBook(books, name))
-                    selBook = name
-                    selChapter = ""
-                    reviewOpen = false
-                }
-            }
-        )
-        if (curBook.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            NamePicker(
-                label = "فصل (اختیاری)",
-                selected = curChapter,
-                options = chapters,
-                newLabel = "نام فصل تازه (مثلاً فصل ۱)",
-                onSelect = { selChapter = it; reviewOpen = false },
-                onAdd = { name ->
-                    if (name in chapters) {
-                        Toast.makeText(context, "این فصل قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
-                    } else {
-                        onBooksChange(ExamStore.addChapter(books, curBook, name))
-                        selChapter = name
-                        reviewOpen = false
+    // مقصد (پوشه و زیرپوشه) فقط هنگام انتخاب یک گزینه پرسیده می‌شود؛ -1 = نوشتن مرور درس، ۰ تا ۲ = نوع آزمون
+    var askFor by rememberSaveable { mutableStateOf<Int?>(null) }
+    val action = askFor
+    if (action != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askFor = null },
+            title = { Text("در کدام پوشه ذخیره شود؟") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    NamePicker(
+                        label = "پوشه",
+                        selected = curBook,
+                        options = books.map { it.name },
+                        newLabel = "نام پوشهٔ تازه (مثلاً عربی هفتم)",
+                        onSelect = { selBook = it; selChapter = ""; reviewOpen = false },
+                        onAdd = { name ->
+                            if (books.any { it.name == name }) {
+                                Toast.makeText(context, "این پوشه قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
+                            } else {
+                                onBooksChange(ExamStore.addBook(books, name))
+                                selBook = name
+                                selChapter = ""
+                                reviewOpen = false
+                            }
+                        }
+                    )
+                    if (curBook.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        NamePicker(
+                            label = if (action == -1) "فصل" else "فصل (اختیاری)",
+                            selected = curChapter,
+                            options = chapters,
+                            newLabel = "نام فصل تازه (مثلاً فصل ۱)",
+                            onSelect = { selChapter = it; reviewOpen = false },
+                            onAdd = { name ->
+                                if (name in chapters) {
+                                    Toast.makeText(context, "این فصل قبلاً ساخته شده", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    onBooksChange(ExamStore.addChapter(books, curBook, name))
+                                    selChapter = name
+                                    reviewOpen = false
+                                }
+                            }
+                        )
                     }
                 }
-            )
-        }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = curBook.isNotEmpty() && (action != -1 || curChapter.isNotEmpty()),
+                    onClick = {
+                        askFor = null
+                        if (action == -1) reviewOpen = true else onCreate(action, curBook, curChapter)
+                    }
+                ) { Text("ادامه") }
+            },
+            dismissButton = { TextButton(onClick = { askFor = null }) { Text("انصراف") } }
+        )
     }
 
     // ۲) مرور درس
@@ -453,9 +473,7 @@ private fun CreateExamCard(
         ChoiceCard(
             "✍️", "نوشتن یا چسباندن مرور درس",
             "خلاصه را خودتان بنویسید یا جواب هوش مصنوعی را بچسبانید",
-            enabled = curChapter.isNotEmpty(),
-            disabledHint = "اول کتاب و فصل را انتخاب کنید",
-            onClick = { reviewOpen = !reviewOpen }
+            onClick = { if (reviewOpen) reviewOpen = false else askFor = -1 }
         )
         if (reviewOpen && curChapter.isNotEmpty()) {
             Card(
@@ -490,24 +508,20 @@ private fun CreateExamCard(
     // ۳) آزمون با دست
     GroupHeader("☑️", "آزمون", "سوال، پاسخ و پاسخ تحلیلی؛ هم تستی هم تشریحی")
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val need = "اول یک کتاب انتخاب کنید"
         ChoiceCard(
             "📝", "سوال، پاسخ و پاسخ تحلیلی",
             "سوال‌ها، پاسخ‌ها و تحلیل‌ها را در سه کادر بنویسید یا بچسبانید؛ پاسخ‌ها هم تستی باشد هم تشریحی",
-            enabled = curBook.isNotEmpty(), disabledHint = need,
-            onClick = { onCreate(0, curBook, curChapter) }
+            onClick = { askFor = 0 }
         )
         ChoiceCard(
             "☑️", "آزمون تستی گزینه‌به‌گزینه",
             "هر سوال را با چهار گزینه وارد کنید و گزینهٔ درست را مشخص کنید",
-            enabled = curBook.isNotEmpty(), disabledHint = need,
-            onClick = { onCreate(1, curBook, curChapter) }
+            onClick = { askFor = 1 }
         )
         ChoiceCard(
             "📎", "آزمون از PDF یا عکس",
             "فایل سوال‌ها را بگذارید و پاسخ‌ها (و پاسخ تحلیلی) را جداگانه وارد کنید",
-            enabled = curBook.isNotEmpty(), disabledHint = need,
-            onClick = { onCreate(2, curBook, curChapter) }
+            onClick = { askFor = 2 }
         )
     }
 }
