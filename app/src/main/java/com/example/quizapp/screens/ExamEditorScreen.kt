@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +67,8 @@ fun ExamEditorScreen(
     val original = book?.exams?.firstOrNull { it.key == originalKey }
 
     var title by rememberSaveable(originalKey) { mutableStateOf(original?.title ?: "") }
+    // آزمون تازه: تا وقتی نام را خودتان دست نزده‌اید، نام پیش‌فرض (تستی ۱، تشریحی ۲، ...) خودکار نوشته می‌شود
+    var titleEdited by rememberSaveable(originalKey) { mutableStateOf(originalKey != null) }
     var questionsText by rememberSaveable(originalKey) {
         mutableStateOf(original?.let { ExamText.numbered(it.questions.map { q -> OptionParser.editorQuestionText(q) }) } ?: "")
     }
@@ -89,15 +92,119 @@ fun ExamEditorScreen(
     // پاسخ تحلیلی اختیاری: به شمارهٔ سوال وصل می‌شود
     val aligned = QuestionParser.alignOptional(questionItems, QuestionParser.parseItems(analysisText))
     val analysisError = aligned.error
-    val canSave = title.isNotBlank() && pairs.isNotEmpty() && pairError == null && analysisError == null
 
     // سوالِ دارای چهار گزینه (الف ب ج د / A B C D / 1 2 3 4) که پاسخش مشخص باشد «تستی» می‌شود؛ بقیه تشریحی‌اند
     val built = pairs.map { (q, a) -> OptionParser.build(q, a) }
     val testCount = built.count { it.isTest }
+
+    // نام پیش‌فرض بر اساس نوع سوال‌ها و شمارهٔ آزمون‌های ثبت‌شدهٔ همین فصل
+    val kindName = when {
+        built.isEmpty() -> ""
+        built.all { it.isTest } -> "تستی"
+        built.none { it.isTest } -> "تشریحی"
+        else -> "تستی تشریحی"
+    }
+    val autoTitle = if (kindName.isEmpty()) "" else kindName + " " + persianDigits(nextExamNumber(book, chapter, kindName))
+    LaunchedEffect(autoTitle) {
+        if (!titleEdited && autoTitle.isNotEmpty()) title = autoTitle
+    }
+    val effTitle = title.trim().ifBlank { autoTitle }
+    val canSave = effTitle.isNotBlank() && pairs.isNotEmpty() && pairError == null && analysisError == null
     val unresolvedCount = built.count { it.unresolved }
+
+    // فرمول نامطمئن ([؟] که هوش مصنوعی گذاشته) یا ناتمام ($ بدون جفت، آکولاد ناقص): شمارهٔ سوال‌ها
+    val formulaIssues = remember(built.map { it.stem + it.options.joinToString() + it.answer }) {
+        built.mapIndexedNotNull { i, b ->
+            val parts = listOf(b.stem, b.answer) + b.options
+            val bad = parts.any { it.contains("[؟]") || it.contains("[?]") || com.example.quizapp.MathText.brokenFormula(it) }
+            if (bad) i + 1 else null
+        }
+    }
+
+    // هشدار سوال تکراری: با سوال‌های ثبت‌شدهٔ همین فصل و میان سوال‌های تازه مقایسه می‌شود
+    val dupHits = remember(built.map { it.stem }, book, chapter, originalKey) {
+        com.example.quizapp.DuplicateCheck.find(book, chapter, originalKey, built.map { it.stem })
+    }
+
+    // اگر جواب هوش مصنوعی از قبل کپی شده، پیشنهاد چسباندن با یک لمس
+    var clipSuggestion by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (originalKey == null && questionsText.isBlank()) {
+            try {
+                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                val raw = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                if (raw.isNotBlank() && com.example.quizapp.AiReply.place(raw, "", "", "") != null) clipSuggestion = true
+            } catch (e: Exception) { }
+        }
+    }
 
     // تاریخ بارگذاری: سوالی که قبلاً ذخیره شده تاریخ خودش را نگه می‌دارد، سوال تازه «جدید» است
     fun savedDate(q: String): Long? = original?.questions?.firstOrNull { it.q == q }?.addedAt
+
+    // چسباندن جواب هوش مصنوعی از کلیپ‌بورد در کادرهای سوال/پاسخ/تحلیل
+    fun pasteAi() {
+        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val raw = try {
+            cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+        } catch (e: Exception) { "" }
+        val placement = if (raw.isBlank()) null
+        else com.example.quizapp.AiReply.place(raw, questionsText, answersText, analysisText)
+        if (placement == null) {
+            Toast.makeText(
+                context,
+                if (raw.isBlank()) "چیزی کپی نشده است؛ جواب هوش مصنوعی را کپی کنید و دوباره بزنید"
+                else "بخش سوال/پاسخ در متن کپی‌شده پیدا نشد (یا هر سه کادر پر است)",
+                Toast.LENGTH_LONG
+            ).show()
+        } else {
+            questionsText = placement.questions
+            answersText = placement.answers
+            analysisText = placement.analysis
+            Toast.makeText(
+                context,
+                "جایگذاری شد: " + placement.placed.joinToString("، ") { com.example.quizapp.AiReply.label(it) },
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    // آمدن از پیشنهاد «جواب هوش مصنوعی آماده است»: جواب خودکار چسبانده می‌شود
+    LaunchedEffect(Unit) {
+        if (com.example.quizapp.PendingAi.autoPaste) {
+            com.example.quizapp.PendingAi.autoPaste = false
+            if (originalKey == null && questionsText.isBlank()) pasteAi()
+        }
+    }
+
+    // ذخیرهٔ آزمون؛ هم دکمهٔ بالا و هم دکمهٔ پایین صفحه از همین استفاده می‌کنند
+    fun saveExam() {
+        val newTitle = effTitle
+        val newKey = Exam.keyOf(chapter, newTitle)
+        val duplicate = book?.exams?.any { it.key == newKey && it.key != originalKey } == true
+        if (duplicate) {
+            Toast.makeText(context, "آزمونی با این نام در این فصل هست", Toast.LENGTH_LONG).show()
+        } else {
+            val now = System.currentTimeMillis()
+            val exam = Exam(
+                newTitle,
+                built.mapIndexed { i, bq ->
+                    Question(
+                        bq.stem,
+                        bq.answer,
+                        savedDate(bq.stem) ?: now,
+                        aligned.values.getOrElse(i) { "" },
+                        if (bq.isTest) bq.options else emptyList(),
+                        if (bq.isTest) bq.correct else -1
+                    )
+                },
+                chapter = chapter
+            )
+            onBooksChange(ExamStore.saveExam(books, bookName, originalKey, exam))
+            Toast.makeText(context, "ذخیره شد", Toast.LENGTH_SHORT).show()
+            onDone()
+        }
+    }
+
 
     Column(
         modifier = Modifier
@@ -117,42 +224,127 @@ fun ExamEditorScreen(
         Spacer(Modifier.height(10.dp))
 
         // جواب هوش مصنوعی را کپی کنید؛ با یک لمس در کادرهای سوال/پاسخ/تحلیل جا می‌گیرد
-        Button(
-            onClick = {
-                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                val raw = try {
-                    cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-                } catch (e: Exception) { "" }
-                val placement = if (raw.isBlank()) null
-                else com.example.quizapp.AiReply.place(raw, questionsText, answersText, analysisText)
-                if (placement == null) {
-                    Toast.makeText(
-                        context,
-                        if (raw.isBlank()) "چیزی کپی نشده است؛ جواب هوش مصنوعی را کپی کنید و دوباره بزنید"
-                        else "بخش سوال/پاسخ در متن کپی‌شده پیدا نشد (یا هر سه کادر پر است)",
-                        Toast.LENGTH_LONG
-                    ).show()
-                } else {
-                    questionsText = placement.questions
-                    answersText = placement.answers
-                    analysisText = placement.analysis
-                    Toast.makeText(
-                        context,
-                        "جایگذاری شد: " + placement.placed.joinToString("، ") { com.example.quizapp.AiReply.label(it) },
-                        Toast.LENGTH_LONG
-                    ).show()
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { pasteAi() },
+                modifier = Modifier.weight(2f).heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+            ) { Text("📥 چسباندن جواب هوش مصنوعی", fontSize = 13.sp) }
+            Button(
+                onClick = { saveExam() },
+                enabled = canSave,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+            ) { Text("💾 ذخیره", fontSize = 14.sp) }
+        }
+        if (clipSuggestion && questionsText.isBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            ) {
+                Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "📋 جواب هوش مصنوعی کپی‌شده پیدا شد",
+                        fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { pasteAi(); clipSuggestion = false }) { Text("بچسبان", fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = { clipSuggestion = false }) { Text("✕") }
                 }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-        ) { Text("📥 چسباندن جواب هوش مصنوعی") }
+            }
+        }
+        if (originalKey == null) {
+            // مرحله‌ها: ۱ ارسال صفحه (انجام‌شده) ← ۲ چسباندن جواب ← ۳ ذخیره
+            val step = if (pairs.isEmpty()) 2 else 3
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf("۱ ارسال صفحه", "۲ چسباندن جواب", "۳ ذخیره").forEachIndexed { i, label ->
+                    val n = i + 1
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (n == step) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    ) {
+                        Text(
+                            (if (n < step) "✓ " else "") + label,
+                            fontSize = 12.sp,
+                            fontWeight = if (n == step) FontWeight.Bold else FontWeight.Normal,
+                            color = if (n == step) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+        if (!canSave) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                when {
+                    pairs.isEmpty() -> "برای ذخیره: سوال‌ها و پاسخ‌ها را بچسبانید."
+                    pairError != null || analysisError != null -> "برای ذخیره: خطای قرمزِ پایین را برطرف کنید."
+                    else -> "برای ذخیره: نام آزمون را بنویسید."
+                },
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.outline
+            )
+        }
+        if (formulaIssues.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFDE7E7))
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        "❗ فرمول سوال ${formulaIssues.take(8).joinToString("، ")}" +
+                            (if (formulaIssues.size > 8) " و ${formulaIssues.size - 8} مورد دیگر" else "") + " را بررسی کنید",
+                        fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF8B1A1A)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "هوش مصنوعی در خواندن آن مطمئن نبوده ([؟]) یا فرمول ناتمام است. در پیش‌نمایش پایین ببینید و با کتاب مقایسه کنید؛ بعد [؟] را پاک کنید.",
+                        fontSize = 12.sp, lineHeight = 18.sp, color = Color(0xFF8B1A1A)
+                    )
+                }
+            }
+        }
+        if (dupHits.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3CD))
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        "⚠️ ${dupHits.size} سوال شبیه سوال‌های قبلی است",
+                        fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF5D4300)
+                    )
+                    dupHits.take(3).forEach { h ->
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "سوال ${h.number} ≈ «${h.similar.replace("\n", " ").take(45)}» (${h.where})",
+                            fontSize = 12.sp, lineHeight = 18.sp, color = Color(0xFF5D4300)
+                        )
+                    }
+                    if (dupHits.size > 3) {
+                        Text("و ${dupHits.size - 3} مورد دیگر", fontSize = 12.sp, color = Color(0xFF5D4300))
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text("فقط هشدار است؛ اگر عمدی است ذخیره کنید.", fontSize = 11.sp, color = Color(0xFF7A5C00))
+                }
+            }
+        }
         Spacer(Modifier.height(12.dp))
 
         EditorCard("نام آزمون") {
             OutlinedTextField(
                 value = title,
-                onValueChange = { title = it },
-                label = { Text("نام آزمون (مثلاً درس ۱)") },
+                onValueChange = { title = it; titleEdited = true },
+                label = { Text("نام آزمون (خودکار؛ هر چه خواستید بنویسید)") },
                 singleLine = true,
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth()
@@ -304,33 +496,7 @@ fun ExamEditorScreen(
         }
 
         Button(
-            onClick = {
-                val newTitle = title.trim()
-                val newKey = Exam.keyOf(chapter, newTitle)
-                val duplicate = book?.exams?.any { it.key == newKey && it.key != originalKey } == true
-                if (duplicate) {
-                    Toast.makeText(context, "آزمونی با این نام در این فصل هست", Toast.LENGTH_LONG).show()
-                } else {
-                    val now = System.currentTimeMillis()
-                    val exam = Exam(
-                        newTitle,
-                        built.mapIndexed { i, bq ->
-                            Question(
-                                bq.stem,
-                                bq.answer,
-                                savedDate(bq.stem) ?: now,
-                                aligned.values.getOrElse(i) { "" },
-                                if (bq.isTest) bq.options else emptyList(),
-                                if (bq.isTest) bq.correct else -1
-                            )
-                        },
-                        chapter = chapter
-                    )
-                    onBooksChange(ExamStore.saveExam(books, bookName, originalKey, exam))
-                    Toast.makeText(context, "ذخیره شد", Toast.LENGTH_SHORT).show()
-                    onDone()
-                }
-            },
+            onClick = { saveExam() },
             enabled = canSave,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             colors = ButtonDefaults.buttonColors(
@@ -358,4 +524,17 @@ private fun EditorCard(title: String, content: @Composable ColumnScope.() -> Uni
             content()
         }
     }
+}
+
+
+private fun persianDigits(n: Int): String = n.toString().map { '۰' + (it - '0') }.joinToString("")
+
+/** شمارهٔ بعدیِ آزمونی که نامش «<نوع> <عدد>» است، میان آزمون‌های ثبت‌شدهٔ همین فصل (ارقام فارسی یا لاتین) */
+private fun nextExamNumber(book: Book?, chapter: String, kind: String): Int {
+    val re = Regex("^" + Regex.escape(kind) + "\\s+([0-9۰-۹]+)$")
+    val max = book?.exams.orEmpty().filter { it.chapter == chapter }.mapNotNull { e ->
+        re.find(e.title.trim())?.groupValues?.get(1)
+            ?.map { if (it in '۰'..'۹') '0' + (it - '۰') else it }?.joinToString("")?.toIntOrNull()
+    }.maxOrNull() ?: 0
+    return max + 1
 }

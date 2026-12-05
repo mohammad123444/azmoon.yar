@@ -65,6 +65,7 @@ import com.example.quizapp.StudentResult
 import com.example.quizapp.Evaluation
 import com.example.quizapp.SavedSession
 import com.example.quizapp.SessionLogic
+import com.example.quizapp.WrongStore
 import com.example.quizapp.ui.theme.GreenDark
 import com.example.quizapp.ui.theme.GreenLight
 import com.example.quizapp.ui.theme.GreenPrimary
@@ -185,6 +186,12 @@ fun ExamModeScreen(
             timed = limitMin > 0
         )
     )
+
+    // سوال‌های غلط برای «آزمون از اشتباهات من» ثبت می‌شود (و با درست‌شدن، از فهرست برمی‌افتد)
+    val wrongContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(finished, marks.toMap()) {
+        if (finished) WrongStore.record(wrongContext, bookName, exam.chapter, questions, marks.toMap())
+    }
 
     // ذخیرهٔ خودکار (با کمی تأخیر تا با هر حرف نوشتن ذخیره نشود) و ذخیره هنگام خروج از صفحه
     LaunchedEffect(index, finished, answers.toMap(), marks.toMap()) {
@@ -469,33 +476,7 @@ private fun ExamResultView(
                     }
                 }
             }
-            if (result != null) {
-                item {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        OnlineSubmitStatus(result)
-                        Text(
-                            "اگر ارسال خودکار نشد، نتیجه را دستی برای معلم بفرستید.",
-                            fontSize = 13.sp,
-                            color = Color.Gray
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        BarRow {
-                            BarButton(
-                                "📤 ارسال به معلم",
-                                onClick = { shareTextMessage(context, ResultCodec.toShareText(result), "ارسال نتیجه به معلم") }
-                            )
-                            BarButton(
-                                "📋 کپی نتیجه",
-                                kind = BarKind.Outline,
-                                onClick = {
-                                    com.example.quizapp.screens.copyToClipboard(context, ResultCodec.toShareText(result))
-                                    android.widget.Toast.makeText(context, "کپی شد؛ برای معلم بفرستید", android.widget.Toast.LENGTH_SHORT).show()
-                                }
-                            )
-                        }
-                    }
-                }
-            }
+            // (امتحان تمرینی برای خودِ دانش‌آموز است؛ ارسال نتیجه به معلم فقط در «امتحان بدون پاسخ» انجام می‌شود)
             if (shown.isEmpty()) {
                 item { Text("موردی نیست.", color = Color.Gray, fontSize = 14.sp) }
             }

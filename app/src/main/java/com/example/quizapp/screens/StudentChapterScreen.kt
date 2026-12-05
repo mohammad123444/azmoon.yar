@@ -52,10 +52,36 @@ fun StudentChapterScreen(book: Book, chapter: String, onSelect: (Exam) -> Unit, 
         ) {
             PageHeader(
                 title = if (chapter.isBlank()) "آزمون‌های بدون فصل" else chapter,
-                crumb = "کتاب: ${book.name}",
+                crumb = book.name,
                 onBack = onBack
             )
             NotesCard(bookName = book.name, chapter = chapter, editable = false)
+
+            // «آزمون از اشتباهات من»: سوال‌هایی که قبلاً غلط جواب داده شده؛ با درست‌جواب‌دادن از فهرست برمی‌افتد
+            val wrongContext = androidx.compose.ui.platform.LocalContext.current
+            var wrong by remember(book.name, chapter) { mutableStateOf(com.example.quizapp.WrongStore.forChapter(wrongContext, book.name, chapter)) }
+            var askClearWrong by remember { mutableStateOf(false) }
+            if (wrong.isNotEmpty()) {
+                ItemCard(
+                    icon = "❌",
+                    title = "آزمون از اشتباهات من",
+                    subtitle = "${wrong.size} سوال؛ هر کدام را درست جواب بدهید از فهرست برمی‌افتد",
+                    onClick = { onSelect(Exam("اشتباهات من", wrong, chapter = chapter)) },
+                    trailing = { TextButton(onClick = { askClearWrong = true }) { Text("🗑") } }
+                )
+            }
+            if (askClearWrong) {
+                ConfirmDeleteDialog(
+                    title = "آیا مطمئن هستید؟",
+                    message = "فهرست اشتباهات این فصل پاک می‌شود (به آزمون‌ها دست نمی‌خورد).",
+                    onConfirm = {
+                        com.example.quizapp.WrongStore.clearChapter(wrongContext, book.name, chapter)
+                        wrong = emptyList()
+                        askClearWrong = false
+                    },
+                    onDismiss = { askClearWrong = false }
+                )
+            }
 
             val hasReview = com.example.quizapp.NotesStore.hasReviews(
                 androidx.compose.ui.platform.LocalContext.current, book.name, chapter

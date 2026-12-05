@@ -24,8 +24,136 @@ object MathText {
         """(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])"""
     )
 
+
+    // ---------------------------------------------------------------------------------
+    // محافظت از فرمول‌ها هنگام تحلیل متنِ کپی‌شده (جداکردن سوال‌ها، شمارهٔ سوال، گزینه‌ها)
+    // ---------------------------------------------------------------------------------
+
+    class Masked(val text: String, val parts: List<String>)
+
+    private val maskRe = Regex("\uE000([\uE010-\uE019]+)\uE001")
+
+    /**
+     * هر فرمول (با علامت $...$ ، \(...\) ، $$...$$ ، \[...\] یا دستور LaTeX بدون علامت) را با یک نشانهٔ بی‌رقم عوض می‌کند
+     * تا تحلیلگر شماره‌ها و برچسب گزینه‌ها (مثل «۵ - ۲x» یا «P(A)») به درون فرمول دست نزند.
+     * بعد از تحلیل، unmask همان فرمول‌ها را عیناً برمی‌گرداند.
+     */
+    fun mask(text: String): Masked {
+        if (!text.contains('\\') && !text.contains('$')) return Masked(text, emptyList())
+        val parts = ArrayList<String>()
+        fun token(v: String): String {
+            parts.add(v)
+            val sb = StringBuilder().append('\uE000')
+            (parts.size - 1).toString().forEach { sb.append('\uE010' + (it - '0')) }
+            return sb.append('\uE001').toString()
+        }
+        var out = delimited.replace(text) { token(it.value) }
+        out = span.replace(out) { m -> if (m.value.contains('\\')) token(m.value) else m.value }
+        return Masked(out, parts)
+    }
+
+    fun unmask(text: String, parts: List<String>): String {
+        if (parts.isEmpty() || !text.contains('\uE000')) return text
+        return maskRe.replace(text) { m ->
+            val idx = m.groupValues[1].map { '0' + (it - '\uE010') }.joinToString("").toIntOrNull()
+            if (idx != null && idx in parts.indices) parts[idx] else m.value
+        }
+    }
+
+    private val doubledCmd = Regex("""\\\\(?=[a-zA-Z]{2,})""")
+    private val singleCmd = Regex("""(?<!\\)\\(?=[a-zA-Z]{2,})""")
+    private val escapedDollar = Regex("""\\\$""")
+    private val plainDollar = Regex("""(?<!\\)\$""")
+
+    /**
+     * بعضی برنامه‌ها هنگام کپی، خط‌مورب‌های LaTeX را دوبرابر (\\frac) یا دلار را با خط‌مورب (\$) می‌دهند.
+     * فقط وقتی «همهٔ» دستورها دوبرابرند (و هیچ دستور تکی نیست) اصلاح می‌شود تا \\ واقعیِ LaTeX خراب نشود.
+     */
+    fun repairCopied(text: String): String {
+        var t = arabicToPersian(text)
+        if (t.contains("\\\\") && doubledCmd.containsMatchIn(t) && !singleCmd.containsMatchIn(t)) {
+            t = t.replace(doubledCmd) { "\\" }
+        }
+        if (t.contains('$') && escapedDollar.findAll(t).count() >= 2 && !plainDollar.containsMatchIn(t)) {
+            t = t.replace(escapedDollar) { "$" }
+        }
+        return t
+    }
+
+    /** آیا فرمولی در متن ناتمام است؟ (آکولاد باز/بسته نابرابر، \left و \right نابرابر، یا $ بدون جفت) */
+    fun brokenFormula(text: String): Boolean {
+        if (!text.contains('\\') && !text.contains('$')) return false
+        val m = mask(text)
+        val unclosedDollar = m.text.replace("$$", "").count { it == '$' } % 2 == 1
+        if (unclosedDollar) return true
+        return m.parts.any { f ->
+            var depth = 0
+            var bad = false
+            var i = 0
+            while (i < f.length) {
+                val c = f[i]
+                if (c == '\\' && i + 1 < f.length) { i += 2; continue } // \{ و \} فرمولی نیستند
+                if (c == '{') depth++
+                if (c == '}') { depth--; if (depth < 0) bad = true }
+                i++
+            }
+            bad || depth != 0 || Regex("""\\left""").findAll(f).count() != Regex("""\\right""").findAll(f).count()
+        }
+    }
+
+
+    // ---------------------------------------------------------------------------------
+    // اعداد فارسی و علامت‌ها (کتاب‌هایی که ارقام را فارسی می‌نویسند)
+    // ---------------------------------------------------------------------------------
+
+    private const val NUM = "[0-9۰-۹]+(?:[.,٫][0-9۰-۹]+)?"
+    private const val POW = "(?:\\^[+\\-−]?[0-9۰-۹]+)?"
+    private const val ATOM = "(?:$NUM[a-zA-Z]?$POW|[a-zA-Z]$POW)"
+    private val chain = Regex(
+        "(?<![\\p{L}\\p{Nd}\uE000\uE001\uE010-\uE019])" +
+            "[+\\-−±]?$ATOM(?:\\s?[+\\-−×÷=<>≤≥*]\\s?[+\\-−]?$ATOM)*" +
+            "(?![\\p{L}\\p{Nd}])"
+    )
+
+    private fun isDigit(c: Char) = c in '0'..'9' || c in '۰'..'۹'
+
+    /**
+     * در متن راست‌به‌چپ، عددِ علامت‌دار («-۳» ، «+۵») یا عبارتِ عددی («۲ + ۳ = ۵») بدون محافظ برعکس نمایش داده می‌شود
+     * («۳-» یا «۵ = ۳ + ۲»). این‌ها داخل $...$ گذاشته می‌شوند تا همیشه چپ‌به‌راست و با علامت سمتِ درست نمایش داده شوند.
+     * ارقام و علامت‌ها همان‌طور که نوشته شده‌اند می‌مانند (فارسی یا لاتین). ورودی باید فرمول‌ها را نشانه‌گذاری‌شده (mask) داشته باشد.
+     */
+    fun wrapExpressions(masked: String): String {
+        if (!masked.any { isDigit(it) }) return masked
+        return chain.replace(masked) { m ->
+            val v = m.value
+            val hasDigit = v.any { isDigit(it) }
+            val startsWithSign = v.first() in "+-−±"
+            val hasOperator = v.drop(1).any { it in "+-−×÷=<>≤≥*" }
+            val needsWrap = hasDigit && (startsWithSign || (hasOperator && (v.contains(' ') || v.any { it in "=<>≤≥×÷" })))
+            if (needsWrap) "$" + v + "$" else v
+        }
+    }
+
+    /** اگر در فرمول‌ها ارقام فارسی به کار رفته باشد، هنگام نمایش همهٔ رقم‌های فرمول فارسی نشان داده می‌شود */
+    fun usesPersianDigits(text: String): Boolean =
+        mask(text).parts.any { p -> p.any { it in '۰'..'۹' || it in '٠'..'٩' } }
+
     /** آیا متن شاملِ فرمول است؟ (اگر نه، با Text ساده نمایش داده می‌شود) */
     fun needsMath(text: String): Boolean = text.contains('\\') || text.contains('$')
+
+    /**
+     * رقم‌های داخل فرمول: اگر کتاب رقم فارسی دارد همان فارسی نمایش داده می‌شود (رقم عربی ٤٥٦ هم به فارسی ۴۵۶ برمی‌گردد)؛
+     * فقط فرمول شیمی (\ce) رقم لاتین می‌گیرد، چون KaTeX فقط با رقم لاتین اندیس می‌سازد (H2SO4).
+     */
+    private fun mathDigits(s: String): String =
+        if (s.contains("\\ce")) asciiDigits(s) else arabicToPersian(s)
+
+    private fun arabicToPersian(s: String): String {
+        if (s.none { it in '٠'..'٩' }) return s
+        val sb = StringBuilder()
+        for (ch in s) sb.append(if (ch in '٠'..'٩') '۰' + (ch - '٠') else ch)
+        return sb.toString()
+    }
 
     private fun asciiDigits(s: String): String {
         val sb = StringBuilder()
@@ -44,7 +172,7 @@ object MathText {
 
     private fun wrapPlain(part: String): String {
         val wrapped = span.replace(part) { m ->
-            if (m.value.contains('\\')) "\\(" + asciiDigits(m.value.trim()) + "\\)" else m.value
+            if (m.value.contains('\\')) "\\(" + mathDigits(m.value.trim()) + "\\)" else m.value
         }
         return escapeHtml(wrapped)
     }
@@ -54,7 +182,7 @@ object MathText {
         var last = 0
         for (m in delimited.findAll(text)) {
             sb.append(wrapPlain(text.substring(last, m.range.first)))
-            sb.append(escapeHtml(asciiDigits(m.value)))
+            sb.append(escapeHtml(mathDigits(m.value)))
             last = m.range.last + 1
         }
         sb.append(wrapPlain(text.substring(last)))
@@ -90,8 +218,22 @@ try{
       {left:'\\(', right:'\\)', display:false},
       {left:'$', right:'$', display:false}
     ],
-    throwOnError:false
+    throwOnError:false,
+    strict:'ignore'
   });
+}catch(e){}
+try{
+  if (__FA__) {
+    var FA = '۰۱۲۳۴۵۶۷۸۹';
+    var els = document.querySelectorAll('.katex-html');
+    for (var i = 0; i < els.length; i++) {
+      var w = document.createTreeWalker(els[i], NodeFilter.SHOW_TEXT, null);
+      var n;
+      while ((n = w.nextNode())) {
+        n.nodeValue = n.nodeValue.replace(/[0-9]/g, function (d) { return FA.charAt(+d); });
+      }
+    }
+  }
 }catch(e){}
 report();
 setTimeout(report, 120);
@@ -103,5 +245,6 @@ if (document.fonts && document.fonts.ready) { document.fonts.ready.then(report);
         template
             .replace("__COLOR__", cssColor)
             .replace("__SIZE__", fontPx.toString())
+            .replace("__FA__", if (usesPersianDigits(text)) "true" else "false")
             .replace("__BODY__", toBody(text))
 }

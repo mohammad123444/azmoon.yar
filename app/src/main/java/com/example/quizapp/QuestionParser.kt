@@ -18,7 +18,7 @@ data class AlignResult(val values: List<String>, val error: String?)
  */
 object QuestionParser {
 
-    private val numberPrefix = Regex("^\\s*(\\d{1,4})\\s*[.)\\-–—:،]\\s*")
+    private val numberPrefix = Regex("^\\s*(\\d{1,4})\\s*(?:\\.(?!\\d)|[)\\-–—:،])\\s*")
 
     private fun normalizeDigits(s: String): String {
         val sb = StringBuilder()
@@ -76,6 +76,14 @@ object QuestionParser {
 
     /** compact: برای فهرست پاسخ‌ها؛ پاسخ‌نامهٔ فشردهٔ «۱-ب ۲-ج» در یک خط را هم جدا می‌کند */
     fun parseItems(text: String, compact: Boolean = false): List<Item> {
+        // فرمول‌ها پیش از تحلیل نشانه‌گذاری می‌شوند و بعد عیناً برمی‌گردند (شماره/گزینهٔ داخل فرمول سوال تازه حساب نشود)
+        val masked = MathText.mask(MathText.repairCopied(text))
+        val items = parseMasked(masked.text, compact)
+        // عددِ علامت‌دار و عبارت‌های عددی («-۳»، «۲ + ۳ = ۵») داخل $...$ می‌روند تا در متن راست‌به‌چپ برعکس نشوند
+        return items.map { Item(it.number, MathText.unmask(if (compact) it.text else MathText.wrapExpressions(it.text), masked.parts)) }
+    }
+
+    private fun parseMasked(text: String, compact: Boolean): List<Item> {
         val lines = normalizeLines(text, compact)
         val firstLine = lines.firstOrNull { it.isNotBlank() } ?: return emptyList()
 

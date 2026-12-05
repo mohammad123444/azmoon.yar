@@ -28,7 +28,7 @@ fun StudentBookScreen(book: Book, onOpenChapter: (String) -> Unit, onBack: () ->
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        PageHeader(title = book.name, crumb = "کتاب", onBack = onBack)
+        PageHeader(title = book.name, crumb = "آزمون‌ها", onBack = onBack)
         Spacer(Modifier.height(2.dp))
 
         if (chapters.isEmpty() && unsorted.isEmpty()) {

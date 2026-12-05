@@ -32,6 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.example.quizapp.Book
 import com.example.quizapp.Exam
 import com.example.quizapp.ExamStore
@@ -58,6 +61,7 @@ fun TeacherChapterScreen(
     var shareTarget by remember { mutableStateOf<Exam?>(null) }
     var deleteTarget by remember { mutableStateOf<Exam?>(null) }
     var moveTarget by remember { mutableStateOf<Exam?>(null) }
+    var printTarget by remember { mutableStateOf<Exam?>(null) }
     var renameBookOpen by remember { mutableStateOf(false) }
     var renameChapterOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -106,6 +110,7 @@ fun TeacherChapterScreen(
                                     onBooksChange(ExamStore.moveExam(books, bookName, exam.key, 1))
                                 },
                                 MenuAction("انتقال به فصل دیگر", "📁") { moveTarget = exam },
+                                MenuAction("خروجی چاپی (PDF)", "🖨", enabled = !exam.isFileExam) { printTarget = exam },
                                 MenuAction("حذف آزمون", "🗑", danger = true) { deleteTarget = exam }
                             )
                         )
@@ -122,6 +127,11 @@ fun TeacherChapterScreen(
                 Spacer(Modifier.height(10.dp))
             }
         }
+    }
+
+    val printing = printTarget
+    if (printing != null) {
+        PrintExamDialog(bookName = bookName, exam = printing, onDismiss = { printTarget = null })
     }
 
     if (renameBookOpen) {
@@ -221,4 +231,53 @@ fun TeacherChapterScreen(
             dismissButton = { TextButton(onClick = { moveTarget = null }) { Text("انصراف") } }
         )
     }
+}
+
+
+/** انتخاب نوع خروجی چاپی (برگهٔ سوال، با پاسخ‌نامه، یا فقط پاسخ‌نامه) و ساخت PDF */
+@Composable
+private fun PrintExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    fun make(mode: com.example.quizapp.ExamPrint.Mode) {
+        scope.launch {
+            busy = true
+            try {
+                val f = withContext(Dispatchers.IO) { com.example.quizapp.ExamPrint.render(context, bookName, exam, mode) }
+                shareFile(context, f, "application/pdf", "خروجی چاپی", exam.title)
+                onDismiss()
+            } catch (e: Throwable) {
+                busy = false
+                android.widget.Toast.makeText(context, "ساخت PDF انجام نشد", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("🖨 خروجی چاپی") },
+        text = {
+            Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                Text("«${exam.title}» به‌صورت PDF ساخته می‌شود؛ بعد می‌توانید چاپ کنید یا بفرستید.", fontSize = 13.sp)
+                if (busy) {
+                    Text("در حال ساخت...", color = androidx.compose.ui.graphics.Color.Gray)
+                } else {
+                    androidx.compose.material3.Button(
+                        onClick = { make(com.example.quizapp.ExamPrint.Mode.QUESTIONS) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("برگهٔ سوال (برای دانش‌آموز)") }
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { make(com.example.quizapp.ExamPrint.Mode.QUESTIONS_AND_KEY) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("سوال + پاسخ‌نامه") }
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { make(com.example.quizapp.ExamPrint.Mode.KEY_ONLY) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("فقط پاسخ‌نامه (برای معلم)") }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss, enabled = !busy) { Text("بستن") } }
+    )
 }

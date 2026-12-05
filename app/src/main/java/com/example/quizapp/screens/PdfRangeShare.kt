@@ -51,6 +51,50 @@ suspend fun sharePdfRange(context: Context, pdf: File, from: Int, to: Int, title
     }
 }
 
+private const val MAX_SAMPLE_PAGES = 8
+
+/** نمونه‌های ذخیره‌شدهٔ یک کتاب (خالی اگر نیست) */
+fun savedTeacherSamples(context: Context, key: String): List<File> =
+    File(context.filesDir, "teacher_samples/$key").listFiles()?.filter { it.isFile }?.sortedBy { it.name }.orEmpty()
+
+fun clearTeacherSamples(context: Context, key: String) {
+    File(context.filesDir, "teacher_samples/$key").listFiles()?.forEach { it.delete() }
+}
+
+/** نمونه‌سوال معلم (PDF یا عکس) را برای همین کتاب (key) در حافظهٔ برنامه نگه می‌دارد؛ انتخاب قبلیِ همان کتاب پاک می‌شود */
+suspend fun importTeacherSamples(context: Context, key: String, uris: List<android.net.Uri>): List<File> = withContext(Dispatchers.IO) {
+    val dir = File(context.filesDir, "teacher_samples/$key").apply { mkdirs() }
+    dir.listFiles()?.forEach { it.delete() }
+    val res = mutableListOf<File>()
+    for ((i, u) in uris.withIndex()) {
+        try {
+            val mime = context.contentResolver.getType(u).orEmpty()
+            val f = File(dir, "sample_${i + 1}." + (if (mime.contains("pdf")) "pdf" else "jpg"))
+            val input = context.contentResolver.openInputStream(u) ?: continue
+            input.use { src -> f.outputStream().use { dst -> src.copyTo(dst) } }
+            res.add(f)
+        } catch (e: Throwable) { }
+    }
+    res
+}
+
+/** صفحه‌های نمونه‌سوال معلم (حداکثر ۸ صفحه): (فایل، آیا PDF است، شمارهٔ صفحه در همان فایل) */
+private fun samplePageList(files: List<File>): List<Triple<File, Boolean, Int>> {
+    val all = mutableListOf<Triple<File, Boolean, Int>>()
+    for (f in files) {
+        if (!f.exists()) continue
+        if (com.example.quizapp.ExamFiles.isPdf(f.name)) {
+            val c = try { WebSearch.pageCount(f) } catch (e: Throwable) { 0 }
+            for (i in 1..c) all.add(Triple(f, true, i))
+        } else {
+            all.add(Triple(f, false, 1))
+        }
+    }
+    return all.take(MAX_SAMPLE_PAGES)
+}
+
+suspend fun countSamplePages(files: List<File>): Int = withContext(Dispatchers.IO) { samplePageList(files).size }
+
 /** تعداد کل صفحه‌های فایل‌های آزمون (هر صفحهٔ PDF و هر عکس = یک صفحه) */
 suspend fun countExamPages(context: Context, names: List<String>, dir: File? = null): Int = withContext(Dispatchers.IO) {
     var n = 0
@@ -95,7 +139,8 @@ private fun decodeForPdf(file: File, targetWidth: Int): android.graphics.Bitmap?
  * و منوی اشتراک‌گذاری را باز می‌کند. خروجی: پیام خطا، یا null اگر درست بود.
  */
 suspend fun shareExamFilesRange(
-    context: Context, names: List<String>, from: Int, to: Int, title: String, name: String, dir: File? = null
+    context: Context, names: List<String>, from: Int, to: Int, title: String, name: String, dir: File? = null,
+    samples: List<File> = emptyList()
 ): String? {
     val out: File? = withContext(Dispatchers.IO) {
         try {
@@ -115,13 +160,14 @@ suspend fun shareExamFilesRange(
             val last = minOf(to, all.size)
             val outDir = File(context.cacheDir, "shared").apply { mkdirs() }
             val target = File(outDir, "pages_${from}_$last.pdf")
-            val singlePdfAll = names.size == 1 && all.all { it.second } && from == 1 && last >= all.size
+            val extra = samplePageList(samples) // نمونه‌سوال معلم، بعد از صفحه‌های کتاب
+            val singlePdfAll = extra.isEmpty() && names.size == 1 && all.all { it.second } && from == 1 && last >= all.size
             if (singlePdfAll) {
                 all[0].first.copyTo(target, overwrite = true)
             } else {
                 val doc = PdfDocument()
                 try {
-                    for ((i, p) in all.subList(from - 1, last).withIndex()) {
+                    for ((i, p) in (all.subList(from - 1, last) + extra).withIndex()) {
                         val bmp = (if (p.second) WebSearch.preview(p.first, p.third, 1240) else decodeForPdf(p.first, 1240))
                             ?: throw IllegalStateException()
                         val info = PdfDocument.PageInfo.Builder(bmp.width, bmp.height, i + 1).create()

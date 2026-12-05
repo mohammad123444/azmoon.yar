@@ -33,6 +33,18 @@ object BackupTarget {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("uri").apply()
     }
 
+    /** بیش از ۱۴ روز از آخرین پشتیبان (یا از آخرین «بعداً») گذشته است؟ */
+    fun reminderDue(context: Context): Boolean {
+        val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val last = maxOf(sp.getLong("time", 0L), sp.getLong("snooze", 0L))
+        return System.currentTimeMillis() - last > 14L * 24 * 3600 * 1000
+    }
+
+    fun snoozeReminder(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putLong("snooze", System.currentTimeMillis()).apply()
+    }
+
     fun markDone(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putLong("time", System.currentTimeMillis()).apply()

@@ -64,6 +64,23 @@ object NotesStore {
     fun visibleChapters(context: Context, book: Book): List<String> =
         book.allChapters.filter { book.examsIn(it).isNotEmpty() || hasReviews(context, book.name, it) }
 
+    /** همهٔ مرور درس‌ها برای فایل پشتیبان (JSON) */
+    fun exportAll(context: Context): String {
+        val o = JSONObject()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.forEach { (k, v) -> if (v is String) o.put(k, v) }
+        return o.toString()
+    }
+
+    /** مرور درس‌های فایل پشتیبان را به مرور درس‌های فعلی اضافه می‌کند (هم‌کلید: از پشتیبان) */
+    fun importAll(context: Context, raw: String) {
+        try {
+            val o = JSONObject(raw)
+            val e = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            o.keys().forEach { k -> e.putString(k, o.optString(k)) }
+            e.apply()
+        } catch (ex: Exception) { }
+    }
+
     /** یک مرور درس تازه به آخر فهرست فصل اضافه می‌شود */
     fun addReview(context: Context, book: String, chapter: String, title: String, text: String) {
         if (text.isBlank()) return

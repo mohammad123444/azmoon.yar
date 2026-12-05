@@ -139,6 +139,14 @@ object ResultCodec {
             "معلم: این پیام را کپی کنید و در آزمون‌یار، «معلم ← فصل ← 📊 نتایج» وارد کنید.\n\n" +
             toCode(r) + "\n"
 
+    /** پیامی که دانش‌آموزِ «امتحان بدون پاسخ» برای معلم می‌فرستد (نمره را معلم از روی پاسخ‌ها حساب می‌کند) */
+    fun toSealedShareText(r: StudentResult, answered: Int): String =
+        "📨 پاسخ‌های آزمون «${r.examTitle}»\n" +
+            "👤 ${r.studentName}\n" +
+            "📝 $answered از ${r.order.size} سوال پاسخ داده شد • ⏱ ${ResultLogic.durationText(r.durationSec)}\n\n" +
+            "معلم: این پیام را کپی کنید و در آزمون‌یار، «معلم ← فصل ← 📊 نتایج» وارد کنید.\n\n" +
+            toCode(r) + "\n"
+
     fun fromText(text: String): StudentResult? {
         val encoded = regex.find(text)?.groupValues?.get(1) ?: return null
         return try {

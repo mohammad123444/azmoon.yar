@@ -10,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -737,7 +738,10 @@ private fun BookCard(
 
 /** خواندن کتاب: ورق زدن، رفتن به صفحه، و ارسال از صفحه تا صفحه. آخرین صفحه یادآوری می‌شود. */
 @Composable
-fun LibraryBookScreen(id: String, title: String, onBack: () -> Unit) {
+fun LibraryBookScreen(
+    id: String, title: String, onBack: () -> Unit,
+    onGoExam: (book: String, chapter: String) -> Unit = { _, _ -> }
+) {
     val context = LocalContext.current
     val dir = remember { LibraryStore.dir(context) }
     val files = remember(id) { listOf(LibraryStore.fileName(id)) }
@@ -746,6 +750,8 @@ fun LibraryBookScreen(id: String, title: String, onBack: () -> Unit) {
     var sendDialog by remember { mutableStateOf(false) }
     var gotoDialog by remember { mutableStateOf(false) }
     var gotoText by remember { mutableStateOf("") }
+    // بعد از ارسال به هوش مصنوعی: میان‌بُر «ساخت آزمون» همین‌جا می‌ماند تا لازم نباشد به عقب برگردید
+    var pendingTarget by remember { mutableStateOf(com.example.quizapp.PendingAi.target(context)) }
 
     LaunchedEffect(id) { total = countExamPages(context, files, dir) }
     LaunchedEffect(state.pageNo) { LibraryStore.saveLastPage(context, id, state.pageNo) }
@@ -799,6 +805,37 @@ fun LibraryBookScreen(id: String, title: String, onBack: () -> Unit) {
             state = state,
             dir = dir
         )
+        val pt = pendingTarget
+        if (pt != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(GreenLight)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "جواب هوش مصنوعی را گرفتید؟",
+                    color = GreenDark, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = {
+                        com.example.quizapp.PendingAi.clear(context)
+                        pendingTarget = null
+                        onGoExam(pt.first, pt.second)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                    modifier = Modifier.height(38.dp)
+                ) { Text("📥 ساخت آزمون", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                TextButton(
+                    onClick = { com.example.quizapp.PendingAi.clear(context); pendingTarget = null },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) { Text("✕", color = GreenDark) }
+            }
+        }
     }
 
     if (gotoDialog) {
@@ -833,7 +870,7 @@ fun LibraryBookScreen(id: String, title: String, onBack: () -> Unit) {
             files = files,
             currentPage = state.pageNo + 1,
             baseName = title,
-            onDismiss = { sendDialog = false },
+            onDismiss = { sendDialog = false; pendingTarget = com.example.quizapp.PendingAi.target(context) },
             dir = dir,
             withPrompts = true
         )

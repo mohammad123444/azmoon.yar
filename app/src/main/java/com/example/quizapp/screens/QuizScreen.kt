@@ -45,6 +45,7 @@ import com.example.quizapp.PersianDate
 import com.example.quizapp.Question
 import com.example.quizapp.SavedSession
 import com.example.quizapp.SessionLogic
+import com.example.quizapp.WrongStore
 import com.example.quizapp.ui.theme.BlueSecondary
 import com.example.quizapp.ui.theme.GreenDark
 import com.example.quizapp.ui.theme.GreenLight
@@ -115,6 +116,11 @@ fun QuizScreen(
             updatedAt = 0L
         )
     )
+    // سوال‌های غلط برای «آزمون از اشتباهات من» ثبت می‌شود (و با درست‌شدن، از فهرست برمی‌افتد)
+    val wrongContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(finished, results.toMap()) {
+        if (finished) WrongStore.record(wrongContext, bookName, exam.chapter, questions, results.toMap())
+    }
     LaunchedEffect(index, finished, results.toMap()) {
         if (!discarded && total > 0) {
             // آزمونِ تمام‌شده دیگر «نیمه‌تمام» نیست؛ ذخیره نمی‌شود و وضعیتش پاک می‌شود

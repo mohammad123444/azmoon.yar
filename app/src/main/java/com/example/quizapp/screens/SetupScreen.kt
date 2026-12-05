@@ -60,7 +60,7 @@ fun SetupScreen(
         )
     }
     var nameText by remember { mutableStateOf(initialName) }
-    val needName = exam.isTest && mode == SessionLogic.MODE_EXAM
+    val needName = false // امتحان تمرینی برای خودِ دانش‌آموز است؛ نام لازم نیست
     val count = countText.toIntOrNull()
     val valid = count != null && count in 1..total && (!needName || nameText.isNotBlank())
 
@@ -104,9 +104,15 @@ fun SetupScreen(
         Spacer(Modifier.height(16.dp))
 
         Text("نوع آزمون", color = Color.Gray, fontSize = 13.sp)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            if (mode == SessionLogic.MODE_EXAM) "سوال‌ها را پشت‌سرهم پاسخ می‌دهید و آخر، پاسخ صحیح و نتیجهٔ خودتان را می‌بینید."
+            else "بعد از هر سوال، پاسخ صحیح را می‌بینید.",
+            color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp
+        )
         Spacer(Modifier.height(6.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(SessionLogic.MODE_PRACTICE to "📖 تمرین", SessionLogic.MODE_EXAM to "📝 امتحان").forEach { (m, label) ->
+            listOf(SessionLogic.MODE_PRACTICE to "📖 تمرین", SessionLogic.MODE_EXAM to "📝 امتحان تمرینی").forEach { (m, label) ->
                 if (m == mode) {
                     Button(
                         onClick = { mode = m },
@@ -142,7 +148,7 @@ fun SetupScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
         ) {
-            Text(if (mode == SessionLogic.MODE_EXAM) "شروع امتحان" else "شروع تمرین", fontSize = 18.sp)
+            Text(if (mode == SessionLogic.MODE_EXAM) "شروع امتحان تمرینی" else "شروع تمرین", fontSize = 18.sp)
         }
     }
 }

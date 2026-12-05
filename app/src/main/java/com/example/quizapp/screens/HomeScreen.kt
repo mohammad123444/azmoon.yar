@@ -2,6 +2,7 @@ package com.example.quizapp.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +22,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,7 +53,8 @@ fun HomeScreen(
     onOpenBook: (String) -> Unit,
     onOpenExam: (String, Exam) -> Unit,
     onGoImport: () -> Unit,
-    onGoTeacher: () -> Unit
+    onGoTeacher: () -> Unit,
+    onGoSettings: () -> Unit = {}
 ) {
     // کتاب‌های بدون آزمون به دانش‌آموز نشان داده نمی‌شوند
     // (کتابی که فقط مرور درس دارد هم نشان داده می‌شود)
@@ -68,6 +74,25 @@ fun HomeScreen(
             subtitle = if (visibleBooks.isEmpty()) "کتاب‌ها و آزمون‌های شما اینجا نشان داده می‌شود"
             else "${visibleBooks.size} کتاب · ${visibleBooks.sumOf { it.exams.size }} آزمون"
         )
+        var showBackup by remember { mutableStateOf(visibleBooks.isNotEmpty() && com.example.quizapp.BackupTarget.reminderDue(homeContext)) }
+        if (showBackup) {
+            Spacer(Modifier.height(8.dp))
+            androidx.compose.material3.Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            ) {
+                Row(modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "💾 مدتی است پشتیبان نگرفته‌اید؛ آزمون‌ها فقط روی همین گوشی هستند.",
+                        fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onGoSettings) { Text("پشتیبان‌گیری", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = {
+                        com.example.quizapp.BackupTarget.snoozeReminder(homeContext); showBackup = false
+                    }) { Text("بعداً", fontSize = 13.sp) }
+                }
+            }
+        }
         if (visibleBooks.isEmpty()) {
             Spacer(Modifier.height(8.dp))
             EmptyHome(onGoImport = onGoImport, onGoTeacher = onGoTeacher)

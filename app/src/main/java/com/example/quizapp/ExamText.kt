@@ -7,7 +7,11 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.Deflater
 import java.util.zip.Inflater
 
-data class SharedExam(val book: String, val exam: Exam)
+/**
+ * آزمون دریافتی. sealed=true یعنی «بدون پاسخ»: پاسخ و تحلیل در فایل نیست و فقط در صفحهٔ جدای «امتحان بدون پاسخ» باز می‌شود؛
+ * fingerprint = اثر انگشتِ آزمونِ کاملِ معلم، تا نتیجه با همان آزمون (و پاسخ‌هایش) در دستگاه معلم تطبیق داده شود.
+ */
+data class SharedExam(val book: String, val exam: Exam, val sealed: Boolean = false, val fingerprint: String = "")
 
 /**
  * ارسال آزمون به‌صورت «لینک» و دریافت آن.
@@ -97,7 +101,11 @@ object ExamText {
         val book = obj.optString("b", "").trim().ifEmpty { "کتاب دریافتی" }
         val title = obj.optString("t", "").trim().ifEmpty { "آزمون دریافتی" }
         val limit = obj.optLong("tl", 0L).toInt().coerceIn(0, 600)
-        return SharedExam(book, Exam(title, questions, chapter = obj.optString("c", "").trim(), timeLimitMin = limit))
+        val sealed = obj.optInt("sealed", 0) == 1 && questions.all { it.isTest }
+        return SharedExam(
+            book, Exam(title, questions, chapter = obj.optString("c", "").trim(), timeLimitMin = limit),
+            sealed = sealed, fingerprint = if (sealed) obj.optString("fp", "") else ""
+        )
     }
 
     fun fromLink(text: String): SharedExam? {
@@ -127,11 +135,16 @@ object ExamText {
     /** لینک فقط برای آزمون‌های کوتاه کاربرد دارد؛ پیام‌رسان‌ها لینک خیلی بلند را خراب می‌کنند */
     const val MAX_SHARE_LINK_LENGTH = 1800
 
-    /** محتوای فایل آزمون (JSON ساده، UTF-8) */
-    fun toShareFileJson(bookName: String, exam: Exam): String {
+    /** سوالِ «بدون پاسخ»: گزینه‌ها هست ولی نه پاسخ، نه گزینهٔ درست و نه تحلیل (k فقط برای خواندنِ فایل است) */
+    private fun sealedQuestionJson(q: Question): JSONObject =
+        JSONObject().put("q", q.q).put("a", "").put("d", q.addedAt)
+            .put("o", JSONArray(q.options)).put("k", 0)
+
+    /** محتوای فایل آزمون (JSON ساده، UTF-8). sealed=true: بدون پاسخ (فقط آزمون تستی) */
+    fun toShareFileJson(bookName: String, exam: Exam, sealed: Boolean = false): String {
         val qArr = JSONArray()
         for (q in exam.questions) {
-            qArr.put(questionJson(q))
+            qArr.put(if (sealed) sealedQuestionJson(q) else questionJson(q))
         }
         return JSONObject()
             .put("app", "azmoonsaz")
@@ -140,7 +153,10 @@ object ExamText {
             .put("t", exam.title)
             .put("c", exam.chapter)
             .put("q", qArr)
-            .apply { if (exam.timeLimitMin > 0) put("tl", exam.timeLimitMin) }
+            .apply {
+                if (exam.timeLimitMin > 0) put("tl", exam.timeLimitMin)
+                if (sealed) put("sealed", 1).put("fp", SessionLogic.fingerprint(exam))
+            }
             .toString()
     }
 

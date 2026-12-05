@@ -48,14 +48,15 @@ private fun safeFileName(title: String): String =
     title.replace(Regex("[\\\\/:*?\"<>|\\s]+"), "_").trim('_').ifEmpty { "azmoon-exam" }
 
 /** فایل را با FileProvider در اختیار برنامهٔ انتخاب‌شده (واتساپ، تلگرام، ایتا، بله...) می‌گذارد */
-private fun launchShare(context: Context, file: File, mime: String, bookName: String, exam: Exam) {
+private fun launchShare(context: Context, file: File, mime: String, bookName: String, exam: Exam, sealed: Boolean = false) {
     val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = mime
         putExtra(Intent.EXTRA_STREAM, uri)
         putExtra(
             Intent.EXTRA_TEXT,
-            "📝 ${exam.title}\nبا «باز کردن با آزمون‌یار» دریافت کنید."
+            if (sealed) "📝 آزمون «${exam.title}»\nبا «باز کردن با آزمون‌یار» باز کنید؛ نام خود را بنویسید، پاسخ دهید و در پایان «ارسال» را بزنید."
+            else "📝 ${exam.title}\nبا «باز کردن با آزمون‌یار» دریافت کنید."
         )
         clipData = ClipData.newRawUri("", uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -164,8 +165,14 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
 
-    // آزمون تستی + اتصال آنلاین + حساب معلم ← لینک خیلی کوتاه با کد
-    val canPublish = remember(exam) { exam.isTest && OnlineApi.configured && OnlineApi.account(context) != null }
+    // «با پاسخ» (تمرین و امتحان تمرینی در برنامهٔ دانش‌آموز) یا «بدون پاسخ» (امتحان رسمی؛ دانش‌آموز فقط پاسخ می‌دهد و برای معلم می‌فرستد)
+    val canSeal = exam.isTest && !exam.isFileExam
+    var withAnswers by remember { mutableStateOf(true) }
+    val sealed = canSeal && !withAnswers
+
+    // آزمون تستی + اتصال آنلاین + حساب معلم ← لینک خیلی کوتاه با کد (فقط «با پاسخ»)
+    val canPublishBase = remember(exam) { exam.isTest && OnlineApi.configured && OnlineApi.account(context) != null }
+    val canPublish = canPublishBase && !sealed
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -177,13 +184,43 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
                     else "«${exam.title}» — ${exam.questions.size} سوال",
                     fontSize = 15.sp
                 )
+                if (canSeal) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("آزمون با پاسخ ارسال شود یا بدون پاسخ؟", fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                        listOf(true to "✅ با پاسخ", false to "🔒 بدون پاسخ").forEach { (v, label) ->
+                            val sel = withAnswers == v
+                            if (sel) {
+                                Button(
+                                    onClick = { withAnswers = v },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                                ) { Text(label, fontSize = 14.sp, maxLines = 1) }
+                            } else {
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = { withAnswers = v },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text(label, fontSize = 14.sp, maxLines = 1) }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (sealed) "دانش‌آموز فایل را با آزمون‌یار باز می‌کند و یک صفحهٔ جدا می‌بیند (بدون ورود به برنامه): نام را می‌نویسد، پاسخ می‌دهد و در پایان فقط دکمهٔ «ارسال» دارد. شما پاسخ‌ها را در «معلم ← فصل ← 📊 نتایج» وارد می‌کنید و نمره را می‌بینید."
+                        else "دانش‌آموز آزمون را در برنامه ذخیره می‌کند و با «تمرین» یا «امتحان تمرینی» (پاسخ در پایان) کار می‌کند.",
+                        fontSize = 12.sp, color = Color.Gray, lineHeight = 18.sp
+                    )
+                }
                 Spacer(Modifier.height(10.dp))
                 Text(
                     if (exam.isFileExam) {
                         "فایل‌های سوال و پاسخ داخل یک zip می‌روند و ممکن است حجیم باشد.\n" +
                             "دانش‌آموز فایل را باز می‌کند و «باز کردن با آزمون‌یار» را می‌زند؛ یا در برنامه: «دریافت آزمون ← فایل آزمون»."
                     } else {
-                        if (canPublish) {
+                        if (sealed) {
+                            "آزمون به‌صورت فایل (بدون پاسخ) ارسال می‌شود؛ ارسال با لینک برای آزمون بدون پاسخ نیست."
+                        } else if (canPublish) {
                             "«ارسال لینک» یک پیام کوتاه با لینک می‌فرستد که با لمس در آزمون‌یار باز می‌شود."
                         } else {
                             "آزمون به‌صورت فایل ارسال می‌شود. گیرنده فایل را باز می‌کند و «باز کردن با آزمون‌یار» را می‌زند؛ یا در برنامه: «دریافت آزمون ← فایل آزمون».\n" +
@@ -264,21 +301,21 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
                                     val dir = File(context.cacheDir, "shared").apply { mkdirs() }
                                     // فایل‌های ارسالیِ قبلی پاک می‌شوند
                                     dir.listFiles()?.forEach { it.delete() }
-                                    val name = safeFileName(exam.title)
+                                    val name = safeFileName(exam.title) + (if (sealed) "-بدون-پاسخ" else "")
                                     if (exam.isFileExam) {
                                         File(dir, "$name.zip").also { f ->
                                             f.outputStream().use { out -> ExamPackage.writeExam(context, bookName, exam, out) }
                                         }
                                     } else {
                                         File(dir, "$name.json").also { f ->
-                                            f.writeText(ExamText.toShareFileJson(bookName, exam), Charsets.UTF_8)
+                                            f.writeText(ExamText.toShareFileJson(bookName, exam, sealed), Charsets.UTF_8)
                                         }
                                     }
                                 }
                                 launchShare(
                                     context, file,
                                     if (exam.isFileExam) "application/zip" else "application/json",
-                                    bookName, exam
+                                    bookName, exam, sealed
                                 )
                                 busy = false
                                 onDismiss()

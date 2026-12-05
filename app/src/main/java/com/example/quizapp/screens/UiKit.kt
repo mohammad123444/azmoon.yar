@@ -70,36 +70,59 @@ fun PageHeader(
     crumbEdit: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
+    // سرتیتر جمع‌وجور: دکمهٔ گردِ بازگشت کنار عنوان، و نام کتاب/مسیر کوچک بالای عنوان (به‌جای دو ردیف جدا)
     Column(modifier = Modifier.fillMaxWidth()) {
-        // «بازگشت» در سوی مقابلِ مسیر (مثلاً «مدیریت ‹ کتاب»)
-        if (onBack != null || crumb != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable { onBack() },
+                    contentAlignment = Alignment.Center
+                ) { Text("→", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(modifier = Modifier.weight(1f)) {
                 if (crumb != null) {
-                    Text(crumb, color = MaterialTheme.colorScheme.outline, fontSize = 13.sp, modifier = Modifier.weight(1f, fill = false))
-                    if (crumbEdit != null) {
-                        TextButton(onClick = crumbEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                            Text("✏️ نام کتاب", fontSize = 12.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            crumb,
+                            color = MaterialTheme.colorScheme.outline,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (crumbEdit != null) {
+                            TextButton(onClick = crumbEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                                Text("✏️ نام کتاب", fontSize = 12.sp)
+                            }
                         }
                     }
                 }
-                Spacer(Modifier.weight(1f))
-                if (onBack != null) TextButton(onClick = onBack) { Text("→ بازگشت") }
+                Text(
+                    title,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 26.sp,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f, fill = false))
             if (onEdit != null) {
                 TextButton(onClick = onEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
                     Text("✏️ ویرایش نام", fontSize = 13.sp)
                 }
             }
             if (trailing != null) {
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
                 trailing()
             }
         }
         if (subtitle != null) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(6.dp))
             Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 20.sp)
         }
     }

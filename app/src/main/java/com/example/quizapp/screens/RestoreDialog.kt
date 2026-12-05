@@ -53,12 +53,14 @@ fun RestoreBackupDialog(
 
     fun doMerge() {
         onBooksChange(ExamStore.merge(books, restoring))
+        com.example.quizapp.ExamPackage.applyPendingExtras(context)
         onDismiss()
         Toast.makeText(context, "پشتیبان ادغام شد", Toast.LENGTH_SHORT).show()
     }
 
     fun doReplace() {
         onBooksChange(restoring)
+        com.example.quizapp.ExamPackage.applyPendingExtras(context)
         onDismiss()
         Toast.makeText(context, "پشتیبان بازیابی شد", Toast.LENGTH_SHORT).show()
     }

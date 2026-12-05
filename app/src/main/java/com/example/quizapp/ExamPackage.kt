@@ -19,6 +19,21 @@ import java.util.zip.ZipOutputStream
 object ExamPackage {
     private const val EXAM_ENTRY = "exam.json"
     private const val BACKUP_ENTRY = "backup.json"
+    private const val EXTRAS_ENTRY = "extras.json"
+
+    /** مرور درس‌ها و اشتباهاتِ آخرین فایل پشتیبانِ خوانده‌شده؛ فقط بعد از تأیید بازیابی اعمال می‌شود */
+    @Volatile private var pendingExtras: String? = null
+
+    fun applyPendingExtras(context: Context) {
+        val raw = pendingExtras ?: return
+        pendingExtras = null
+        try {
+            val o = JSONObject(raw)
+            o.optString("notes").takeIf { it.isNotBlank() }?.let { NotesStore.importAll(context, it) }
+            o.optString("wrong").takeIf { it.isNotBlank() }?.let { WrongStore.importRaw(context, it) }
+            o.optString("grades").takeIf { it.isNotBlank() }?.let { GradeStore.importRaw(context, it) }
+        } catch (e: Exception) { }
+    }
     private const val FILES = "files/"
     private val allowedExt = setOf("pdf", "png", "jpg", "jpeg", "webp")
 
@@ -68,13 +83,21 @@ object ExamPackage {
             zip.putNextEntry(ZipEntry(BACKUP_ENTRY))
             zip.write(ExamStore.toBackupJson(books).toByteArray(Charsets.UTF_8))
             zip.closeEntry()
+            // مرور درس‌ها و «اشتباهات من» (جدا از آزمون‌ها روی گوشی نگه داشته می‌شوند)
+            zip.putNextEntry(ZipEntry(EXTRAS_ENTRY))
+            zip.write(
+                JSONObject().put("notes", NotesStore.exportAll(context)).put("wrong", WrongStore.exportRaw(context))
+                    .put("grades", GradeStore.exportRaw(context))
+                    .toString().toByteArray(Charsets.UTF_8)
+            )
+            zip.closeEntry()
             ExamFiles.referenced(books).forEach { addFile(context, zip, it) }
         }
     }
 
     // ---------- خواندن ----------
 
-    private class ZipContent(val json: String, val nameMap: Map<String, String>)
+    private class ZipContent(val json: String, val nameMap: Map<String, String>, val extras: String? = null)
 
     /** فایل‌هایی که هنگام خواندنِ یک فایل ناقص یا نامعتبر کپی شده‌اند پاک می‌شوند تا چیزی در برنامه نماند */
     private fun deleteExtracted(context: Context, names: Collection<String>) {
@@ -84,6 +107,7 @@ object ExamPackage {
     private fun readZip(context: Context, input: InputStream, jsonEntry: String): ZipContent? {
         val map = HashMap<String, String>()
         var json: String? = null
+        var extras: String? = null
         try {
             ZipInputStream(input).use { zip ->
                 var entry = zip.nextEntry
@@ -91,6 +115,8 @@ object ExamPackage {
                     val entryName = entry.name
                     if (entryName == jsonEntry) {
                         json = zip.readBytes().toString(Charsets.UTF_8)
+                    } else if (entryName == EXTRAS_ENTRY) {
+                        extras = zip.readBytes().toString(Charsets.UTF_8)
                     } else if (entryName.startsWith(FILES) && !entry.isDirectory) {
                         val old = entryName.removePrefix(FILES).substringAfterLast('/')
                         val ext = old.substringAfterLast('.', "").lowercase()
@@ -113,7 +139,7 @@ object ExamPackage {
             deleteExtracted(context, map.values)
             return null
         }
-        return ZipContent(j, map)
+        return ZipContent(j, map, extras)
     }
 
     private fun strings(arr: JSONArray?): List<String> {
@@ -170,6 +196,7 @@ object ExamPackage {
         }
         val content = readZip(context, buffered, BACKUP_ENTRY) ?: return null
         val books = ExamStore.fromBackupJson(content.json)
+        pendingExtras = content.extras
         if (books == null) {
             deleteExtracted(context, content.nameMap.values)
             return null

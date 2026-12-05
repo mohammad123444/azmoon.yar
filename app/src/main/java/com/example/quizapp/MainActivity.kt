@@ -189,6 +189,12 @@ sealed interface Screen {
     data class FileExamEditor(val bookName: String, val chapter: String, val examKey: String?) : Screen
     data class TestEditor(val bookName: String, val chapter: String, val examKey: String?) : Screen
     data class TeacherResults(val bookName: String, val chapter: String, val examKey: String) : Screen
+    /** دفتر نمرات معلم: فهرست دروس و دانش‌آموزان */
+    object Gradebook : Screen
+    /** جدول نمره‌های یک درس (شناسهٔ درس) */
+    data class Grades(val subjectId: String) : Screen
+    /** «امتحان بدون پاسخ»: صفحهٔ جدا برای دانش‌آموز؛ بدون سرتیتر و تب‌های برنامه، بدون ذخیره در کتاب‌ها */
+    data class Sealed(val shared: SharedExam) : Screen
 }
 
 private const val MAX_SAVED_PREFILL = 20000
@@ -223,6 +229,9 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
             is Screen.TestEditor ->
                 arrayListOf("ted", s.bookName, s.chapter).also { l -> s.examKey?.let { l.add(it) } }
             is Screen.TeacherResults -> arrayListOf("tres", s.bookName, s.chapter, s.examKey)
+            is Screen.Gradebook -> arrayListOf("gbook")
+            is Screen.Grades -> arrayListOf("grades", s.subjectId)
+            is Screen.Sealed -> arrayListOf("home") // بعد از بسته‌شدنِ کاملِ برنامه، آزمون را باید دوباره از فایل باز کرد
         }
     },
     restore = { l ->
@@ -250,6 +259,8 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
                 "fed" -> Screen.FileExamEditor(l[1], l[2], l.getOrNull(3))
                 "ted" -> Screen.TestEditor(l[1], l[2], l.getOrNull(3))
                 "tres" -> Screen.TeacherResults(l[1], l[2], l[3])
+                "gbook" -> Screen.Gradebook
+                "grades" -> Screen.Grades(l[1])
                 else -> Screen.Home
             }
         } catch (e: Exception) {
@@ -341,7 +352,26 @@ fun AppRoot(
     var pendingRestore by remember { mutableStateOf<List<Book>?>(null) }
     // آزمونِ دریافتی که هم‌نامش از قبل هست و منتظر تصمیم کاربر است
     var pendingImport by remember { mutableStateOf<SharedExam?>(null) }
+    // جواب هوش مصنوعیِ کپی‌شده بعد از «ارسال صفحه‌ها»: پیشنهاد ساخت آزمون در کتاب و فصلِ انتخابی
+    var aiOffer by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var resumeTick by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) resumeTick++
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
     var screen by rememberSaveable(stateSaver = screenSaver { books }) { mutableStateOf<Screen>(Screen.Home) }
+    LaunchedEffect(resumeTick) {
+        // خواندن کلیپ‌بورد فقط وقتی پنجره فوکوس دارد کار می‌کند؛ کمی صبر می‌کنیم
+        kotlinx.coroutines.delay(600)
+        if (screen !is Screen.ExamEditor) {
+            val t = PendingAi.offer(context)
+            if (t != null && books.any { it.name == t.first }) aiOffer = t
+        }
+    }
     // عبارت جستجو و نتیجه‌ها اینجا نگه داشته می‌شود تا با رفتن به صفحهٔ دیگر و برگشتن پاک نشود
     val searchState = remember { PdfSearchState() }
     val librarySearch = remember { LibrarySearchState() }
@@ -374,6 +404,11 @@ fun AppRoot(
 
     // آزمونِ دریافتی: اگر هم‌نام دارد، بدون پرسیدن جای آزمون قبلی نمی‌نشیند
     fun requestImport(shared: SharedExam) {
+        // آزمونِ «بدون پاسخ» وارد کتاب‌ها نمی‌شود؛ در صفحهٔ جدا و مستقل باز می‌شود
+        if (shared.sealed) {
+            screen = Screen.Sealed(shared)
+            return
+        }
         if (ExamStore.hasExam(books, shared.book, shared.exam)) pendingImport = shared else finishImport(shared)
     }
 
@@ -490,6 +525,9 @@ fun AppRoot(
         is Screen.FileExamEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
         is Screen.TestEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
         is Screen.TeacherResults -> Screen.TeacherChapter(s.bookName, s.chapter)
+        is Screen.Gradebook -> Screen.Teacher
+        is Screen.Grades -> Screen.Gradebook
+        is Screen.Sealed -> Screen.Home
     }
 
     // صفحهٔ اصلیِ تبی که الان در آن هستیم (دکمهٔ «خانه» به همین‌جا برمی‌گردد)
@@ -498,11 +536,11 @@ fun AppRoot(
         is Screen.Import, is Screen.Search, is Screen.Online -> Screen.Import()
         is Screen.Teacher, is Screen.TeacherBook, is Screen.TeacherChapter,
         is Screen.ExamEditor, is Screen.FileExamEditor, is Screen.TestEditor,
-        is Screen.TeacherResults -> Screen.Teacher
+        is Screen.TeacherResults, is Screen.Gradebook, is Screen.Grades -> Screen.Teacher
         else -> Screen.Home
     }
 
-    BackHandler(enabled = screen !is Screen.Home) {
+    BackHandler(enabled = screen !is Screen.Home && screen !is Screen.Sealed) {
         screen = parentOf(screen)
     }
 
@@ -519,7 +557,7 @@ fun AppRoot(
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
             // دکمهٔ «خانه» کنار «تنظیمات» در همهٔ صفحه‌هاست تا بدون چند بار «برگشت» به صفحهٔ اول برگردیم
-            AppHeader(
+            if (screen !is Screen.Sealed) AppHeader(
                 onHome = {
                     // تحت هر شرایطی (جستجو، پیش‌نمایش، در حال دانلود/ذخیره، کیبورد باز) به صفحهٔ اصلی همان منو برمی‌گردد
                     val root = tabRootOf(screen)
@@ -555,7 +593,8 @@ fun AppRoot(
                             else Screen.Setup(bookName, exam)
                         },
                         onGoImport = { screen = Screen.Import() },
-                        onGoTeacher = { screen = Screen.Teacher }
+                        onGoTeacher = { screen = Screen.Teacher },
+                        onGoSettings = { screen = Screen.Settings }
                     )
                     is Screen.Settings -> SettingsScreen(
                         settings = settings,
@@ -605,6 +644,18 @@ fun AppRoot(
                             onBack = { screen = Screen.StudentChapter(s.bookName, s.exam.chapter) }
                         )
                     }
+                    is Screen.Gradebook -> com.example.quizapp.screens.GradebookScreen(
+                        onBack = { screen = Screen.Teacher },
+                        onOpenSubject = { screen = Screen.Grades(it) }
+                    )
+                    is Screen.Grades -> com.example.quizapp.screens.SubjectGradesScreen(
+                        subjectId = s.subjectId,
+                        onBack = { screen = Screen.Gradebook }
+                    )
+                    is Screen.Sealed -> com.example.quizapp.screens.SealedExamScreen(
+                        shared = s.shared,
+                        onExit = { screen = Screen.Home }
+                    )
                     is Screen.Quiz -> QuizScreen(
                         exam = s.exam,
                         count = s.count,
@@ -661,7 +712,15 @@ fun AppRoot(
                     is Screen.LibraryBook -> LibraryBookScreen(
                         id = s.id,
                         title = s.title,
-                        onBack = { screen = Screen.Library }
+                        onBack = { screen = Screen.Library },
+                        onGoExam = { b, c ->
+                            if (books.any { it.name == b }) {
+                                PendingAi.autoPaste = true
+                                screen = Screen.ExamEditor(b, c, null)
+                            } else {
+                                screen = Screen.Import()
+                            }
+                        }
                     )
                     is Screen.Online -> OnlineExamScreen(
                         books = books,
@@ -672,7 +731,8 @@ fun AppRoot(
                     is Screen.Teacher -> TeacherScreen(
                         books = books,
                         onBooksChange = { updateBooks(it) },
-                        onOpenBook = { screen = Screen.TeacherBook(it) }
+                        onOpenBook = { screen = Screen.TeacherBook(it) },
+                        onOpenGradebook = { screen = Screen.Gradebook }
                     )
                     is Screen.TeacherBook -> TeacherBookScreen(
                         books = books,
@@ -749,6 +809,28 @@ fun AppRoot(
             books = books,
             onBooksChange = { updateBooks(it) },
             onDismiss = { pendingRestore = null }
+        )
+    }
+
+    val offer = aiOffer
+    if (offer != null) {
+        AlertDialog(
+            onDismissRequest = { aiOffer = null },
+            title = { Text("جواب هوش مصنوعی آماده است") },
+            text = {
+                Text(
+                    "جواب کپی‌شده پیدا شد. آزمون در «${offer.first}" +
+                        (if (offer.second.isNotBlank()) " › ${offer.second}" else "") + "» ساخته شود؟"
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    aiOffer = null
+                    PendingAi.autoPaste = true
+                    screen = Screen.ExamEditor(offer.first, offer.second, null)
+                }) { Text("ساخت آزمون") }
+            },
+            dismissButton = { TextButton(onClick = { aiOffer = null }) { Text("بعداً") } }
         )
     }
 

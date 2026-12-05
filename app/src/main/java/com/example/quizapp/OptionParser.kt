@@ -58,7 +58,19 @@ object OptionParser {
     }
 
     /** متن سوال را به متن و گزینه‌ها می‌شکند؛ اگر ۴ گزینه (برای حرف‌ها تا ۵) نبود null برمی‌گرداند */
-    fun split(rawText: String): SplitQuestion? {
+    fun split(originalText: String): SplitQuestion? {
+        // فرمول‌ها (مثل P(A) یا \frac{A}{B}) نشانه‌گذاری می‌شوند تا «A)» داخل فرمول گزینه حساب نشود
+        val masked = MathText.mask(originalText)
+        val rawText = masked.text
+        val r = splitMasked(rawText) ?: return null
+        if (masked.parts.isEmpty()) return r
+        return SplitQuestion(
+            MathText.unmask(r.stem, masked.parts),
+            r.options.map { MathText.unmask(it, masked.parts) }
+        )
+    }
+
+    private fun splitMasked(rawText: String): SplitQuestion? {
         val text = normalizeDigits(rawText) // تبدیل رقم‌ها یک‌به‌یک است؛ جایگاه‌ها با متن اصلی یکی می‌ماند
         for (style in labels.indices) {
             val seq = findSequence(text, style) ?: continue
@@ -87,7 +99,8 @@ object OptionParser {
         else -> if (l[0].isDigit()) l[0] - '1' else l.uppercase()[0] - 'A'
     }
 
-    private fun norm(s: String) = normalizeDigits(s).replace(Regex("\\s+"), " ").trim().trimEnd('.', '،', ';')
+    // علامت $ حذف می‌شود تا «-۳» با «$-۳$» (که برنامه برای محافظت از علامت می‌گذارد) یکی حساب شود
+    private fun norm(s: String) = normalizeDigits(s).replace("$", "").replace(Regex("\\s+"), " ").trim().trimEnd('.', '،', ';')
 
     /** شمارهٔ گزینهٔ درست از روی متن پاسخ («ب»، «2»، «ج) تهران»، یا خودِ متن گزینه)؛ اگر نشد null */
     fun answerIndex(answer: String, options: List<String>): Int? {
