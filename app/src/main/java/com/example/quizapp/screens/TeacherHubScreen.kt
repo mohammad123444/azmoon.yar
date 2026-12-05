@@ -35,7 +35,7 @@ fun TeacherHubScreen(
         ManageHeader(
             icon = "👩‍🏫",
             title = "معلم",
-            subtitle = "دفتر نمرات، نتایج و آزمون ضمن خدمت"
+            subtitle = "دفتر نمرات و نتایج آزمون‌ها"
         )
         Spacer(Modifier.height(14.dp))
         ActionCard(
@@ -48,12 +48,6 @@ fun TeacherHubScreen(
             "📊", "نتایج آزمون‌ها",
             "${GradeFmt.fa(testCount.toString())} آزمون تستی · ${GradeFmt.fa(resultCount.toString())} نتیجهٔ دریافت‌شده؛ ثبت نمره در دفتر",
             onOpenResults
-        )
-        Spacer(Modifier.height(10.dp))
-        ActionCard(
-            "🏫", "آزمون ضمن خدمت",
-            "برگهٔ آزمونِ آماده (سوال و پاسخ) را بفرستید تا سوال‌ها و پاسخ‌ها جدا و به آزمون تبدیل شوند",
-            onOpenInService
         )
     }
 }

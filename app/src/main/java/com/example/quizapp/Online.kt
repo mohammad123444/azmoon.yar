@@ -195,7 +195,7 @@ object OnlineApi {
         val sb = StringBuilder("📝 آزمون «$title»")
         if (count > 0) sb.append(" (").append(count).append(" سوال)")
         sb.append("\n👇 برای دریافت لمس کنید:\n").append(link)
-        sb.append("\n(باز نشد؟ در آزمون‌یار ← دریافت آزمون ← کد آزمون: ").append(code).append(")")
+        sb.append("\n(باز نشد؟ در آزمون‌یار ← آزمون‌ساز ← کد آزمون: ").append(code).append(")")
         return sb.toString()
     }
 

@@ -175,7 +175,8 @@ sealed interface Screen {
     /** فهرست آزمون‌های تستی برای دیدن نتایج */
     object ResultsList : Screen
     /** آزمون ضمن خدمت: ارسال آزمونِ آماده به هوش مصنوعی برای جدا کردن سوال و پاسخ */
-    object InService : Screen
+    /** mode 0: سوال و پاسخ در PDF؛ mode 1: سوال تایپی + پاسخ دست‌نویس */
+    data class InService(val mode: Int = 0) : Screen
     object Online : Screen
     object Search : Screen
     object Library : Screen
@@ -217,7 +218,7 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
             is Screen.Teacher -> arrayListOf("teacher")
             is Screen.TeacherHub -> arrayListOf("thub")
             is Screen.ResultsList -> arrayListOf("rlist")
-            is Screen.InService -> arrayListOf("inservice")
+            is Screen.InService -> arrayListOf("inservice", s.mode.toString())
             is Screen.Online -> arrayListOf("online")
             is Screen.Search -> arrayListOf("search")
             is Screen.Library -> arrayListOf("library")
@@ -253,7 +254,7 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
                 "teacher" -> Screen.Teacher
                 "thub" -> Screen.TeacherHub
                 "rlist" -> Screen.ResultsList
-                "inservice" -> Screen.InService
+                "inservice" -> Screen.InService(l.getOrNull(1)?.toIntOrNull() ?: 0)
                 "online" -> Screen.Online
                 "search" -> Screen.Search
                 "library" -> Screen.Library
@@ -331,7 +332,7 @@ private fun BottomTabs(screen: Screen, onGo: (Screen) -> Unit) {
             Triple("📚", "کتابخانه", Screen.Library as Screen),
             Triple("👩‍🏫", "معلم", Screen.TeacherHub as Screen),
             Triple("🎓", "آزمون‌ها", Screen.Home as Screen),
-            Triple("📥", "دریافت آزمون", Screen.Import() as Screen),
+            Triple("📥", "آزمون‌ساز", Screen.Import() as Screen),
             Triple("🗂️", "مدیریت", Screen.Teacher as Screen)
         )
         tabs.forEach { (icon, label, target) ->
@@ -513,7 +514,7 @@ fun AppRoot(
         is Screen.Teacher -> Screen.Home
         is Screen.TeacherHub -> Screen.Home
         is Screen.ResultsList -> Screen.TeacherHub
-        is Screen.InService -> Screen.TeacherHub
+        is Screen.InService -> Screen.Import()
         is Screen.Import -> Screen.Home
         is Screen.Online -> onlineParent
         is Screen.Search -> Screen.Import()
@@ -541,7 +542,8 @@ fun AppRoot(
     fun tabRootOf(s: Screen): Screen = when (s) {
         is Screen.Library, is Screen.LibraryBook -> Screen.Library
         is Screen.Import, is Screen.Search, is Screen.Online -> Screen.Import()
-        is Screen.TeacherHub, is Screen.ResultsList, is Screen.InService,
+        is Screen.InService -> Screen.Import()
+        is Screen.TeacherHub, is Screen.ResultsList,
         is Screen.TeacherResults, is Screen.Gradebook, is Screen.Grades -> Screen.TeacherHub
         is Screen.Teacher, is Screen.TeacherBook, is Screen.TeacherChapter,
         is Screen.ExamEditor, is Screen.FileExamEditor, is Screen.TestEditor -> Screen.Teacher
@@ -655,13 +657,13 @@ fun AppRoot(
                     is Screen.TeacherHub -> com.example.quizapp.screens.TeacherHubScreen(
                         books = books,
                         onOpenGradebook = { screen = Screen.Gradebook },
-                        onOpenResults = { screen = Screen.ResultsList },
-                        onOpenInService = { screen = Screen.InService }
+                        onOpenResults = { screen = Screen.ResultsList }
                     )
                     is Screen.InService -> com.example.quizapp.screens.InServiceScreen(
                         books = books,
+                        mode = s.mode,
                         onEnsureBook = { n -> if (books.none { it.name == n }) updateBooks(ExamStore.addBook(books, n)) },
-                        onBack = { screen = Screen.TeacherHub }
+                        onBack = { screen = Screen.Import() }
                     )
                     is Screen.ResultsList -> com.example.quizapp.screens.ResultsListScreen(
                         books = books,
@@ -717,7 +719,9 @@ fun AppRoot(
                             }
                         },
                         onImported = { shared -> requestImport(shared) },
-                        onOpenSearch = { screen = Screen.Search }
+                        onOpenSearch = { screen = Screen.Search },
+                        onOpenLibrary = { screen = Screen.Library },
+                        onOpenPdfMaker = { screen = Screen.InService(it) }
                     )
                     is Screen.Search -> PdfSearchScreen(
                         state = searchState,

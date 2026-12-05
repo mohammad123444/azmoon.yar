@@ -83,7 +83,9 @@ fun ImportScreen(
     presetChapter: String = "",
     onCreate: (kind: Int, book: String, chapter: String) -> Unit = { _, _, _ -> },
     onImported: (SharedExam) -> Unit,
-    onOpenSearch: () -> Unit
+    onOpenSearch: () -> Unit,
+    onOpenLibrary: () -> Unit = {},
+    onOpenPdfMaker: (mode: Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -207,6 +209,22 @@ fun ImportScreen(
             presetChapter = presetChapter,
             onCreate = onCreate
         )
+
+        Spacer(Modifier.height(10.dp))
+        SectionLabel("ساخت آزمون از PDF با هوش مصنوعی")
+        FoldCard(
+            icon = "🤖",
+            title = "ارسال PDF به هوش مصنوعی",
+            desc = "بر اساس نوع فایل، یکی را انتخاب کنید",
+            startOpen = false
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionCard("📖", "متن کتاب", "صفحه‌های کتاب را از کتابخانه بفرستید تا سوال و پاسخ ساخته شود", onOpenLibrary)
+                ActionCard("📝", "سوال و پاسخ در PDF", "برگهٔ آزمونِ آماده که پاسخ در خودش مشخص است (تیک، کادر، رنگ، پاسخ‌نامه)", { onOpenPdfMaker(0) })
+                ActionCard("✍️", "سوال تایپی + پاسخ دست‌نویس", "سوال با کامپیوتر و پاسخ با خودکار؛ پاسخ از دست‌نویس یا هوش مصنوعی", { onOpenPdfMaker(1) })
+            }
+        }
+        Spacer(Modifier.height(4.dp))
 
         val waysColor = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF1B3040) else Color(0xFFE1F2FB)
         SectionLabel("راه‌های دریافت")

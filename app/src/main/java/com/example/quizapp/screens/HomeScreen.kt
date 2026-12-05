@@ -219,7 +219,7 @@ private fun EmptyHome(onGoImport: () -> Unit, onGoTeacher: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         EmptyHint("🎓", "هنوز آزمونی وجود ندارد.\nیک آزمون دریافت کنید یا در مدیریت بسازید.")
         SectionLabel("دانش‌آموز")
-        ActionCard("📥", "دریافت آزمون", "فایل آزمون را وارد کنید", onGoImport, primary = true)
+        ActionCard("📥", "آزمون‌ساز", "ساخت آزمون یا وارد کردن فایل آزمون", onGoImport, primary = true)
         SectionLabel("مدیریت")
         ActionCard("🗂️", "رفتن به مدیریت", "کتاب، فصل و آزمون بسازید", onGoTeacher)
     }

@@ -67,6 +67,20 @@ private val ESSAY_TYPES = listOf(
     "پاسخ‌نامهٔ تشریحیِ جدا در انتهای فایل"
 )
 
+/** نوع علامت‌گذاری پاسخ با خودکار (حالت «سوال تایپی + پاسخ دست‌نویس») */
+private val HAND_TYPES = listOf(
+    "دور گزینهٔ درست با خودکار خط کشیده شده",
+    "کنار گزینهٔ درست با خودکار تیک زده شده",
+    "حرف یا شمارهٔ گزینهٔ درست با خودکار کنار سوال نوشته شده",
+    "پاسخ تشریحی با خودکار زیر یا کنار سوال نوشته شده"
+)
+
+private val AI_MODES = listOf(
+    "فقط از روی پاسخ‌های دست‌نویس",
+    "هوش مصنوعی خودش پاسخ بدهد",
+    "اول دست‌نویس؛ جاهای خالی را هوش مصنوعی پر کند"
+)
+
 private val KIND_LABELS = listOf("☑️ تستی", "✍️ تشریحی", "🔀 هر دو")
 
 /**
@@ -74,7 +88,8 @@ private val KIND_LABELS = listOf("☑️ تستی", "✍️ تشریحی", "🔀
  * برای هوش مصنوعی می‌فرستد؛ جواب (سوال‌ها، پاسخ‌ها) با همان مسیرِ «جوابِ هوش مصنوعی در راه است» در ویرایشگر آزمون جدا می‌شود.
  */
 @Composable
-fun InServiceScreen(books: List<Book>, onEnsureBook: (String) -> Unit, onBack: () -> Unit) {
+fun InServiceScreen(books: List<Book>, mode: Int = 0, onEnsureBook: (String) -> Unit, onBack: () -> Unit) {
+    val handwritten = mode == 1
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("library", android.content.Context.MODE_PRIVATE) }
@@ -87,8 +102,9 @@ fun InServiceScreen(books: List<Book>, onEnsureBook: (String) -> Unit, onBack: (
     // با هر انتخابِ فایل بالا می‌رود؛ چون نام فایل‌ها همیشه azmoon_1... است و بدون این، تعداد صفحه‌ها تازه نمی‌شد
     var filesVersion by remember { mutableIntStateOf(0) }
     var kind by remember { mutableIntStateOf(prefs.getInt("is_kind", 0).coerceIn(0, 2)) }
+    var aiMode by remember { mutableIntStateOf(prefs.getInt("is_ai", 2).coerceIn(0, 2)) }
     var markTypes by remember {
-        mutableStateOf(prefs.getString("is_types", "").orEmpty().split("|").filter { it in MARK_TYPES || it in ESSAY_TYPES }.toSet())
+        mutableStateOf(prefs.getString("is_types", "").orEmpty().split("|").filter { it in MARK_TYPES || it in ESSAY_TYPES || it in HAND_TYPES }.toSet())
     }
     var customType by remember { mutableStateOf(prefs.getString("is_custom", "").orEmpty()) }
     LaunchedEffect(files, filesVersion) { pages = if (files.isEmpty()) 0 else countExamPages(context, files, dir) }
@@ -120,9 +136,10 @@ fun InServiceScreen(books: List<Book>, onEnsureBook: (String) -> Unit, onBack: (
             Toast.makeText(context, "اول فایل آزمون را انتخاب کنید", Toast.LENGTH_SHORT).show()
             return
         }
-        prefs.edit().putString("is_types", markTypes.joinToString("|")).putString("is_custom", customType).putInt("is_kind", kind).apply()
-        val shown = (if (kind != 1) MARK_TYPES else emptyList()) + (if (kind != 0) ESSAY_TYPES else emptyList())
-        val msg = ExamPrompts.inService(shown.filter { it in markTypes }, customType, kind)
+        prefs.edit().putString("is_types", markTypes.joinToString("|")).putString("is_custom", customType).putInt("is_kind", kind).putInt("is_ai", aiMode).apply()
+        val shown = if (handwritten) HAND_TYPES
+            else (if (kind != 1) MARK_TYPES else emptyList()) + (if (kind != 0) ESSAY_TYPES else emptyList())
+        val msg = ExamPrompts.inService(shown.filter { it in markTypes }, customType, kind, handwritten, aiMode)
         scope.launch {
             busy = true
             try {
@@ -181,9 +198,10 @@ fun InServiceScreen(books: List<Book>, onEnsureBook: (String) -> Unit, onBack: (
     ) {
         ManageHeader(
             icon = "🏫",
-            title = "آزمون ضمن خدمت",
-            crumb = "معلم",
-            subtitle = "برگهٔ آزمون را بفرستید؛ سوال‌ها و پاسخ‌ها جدا و به آزمون تبدیل می‌شوند",
+            title = if (handwritten) "سوال تایپی + پاسخ دست‌نویس" else "سوال و پاسخ در PDF",
+            crumb = "آزمون‌ساز",
+            subtitle = if (handwritten) "سوال‌ها تایپی و پاسخ‌ها با خودکار؛ سوال‌ها جدا و پاسخ‌ها از دست‌نویس یا هوش مصنوعی تهیه می‌شود"
+                else "برگهٔ آزمونِ آماده را بفرستید؛ سوال‌ها و پاسخ‌ها جدا و به آزمون تبدیل می‌شوند",
             onBack = onBack
         )
         Spacer(Modifier.height(12.dp))
@@ -209,6 +227,15 @@ fun InServiceScreen(books: List<Book>, onEnsureBook: (String) -> Unit, onBack: (
             }
         }
         Spacer(Modifier.height(12.dp))
+        if (handwritten) {
+            Text("پاسخ‌ها از کجا تهیه شود؟", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 14.sp)
+            Spacer(Modifier.height(6.dp))
+            AI_MODES.forEachIndexed { i, label ->
+                ModeChip((if (aiMode == i) "✓ " else "") + label, aiMode == i, Modifier.fillMaxWidth()) { aiMode = i }
+                Spacer(Modifier.height(4.dp))
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         FoldCard(
             icon = "🎯",
             title = "نوع پاسخ درون PDF",
@@ -217,8 +244,11 @@ fun InServiceScreen(books: List<Book>, onEnsureBook: (String) -> Unit, onBack: (
             Text("یک یا چند مورد را انتخاب کنید؛ اگر چیزی انتخاب نکنید، هوش مصنوعی خودش تشخیص می‌دهد.", color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(6.dp))
             val groups = buildList {
-                if (kind != 1) add("سوال تستی" to MARK_TYPES)
-                if (kind != 0) add("سوال تشریحی" to ESSAY_TYPES)
+                if (handwritten) add("علامت یا نوشتهٔ خودکار" to HAND_TYPES)
+                else {
+                    if (kind != 1) add("سوال تستی" to MARK_TYPES)
+                    if (kind != 0) add("سوال تشریحی" to ESSAY_TYPES)
+                }
             }
             groups.forEach { (title, list) ->
                 Text(title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 13.sp)

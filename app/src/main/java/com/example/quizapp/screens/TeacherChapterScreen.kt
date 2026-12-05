@@ -83,7 +83,7 @@ fun TeacherChapterScreen(
         NotesCard(bookName = bookName, chapter = chapter, editable = true)
 
         if (exams.isEmpty()) {
-            EmptyHint("📝", "هنوز آزمونی در این فصل نیست.\nآزمون را از تب «دریافت آزمون» بسازید یا وارد کنید.")
+            EmptyHint("📝", "هنوز آزمونی در این فصل نیست.\nآزمون را از تب «آزمون‌ساز» بسازید یا وارد کنید.")
         }
 
         groupExams(exams).forEach { (groupTitle, group) ->
