@@ -22,7 +22,8 @@ import com.example.quizapp.ResultStore
 fun TeacherHubScreen(
     books: List<Book>,
     onOpenGradebook: () -> Unit,
-    onOpenResults: () -> Unit
+    onOpenResults: () -> Unit,
+    onOpenInService: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val grades = GradeStore.load(context)
@@ -34,7 +35,7 @@ fun TeacherHubScreen(
         ManageHeader(
             icon = "👩‍🏫",
             title = "معلم",
-            subtitle = "دفتر نمرات و نتایج آزمون‌ها"
+            subtitle = "دفتر نمرات، نتایج و آزمون ضمن خدمت"
         )
         Spacer(Modifier.height(14.dp))
         ActionCard(
@@ -47,6 +48,12 @@ fun TeacherHubScreen(
             "📊", "نتایج آزمون‌ها",
             "${GradeFmt.fa(testCount.toString())} آزمون تستی · ${GradeFmt.fa(resultCount.toString())} نتیجهٔ دریافت‌شده؛ ثبت نمره در دفتر",
             onOpenResults
+        )
+        Spacer(Modifier.height(10.dp))
+        ActionCard(
+            "🏫", "آزمون ضمن خدمت",
+            "برگهٔ آزمونِ آماده (سوال و پاسخ) را بفرستید تا سوال‌ها و پاسخ‌ها جدا و به آزمون تبدیل شوند",
+            onOpenInService
         )
     }
 }
