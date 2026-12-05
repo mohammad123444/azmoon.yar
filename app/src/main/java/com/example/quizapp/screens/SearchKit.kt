@@ -220,7 +220,7 @@ fun SmartSearchBox(
                 Text(
                     "✕",
                     fontSize = 18.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable {
+                    modifier = Modifier.clip(androidx.compose.material3.MaterialTheme.shapes.large).clickable {
                         onQueryChange("")
                         showSug = false
                     }.padding(10.dp)
@@ -298,7 +298,7 @@ fun SmartSearchBox(
 fun ChoicePill(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(androidx.compose.material3.MaterialTheme.shapes.medium)
             .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp)
@@ -538,7 +538,7 @@ fun PdfPreviewPanel(
         Spacer(Modifier.height(12.dp))
         Button(
             onClick = onDownload,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
         ) { Text(downloadLabel, fontSize = 16.sp) }
         Spacer(Modifier.height(8.dp))

@@ -123,7 +123,7 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                 // نوار بالا: پیشرفت و زمان باقی‌مانده
                 val remain = if (limitSec > 0) (limitSec - (nowMs - startedAt) / 1000).coerceAtLeast(0) else -1L
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(GreenLight).padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().clip(androidx.compose.material3.MaterialTheme.shapes.small).background(GreenLight).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -134,7 +134,7 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                     if (remain >= 0) {
                         Text(
                             "⏱ " + ResultLogic.durationText(remain.toInt()),
-                            color = if (remain < 60) Color(0xFFC62828) else GreenDark,
+                            color = if (remain < 60) com.example.quizapp.ui.theme.Danger else GreenDark,
                             fontWeight = FontWeight.Bold, fontSize = 15.sp
                         )
                     }
@@ -184,7 +184,7 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = { if (answered < n) confirmFinish = true else finish() },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
                 ) { Text("پایان آزمون", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
             }
@@ -253,7 +253,7 @@ private fun IntroPart(
         Button(
             onClick = onStart,
             enabled = name.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
         ) { Text("شروع آزمون", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
         TextButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) { Text("بستن", color = Color.Gray) }
@@ -304,7 +304,7 @@ private fun DonePart(
         Spacer(Modifier.height(24.dp))
         Button(
             onClick = { shareTextMessage(context, ResultCodec.toSealedShareText(result, answered), "ارسال پاسخ‌ها به معلم") },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
         ) { Text("📤 ارسال برای معلم", fontSize = 18.sp, fontWeight = FontWeight.Bold) }
         Spacer(Modifier.height(10.dp))

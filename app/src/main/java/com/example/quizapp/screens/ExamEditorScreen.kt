@@ -83,9 +83,13 @@ fun ExamEditorScreen(
 
     // پیش‌نمایش پیش‌فرض بسته است
     var showPreview by rememberSaveable { mutableStateOf(false) }
+    var reviewAll by rememberSaveable { mutableStateOf(false) }
 
     val questionItems = QuestionParser.parseItems(questionsText)
-    val answerItems = QuestionParser.parseItems(answersText, compact = true)
+    // خط‌های یادداشتِ پایان پاسخ‌ها («تکمیل‌شده توسط هوش مصنوعی: ...»، «مغایرت: ...») جزو پاسخ‌ها حساب نمی‌شوند
+    val answerSplit = com.example.quizapp.AiReply.splitNotes(answersText)
+    val aiNotes = answerSplit.second
+    val answerItems = QuestionParser.parseItems(answerSplit.first, compact = true)
     // جفت‌کردن بر اساس شماره: پاسخ n فقط به سوال n وصل می‌شود
     val pairing = QuestionParser.pair(questionItems, answerItems)
     val pairs = pairing.pairs
@@ -112,6 +116,23 @@ fun ExamEditorScreen(
     val effTitle = title.trim().ifBlank { autoTitle }
     val canSave = effTitle.isNotBlank() && pairs.isNotEmpty() && pairError == null && analysisError == null
     val unresolvedCount = built.count { it.unresolved }
+    val errTone = com.example.quizapp.ui.theme.Tones.error()
+    val warnTone = com.example.quizapp.ui.theme.Tones.warn()
+    val okTone = com.example.quizapp.ui.theme.Tones.success()
+
+    // مواردِ مشکوک برای «بررسی پیش از ذخیره»: شمارهٔ سوال ← فهرست برچسب‌ها
+    val aiNums = aiNotes.filter { it.kind == "ai" }.flatMap { it.numbers }.toSet()
+    val mismatchNums = aiNotes.filter { it.kind == "mismatch" }.flatMap { it.numbers }.toSet()
+    fun numOf(i: Int): Int = questionItems.getOrNull(i)?.number ?: (i + 1)
+    val flagged = built.mapIndexedNotNull { i, b ->
+        val n = numOf(i)
+        val tags = mutableListOf<String>()
+        if ((listOf(b.stem, b.answer) + b.options).any { it.contains("[؟]") || it.contains("[?]") }) tags.add("❓ ناخوانا ([؟])")
+        if (n in aiNums) tags.add("🤖 پاسخ را هوش مصنوعی نوشته")
+        if (n in mismatchNums) tags.add("≠ مغایرت با پاسخ دست‌نویس")
+        if (b.unresolved) tags.add("گزینه به پاسخ وصل نشد")
+        if (tags.isEmpty()) null else n to tags
+    }
 
     // فرمول نامطمئن ([؟] که هوش مصنوعی گذاشته) یا ناتمام ($ بدون جفت، آکولاد ناقص): شمارهٔ سوال‌ها
     val formulaIssues = remember(built.map { it.stem + it.options.joinToString() + it.answer }) {
@@ -292,18 +313,18 @@ fun ExamEditorScreen(
             Spacer(Modifier.height(8.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFFDE7E7))
+                colors = CardDefaults.cardColors(containerColor = errTone.container)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
                         "❗ فرمول سوال ${formulaIssues.take(8).joinToString("، ")}" +
                             (if (formulaIssues.size > 8) " و ${formulaIssues.size - 8} مورد دیگر" else "") + " را بررسی کنید",
-                        fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF8B1A1A)
+                        fontWeight = FontWeight.Bold, fontSize = 14.sp, color = errTone.content
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "هوش مصنوعی در خواندن آن مطمئن نبوده ([؟]) یا فرمول ناتمام است. در پیش‌نمایش پایین ببینید و با کتاب مقایسه کنید؛ بعد [؟] را پاک کنید.",
-                        fontSize = 12.sp, lineHeight = 18.sp, color = Color(0xFF8B1A1A)
+                        fontSize = 12.sp, lineHeight = 18.sp, color = errTone.content
                     )
                 }
             }
@@ -312,27 +333,76 @@ fun ExamEditorScreen(
             Spacer(Modifier.height(8.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3CD))
+                colors = CardDefaults.cardColors(containerColor = warnTone.container)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
                         "⚠️ ${dupHits.size} سوال شبیه سوال‌های قبلی است",
-                        fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF5D4300)
+                        fontWeight = FontWeight.Bold, fontSize = 14.sp, color = warnTone.content
                     )
                     dupHits.take(3).forEach { h ->
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "سوال ${h.number} ≈ «${h.similar.replace("\n", " ").take(45)}» (${h.where})",
-                            fontSize = 12.sp, lineHeight = 18.sp, color = Color(0xFF5D4300)
+                            fontSize = 12.sp, lineHeight = 18.sp, color = warnTone.content
                         )
                     }
                     if (dupHits.size > 3) {
-                        Text("و ${dupHits.size - 3} مورد دیگر", fontSize = 12.sp, color = Color(0xFF5D4300))
+                        Text("و ${dupHits.size - 3} مورد دیگر", fontSize = 12.sp, color = warnTone.content)
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text("فقط هشدار است؛ اگر عمدی است ذخیره کنید.", fontSize = 11.sp, color = Color(0xFF7A5C00))
+                    Text("فقط هشدار است؛ اگر عمدی است ذخیره کنید.", fontSize = 11.sp, color = warnTone.content)
                 }
             }
+        }
+        if (built.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            val okColor = flagged.isEmpty() && pairError == null
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = if (okColor) okTone.container else warnTone.container)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text("🔎 بررسی پیش از ذخیره", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "${built.size} سوال  •  تستی: $testCount  •  تشریحی: ${built.size - testCount}  •  پاسخ: ${answerItems.size}",
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (questionItems.size != answerItems.size) {
+                        Text(
+                            "⚠️ تعداد سوال‌ها (${questionItems.size}) با تعداد پاسخ‌ها (${answerItems.size}) برابر نیست.",
+                            fontSize = 12.sp, lineHeight = 18.sp, color = errTone.content
+                        )
+                    }
+                    if (flagged.isEmpty()) {
+                        if (pairError == null) Text("✅ مورد مشکوکی پیدا نشد.", fontSize = 12.sp, color = okTone.content)
+                    } else {
+                        Spacer(Modifier.height(4.dp))
+                        Text("این سوال‌ها را با فایل اصلی مقایسه کنید:", fontSize = 12.sp, color = warnTone.content)
+                        flagged.take(15).forEach { (n, tags) ->
+                            Text("• سوال $n: " + tags.joinToString(" · "), fontSize = 12.sp, lineHeight = 18.sp, color = warnTone.content)
+                        }
+                        if (flagged.size > 15) Text("و ${flagged.size - 15} مورد دیگر", fontSize = 12.sp, color = warnTone.content)
+                    }
+                    TextButton(onClick = { reviewAll = !reviewAll }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                        Text(if (reviewAll) "▲ بستن فهرست سوال‌ها" else "▼ دیدن فهرست کوتاه همهٔ سوال‌ها و پاسخ‌ها", fontSize = 12.sp)
+                    }
+                    if (reviewAll) {
+                        built.forEachIndexed { i, b ->
+                            val ans = if (b.isTest && b.correct in b.options.indices) b.options[b.correct] else b.answer
+                            Text(
+                                "${numOf(i)}. " + b.stem.replace("\n", " ").take(70) + " ← " + ans.replace("\n", " ").take(40),
+                                fontSize = 12.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (originalKey == null && questionsText.isBlank() && answersText.isBlank()) {
+            Spacer(Modifier.height(8.dp))
+            EditorCard("راهنما: ساخت آزمون با هوش مصنوعی") { AiFlowGuide(current = 4) }
         }
         Spacer(Modifier.height(12.dp))
 

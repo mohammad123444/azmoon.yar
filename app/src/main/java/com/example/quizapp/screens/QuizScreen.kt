@@ -51,10 +51,10 @@ import com.example.quizapp.ui.theme.GreenDark
 import com.example.quizapp.ui.theme.GreenLight
 import com.example.quizapp.ui.theme.GreenPrimary
 
-private val RedWrong = Color(0xFFC62828)
-private val RedLight = Color(0xFFFFEBEE)
-private val AnalysisBg = Color(0xFFE3F2FD)
-private val AnalysisText = Color(0xFF0D47A1)
+private val RedWrong = com.example.quizapp.ui.theme.Danger
+private val RedLight = com.example.quizapp.ui.theme.DangerLight
+private val AnalysisBg = com.example.quizapp.ui.theme.InfoLight
+private val AnalysisText = com.example.quizapp.ui.theme.InfoText
 
 /**
  * هر سوال در یک صفحه. پایین: «پاسخ» ← «صحیح / اشتباه» ← «سوال بعدی».

@@ -721,7 +721,13 @@ fun AppRoot(
                         onImported = { shared -> requestImport(shared) },
                         onOpenSearch = { screen = Screen.Search },
                         onOpenLibrary = { screen = Screen.Library },
-                        onOpenPdfMaker = { screen = Screen.InService(it) }
+                        onOpenPdfMaker = { screen = Screen.InService(it) },
+                        onResumeAi = { b, c ->
+                            if (books.any { it.name == b }) {
+                                PendingAi.autoPaste = true
+                                screen = Screen.ExamEditor(b, c, null)
+                            } else Toast.makeText(context, "کتابِ مقصد پیدا نشد؛ از «ساخت آزمون» استفاده کنید", Toast.LENGTH_LONG).show()
+                        }
                     )
                     is Screen.Search -> PdfSearchScreen(
                         state = searchState,

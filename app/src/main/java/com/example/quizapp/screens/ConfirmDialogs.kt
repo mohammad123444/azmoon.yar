@@ -21,7 +21,7 @@ fun ConfirmDeleteDialog(
         confirmButton = {
             TextButton(
                 onClick = onConfirm,
-                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFC62828))
+                colors = ButtonDefaults.textButtonColors(contentColor = com.example.quizapp.ui.theme.Danger)
             ) { Text("بله، حذف شود") }
         },
         dismissButton = {

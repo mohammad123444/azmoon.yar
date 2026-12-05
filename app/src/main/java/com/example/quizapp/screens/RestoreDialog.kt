@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.sp
 import com.example.quizapp.Book
 import com.example.quizapp.ExamStore
 
-private val RestoreRed = Color(0xFFC62828)
+private val RestoreRed = com.example.quizapp.ui.theme.Danger
 
 /** تعداد آزمون‌هایی از پشتیبان که در برنامه هم‌نام (در همان کتاب و فصل) دارند */
 internal fun countRestoreConflicts(current: List<Book>, incoming: List<Book>): Int =

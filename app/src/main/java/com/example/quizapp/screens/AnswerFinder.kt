@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.example.quizapp.ui.theme.GreenDark
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -176,7 +177,7 @@ fun AnswerFinder(
         colors = CardDefaults.cardColors(containerColor = GreenLight)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            Text("🧩 فایل پاسخ ندارد؟", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFF1B5E20))
+            Text("🧩 فایل پاسخ ندارد؟", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = GreenDark)
             Spacer(Modifier.height(4.dp))
             Text(
                 "PDF سوال‌ها را بفرستید، جای دیگری پاسخش را تهیه کنید و همین‌جا اضافه کنید.",
@@ -204,7 +205,7 @@ fun AnswerFinder(
                         if (webCount > 0) "✅ پاسخ اضافه شد ($webCount فایل)"
                         else "✅ پاسخ $typedCount سوال اضافه شد",
                         fontSize = 14.sp,
-                        color = Color(0xFF1B5E20),
+                        color = GreenDark,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = { onClear() }) { Text("حذف") }
@@ -251,7 +252,7 @@ fun AnswerFinder(
                             if (missing.isNotEmpty() && missing.size <= 30) "\n⚠️ بدون پاسخ: " + missing.joinToString("، ")
                             else if (missing.size > 30) "\n⚠️ ${missing.size} سوال بدون پاسخ" else "",
                         fontSize = 12.sp,
-                        color = if (keyed.isEmpty()) Color(0xFFC62828) else Color(0xFF1B5E20),
+                        color = if (keyed.isEmpty()) com.example.quizapp.ui.theme.Danger else GreenDark,
                         lineHeight = 18.sp
                     )
                 }

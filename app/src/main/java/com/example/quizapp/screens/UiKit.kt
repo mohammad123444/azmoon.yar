@@ -194,7 +194,7 @@ fun IconBadge(icon: String, size: Int = 44) {
     Box(
         modifier = Modifier
             .size(size.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(androidx.compose.material3.MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center
     ) { Text(icon, fontSize = (size / 2).sp) }

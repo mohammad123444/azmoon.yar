@@ -15,7 +15,7 @@ import java.io.File
 
 /**
  * خروجی PDF دفتر نمرات (A4 افقی، راست‌به‌چپ).
- * برای هر درس یک جدول: ردیف، نام، ستون هر آزمون (نمرهٔ مبنای ۲۰)، جمع و میانگین؛ ردیف آخر میانگین کلاس.
+ * برای هر درس یک جدول: ردیف، نام، ستون هر آزمون (نمرهٔ مبنای ۲۰) و میانگین؛ ردیف آخر میانگین کلاس.
  * اگر آزمون‌ها زیاد باشد جدول در چند بخش زیر هم می‌آید. در پایان (برای «همهٔ دروس») جدول خلاصهٔ میانگین هر درس و میانگین کل.
  */
 object GradebookPrint {
@@ -86,7 +86,7 @@ object GradebookPrint {
     }
 
     /**
-     * یک جدول؛ ستون ۰ سمت راست است. accentFrom: از این ستون به بعد (سمت چپ) سبز می‌شوند (جمع و میانگین).
+     * یک جدول؛ ستون ۰ سمت راست است. accentFrom: از این ستون به بعد (سمت چپ) سبز می‌شوند (میانگین).
      * اگر جدول به پایین صفحه برسد، صفحهٔ بعد با سرستون تکرار می‌شود.
      */
     private fun table(
@@ -180,20 +180,20 @@ object GradebookPrint {
             colW.add(26f); colW.add(130f)
             ex.forEach { _ -> colW.add(64f) }
             val accentFrom = if (last) colW.size else -1
-            if (last) { colW.add(54f); colW.add(54f) }
+            if (last) { colW.add(60f) }
             val header = ArrayList<String>()
             header.add("ردیف"); header.add("دانش‌آموز")
             ex.forEach { e ->
                 header.add(GradeFmt.showDate(e.date) + (if (e.title.isNotBlank()) "\n" + e.title else "") +
                     (if (e.max != 20.0) "\n(از ${GradeFmt.score(e.max)} ← ۲۰)" else ""))
             }
-            if (last) { header.add("جمع"); header.add("میانگین") }
+            if (last) { header.add("میانگین") }
             val rows = ArrayList<List<String>>()
             data.students.forEachIndexed { i, st ->
                 val r = ArrayList<String>()
                 r.add(fa((i + 1).toString())); r.add(st.name)
                 ex.forEach { e -> r.add(GradeFmt.score(e.scores[st.id])) }
-                if (last) { r.add(GradeFmt.score(GradeStore.total(subj, st.id))); r.add(GradeFmt.score(GradeStore.average(subj, st.id))) }
+                if (last) { r.add(GradeFmt.score(GradeStore.average(subj, st.id))) }
                 rows.add(r)
             }
             val ar = ArrayList<String>()
@@ -201,12 +201,11 @@ object GradebookPrint {
             ex.forEach { e -> ar.add(GradeFmt.score(GradeStore.examAverage(e))) }
             if (last) {
                 val avgs = data.students.mapNotNull { GradeStore.average(subj, it.id) }
-                ar.add("")
                 ar.add(GradeFmt.score(if (avgs.isEmpty()) null else GradeStore.round2(avgs.average())))
             }
             rows.add(ar)
             val heading = "درس: ${subj.name}" + if (ps.size > 1) " (بخش ${fa((pi + 1).toString())} از ${fa(ps.size.toString())})" else ""
-            val sub = "دفتر نمرات · ${fa(today)} · همهٔ نمره‌ها روی مبنای ۲۰" + (if (last) " · جمع و میانگین بر پایهٔ همین نمره‌هاست" else "")
+            val sub = "دفتر نمرات · ${fa(today)} · همهٔ نمره‌ها روی مبنای ۲۰" + (if (last) " · میانگین بر پایهٔ همین نمره‌هاست" else "")
             table(w, heading, sub, colW, header, rows, boldLast = true, accentFrom = accentFrom)
         }
     }

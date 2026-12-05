@@ -14,6 +14,9 @@ enum class AiKind { QUESTIONS, ANSWERS, ANALYSIS }
 
 class AiChunk(val kind: AiKind?, val text: String)
 
+/** یادداشتی که هوش مصنوعی در پایان بلاک پاسخ‌ها آورده است؛ kind: "ai" (تکمیل‌شده با هوش مصنوعی) یا "mismatch" (مغایرت/ناهماهنگ) */
+class AiNote(val kind: String, val numbers: Set<Int>)
+
 class AiPlacement(val questions: String, val answers: String, val analysis: String, val placed: List<AiKind>)
 
 object AiReply {
@@ -152,6 +155,24 @@ object AiReply {
             }
         }
         return AiPlacement(nq, na, nn, kinds)
+    }
+
+    private val noteLine = Regex("^\\s*[*\\-•]?\\s*(تکمیل[\\s‌]?شده[^:：]*|مغایرت|ناهماهنگ)\\s*[:：]\\s*(.*)$")
+
+    /**
+     * خط‌های یادداشتِ پایان بلاک پاسخ‌ها («تکمیل‌شده توسط هوش مصنوعی: ۳، ۵» و «مغایرت/ناهماهنگ: ۲») را جدا می‌کند
+     * تا جزو متن آخرین پاسخ نشود. خروجی: متن پاسخ‌های تمیز و یادداشت‌ها.
+     */
+    fun splitNotes(answers: String): Pair<String, List<AiNote>> {
+        val notes = ArrayList<AiNote>()
+        val kept = ArrayList<String>()
+        for (line in answers.split("\n")) {
+            val m = noteLine.find(line)
+            if (m == null) { kept.add(line); continue }
+            val nums = Regex("\\d+").findAll(normalizeDigits(m.groupValues[2])).mapNotNull { it.value.toIntOrNull() }.toSet()
+            notes.add(AiNote(if (m.groupValues[1].startsWith("تکمیل")) "ai" else "mismatch", nums))
+        }
+        return kept.joinToString("\n") to notes
     }
 
     fun label(k: AiKind): String = when (k) {

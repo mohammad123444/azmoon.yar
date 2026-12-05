@@ -220,11 +220,11 @@ fun FileExamEditorScreen(
             Spacer(Modifier.height(8.dp))
             Text(
                 "تعداد پاسخ‌های واردشده: ${answerItems.size}",
-                color = if (textError == null) GreenPrimary else Color(0xFFC62828),
+                color = if (textError == null) GreenPrimary else com.example.quizapp.ui.theme.Danger,
                 fontSize = 14.sp
             )
             if (textError != null) {
-                Text(textError, color = Color(0xFFC62828), fontSize = 13.sp)
+                Text(textError, color = com.example.quizapp.ui.theme.Danger, fontSize = 13.sp)
             }
         }
 
@@ -327,7 +327,7 @@ private fun FileList(files: MutableList<String>) {
                 },
                 enabled = i < files.lastIndex
             ) { Text("▼") }
-            TextButton(onClick = { removeIndex = i }) { Text("✕", color = Color(0xFFC62828)) }
+            TextButton(onClick = { removeIndex = i }) { Text("✕", color = com.example.quizapp.ui.theme.Danger) }
         }
     }
     removeIndex?.let { idx ->

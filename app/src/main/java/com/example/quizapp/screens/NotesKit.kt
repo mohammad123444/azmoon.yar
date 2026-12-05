@@ -103,12 +103,12 @@ fun ReviewEditor(
                 val t = readClipboard(context)
                 if (t.isBlank()) Toast.makeText(context, "چیزی کپی نشده است", Toast.LENGTH_SHORT).show() else text = t
             },
-            modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
         ) { Text("📋 چسباندن", fontSize = 14.sp) }
         Button(
             onClick = { onSave(title.trim().ifBlank { defaultTitle }, text.trim()) },
             enabled = text.isNotBlank(),
-            modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
         ) { Text(saveLabel, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
     }
@@ -119,7 +119,7 @@ fun ReviewEditor(
             cm.setPrimaryClip(ClipData.newPlainText("summary", ExamPrompts.buildSummary()))
             Toast.makeText(context, "پیام خلاصه‌سازی کپی شد؛ همراه صفحه‌های کتاب بفرستید", Toast.LENGTH_LONG).show()
         },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     ) { Text("📝 کپی پیام خلاصه‌سازی", fontSize = 14.sp) }
     if (onCancel != null) {
         Spacer(Modifier.height(4.dp))
@@ -265,7 +265,7 @@ fun NotesCard(bookName: String, chapter: String, editable: Boolean) {
                                         OutlinedButton(
                                             onClick = { deleteIndex = i },
                                             modifier = Modifier.weight(1f).heightIn(min = 44.dp)
-                                        ) { Text("🗑 پاک", fontSize = 14.sp, color = Color(0xFFC62828)) }
+                                        ) { Text("🗑 پاک", fontSize = 14.sp, color = com.example.quizapp.ui.theme.Danger) }
                                     }
                                 }
                             }
@@ -299,7 +299,7 @@ fun NotesCard(bookName: String, chapter: String, editable: Boolean) {
                 } else {
                     OutlinedButton(
                         onClick = { editIndex = -2 },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) { Text("➕ افزودن مرور درس", fontSize = 14.sp) }
                 }
             }

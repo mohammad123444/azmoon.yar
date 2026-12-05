@@ -217,7 +217,7 @@ fun SendPagesDialog(
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(0.94f).heightIn(max = 700.dp),
-            shape = RoundedCornerShape(24.dp),
+            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp
         ) {
@@ -282,7 +282,7 @@ fun SendPagesDialog(
                                     onValueChange = { from = it.filter { c -> c.isDigit() }.take(5) },
                                     label = { Text("از صفحه") },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = androidx.compose.material3.MaterialTheme.shapes.medium,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     modifier = Modifier.weight(1f)
                                 )
@@ -291,7 +291,7 @@ fun SendPagesDialog(
                                     onValueChange = { to = it.filter { c -> c.isDigit() }.take(5) },
                                     label = { Text("تا صفحه") },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = androidx.compose.material3.MaterialTheme.shapes.medium,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     modifier = Modifier.weight(1f)
                                 )
@@ -300,7 +300,7 @@ fun SendPagesDialog(
                             if (rangeOk && f != null && t != null) {
                                 Text("✓ ${t - f + 1} صفحه ساخته و فرستاده می‌شود", color = GreenDark, fontSize = 12.sp)
                             } else {
-                                Text("بازهٔ صفحه‌ها درست نیست (۱ تا $total)", color = Color(0xFFC62828), fontSize = 12.sp)
+                                Text("بازهٔ صفحه‌ها درست نیست (۱ تا $total)", color = com.example.quizapp.ui.theme.Danger, fontSize = 12.sp)
                             }
                         }
 
@@ -409,7 +409,7 @@ fun SendPagesDialog(
                                         label = { Text("عنوان‌های دیگر (هر عنوان در یک خط؛ برای عنوان بعدی اینتر بزنید)", fontSize = 12.sp) },
                                         minLines = 2,
                                         maxLines = 6,
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = androidx.compose.material3.MaterialTheme.shapes.medium,
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                 }
@@ -457,7 +457,7 @@ fun SendPagesDialog(
                                             onValueChange = { promptText = it },
                                             minLines = 4,
                                             maxLines = 8,
-                                            shape = RoundedCornerShape(14.dp),
+                                            shape = androidx.compose.material3.MaterialTheme.shapes.medium,
                                             modifier = Modifier.fillMaxWidth()
                                         )
                                     } else {
@@ -496,13 +496,13 @@ fun SendPagesDialog(
                     OutlinedButton(
                         onClick = { if (!busy) onDismiss() },
                         modifier = Modifier.weight(1f).height(46.dp),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = androidx.compose.material3.MaterialTheme.shapes.medium
                     ) { Text("بستن") }
                     Button(
                         onClick = { send() },
                         enabled = ready && !busy,
                         modifier = Modifier.weight(2f).height(46.dp),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = androidx.compose.material3.MaterialTheme.shapes.medium,
                         colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
                     ) { Text(if (busy) "در حال آماده‌سازی..." else "📤 ارسال", fontWeight = FontWeight.Bold) }
                 }
@@ -529,7 +529,7 @@ private fun PickButton(text: String, options: List<String>, modifier: Modifier, 
         OutlinedButton(
             onClick = { open = true },
             modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-            shape = RoundedCornerShape(12.dp),
+            shape = androidx.compose.material3.MaterialTheme.shapes.small,
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
         ) {
             Text(text.ifBlank { "—" } + " ▾", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -549,7 +549,7 @@ private fun PickButton(text: String, options: List<String>, modifier: Modifier, 
 private fun SendCard(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = androidx.compose.material3.MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
     ) {
         Column(modifier = Modifier.padding(14.dp)) { content() }
@@ -589,7 +589,7 @@ private fun SelectChip(
     Box(
         modifier = modifier
             .height(44.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(androidx.compose.material3.MaterialTheme.shapes.medium)
             .background(bg)
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 10.dp),
@@ -612,7 +612,7 @@ private fun CountRow(title: String, value: String, onChange: (String) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(androidx.compose.material3.MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
@@ -651,7 +651,7 @@ private fun CountRow(title: String, value: String, onChange: (String) -> Unit) {
                 Box(
                     modifier = Modifier
                         .height(32.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(androidx.compose.material3.MaterialTheme.shapes.small)
                         .background(if (sel) GreenPrimary else GreenLight)
                         .clickable { onChange(k.toString()) }
                         .padding(horizontal = 14.dp),
@@ -674,7 +674,7 @@ private fun StepBox(symbol: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(34.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(androidx.compose.material3.MaterialTheme.shapes.small)
             .background(GreenLight)
             .clickable { onClick() },
         contentAlignment = Alignment.Center

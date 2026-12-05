@@ -176,7 +176,7 @@ fun ExamTestEditorScreen(
 
         val err = error
         if (err != null) {
-            Text("❌ $err", color = Color(0xFFC62828), fontSize = 14.sp, lineHeight = 21.sp)
+            Text("❌ $err", color = com.example.quizapp.ui.theme.Danger, fontSize = 14.sp, lineHeight = 21.sp)
             Spacer(Modifier.height(8.dp))
         }
 

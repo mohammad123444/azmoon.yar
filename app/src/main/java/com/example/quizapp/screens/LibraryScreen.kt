@@ -482,7 +482,7 @@ private fun BookNameYearDialog(
                         val on = y == pickedYear
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(androidx.compose.material3.MaterialTheme.shapes.small)
                                 .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable { pickedYear = y }
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -558,7 +558,7 @@ private fun AddOwnBookDialog(defaultYear: String?, onDismiss: () -> Unit, onAdde
                         val on = y == pickedYear
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(androidx.compose.material3.MaterialTheme.shapes.small)
                                 .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable(enabled = !busy) { pickedYear = y }
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -635,7 +635,7 @@ private fun YearBadge(year: String, size: Int = 44) {
     Box(
         modifier = Modifier
             .size(size.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(androidx.compose.material3.MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center
     ) {
@@ -889,15 +889,15 @@ private fun HeaderPill(
     Box(
         modifier = Modifier
             .height(36.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (enabled) container else Color(0xFFE0E0E0))
+            .clip(androidx.compose.material3.MaterialTheme.shapes.small)
+            .background(if (enabled) container else com.example.quizapp.ui.theme.NeutralBg)
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text,
-            color = if (enabled) content else Color(0xFF9E9E9E),
+            color = if (enabled) content else com.example.quizapp.ui.theme.NeutralDisabled,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
@@ -909,12 +909,12 @@ private fun HeaderPill(
 /** رنگ مشترک نوار جست‌وجو و کادر افزودن کتاب؛ جدا از رنگ کارت پایه‌های تحصیلی */
 @Composable
 private fun libraryBoxColor(): Color =
-    if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF1B3040) else Color(0xFFE1F2FB)
+    com.example.quizapp.ui.theme.boxBlue()
 
 /** کادر «افزودن کتاب» انتهای صفحهٔ کتابخانه (هم‌رنگ نوار جست‌وجو) */
 @Composable
 private fun AddBookBox(onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = androidx.compose.material3.MaterialTheme.shapes.medium
     Row(
         modifier = Modifier
             .fillMaxWidth()

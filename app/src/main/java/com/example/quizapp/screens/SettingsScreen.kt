@@ -233,7 +233,7 @@ fun SettingsScreen(
             Button(
                 onClick = { runBackup() },
                 enabled = !busy,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = MaterialTheme.shapes.medium
             ) { Text(if (busy) "در حال پشتیبان‌گیری..." else "💾 گرفتن پشتیبان", fontSize = 15.sp) }
             Spacer(Modifier.height(6.dp))
@@ -281,7 +281,7 @@ private fun SettingsCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = androidx.compose.material3.MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -324,7 +324,7 @@ private fun SettingsDivider() {
 /** گزینه‌های کنار هم داخل یک کادر گرد؛ گزینهٔ انتخاب‌شده پررنگ می‌شود */
 @Composable
 private fun SegmentedRow(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    val track = RoundedCornerShape(14.dp)
+    val track = androidx.compose.material3.MaterialTheme.shapes.medium
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -339,7 +339,7 @@ private fun SegmentedRow(options: List<String>, selected: Int, onSelect: (Int) -
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 40.dp)
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(androidx.compose.material3.MaterialTheme.shapes.small)
                     .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
                     .clickable { onSelect(i) }
                     .padding(horizontal = 4.dp),
@@ -382,7 +382,7 @@ private fun ActionRow(icon: String, title: String, enabled: Boolean, onClick: ()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(androidx.compose.material3.MaterialTheme.shapes.small)
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 4.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically

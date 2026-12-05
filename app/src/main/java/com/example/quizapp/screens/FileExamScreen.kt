@@ -58,8 +58,8 @@ import com.example.quizapp.ui.theme.GreenDark
 import com.example.quizapp.ui.theme.GreenLight
 import com.example.quizapp.ui.theme.GreenPrimary
 
-private val FileRed = Color(0xFFC62828)
-private val FileAnalysisText = Color(0xFF0D47A1)
+private val FileRed = com.example.quizapp.ui.theme.Danger
+private val FileAnalysisText = com.example.quizapp.ui.theme.InfoText
 
 /**
  * آزمون با فایل سوال (PDF / عکس):
@@ -181,16 +181,16 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
                                 onClick = { results[n] = true },
                                 modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (graded == false) Color(0xFFE0E0E0) else GreenPrimary,
-                                    contentColor = if (graded == false) Color(0xFF757575) else Color.White
+                                    containerColor = if (graded == false) com.example.quizapp.ui.theme.NeutralBg else GreenPrimary,
+                                    contentColor = if (graded == false) com.example.quizapp.ui.theme.NeutralText else Color.White
                                 )
                             ) { Text(if (graded == true) "✔ صحیح" else "صحیح", fontSize = 14.sp) }
                             Button(
                                 onClick = { results[n] = false },
                                 modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (graded == true) Color(0xFFE0E0E0) else FileRed,
-                                    contentColor = if (graded == true) Color(0xFF757575) else Color.White
+                                    containerColor = if (graded == true) com.example.quizapp.ui.theme.NeutralBg else FileRed,
+                                    contentColor = if (graded == true) com.example.quizapp.ui.theme.NeutralText else Color.White
                                 )
                             ) { Text(if (graded == false) "✔ اشتباه" else "اشتباه", fontSize = 14.sp) }
                         }

@@ -71,10 +71,10 @@ import com.example.quizapp.ui.theme.GreenLight
 import com.example.quizapp.ui.theme.GreenPrimary
 import kotlinx.coroutines.delay
 
-private val ExamRed = Color(0xFFC62828)
-private val ExamRedLight = Color(0xFFFFEBEE)
-private val ExamAmberLight = Color(0xFFFFF8E1)
-private val ExamBlueText = Color(0xFF0D47A1)
+private val ExamRed = com.example.quizapp.ui.theme.Danger
+private val ExamRedLight = com.example.quizapp.ui.theme.DangerLight
+private val ExamAmberLight = com.example.quizapp.ui.theme.WarnLight
+private val ExamBlueText = com.example.quizapp.ui.theme.InfoText
 
 /**
  * حالت امتحان: پاسخ صحیح تا پایان دیده نمی‌شود.
@@ -341,7 +341,7 @@ fun ExamModeScreen(
                     val bg = when {
                         i == current -> GreenPrimary
                         answered -> GreenLight
-                        else -> Color(0xFFE0E0E0)
+                        else -> com.example.quizapp.ui.theme.NeutralBg
                     }
                     val fg = when {
                         i == current -> Color.White
@@ -351,10 +351,10 @@ fun ExamModeScreen(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(androidx.compose.material3.MaterialTheme.shapes.small)
                             .background(bg)
                             .then(
-                                if (answered && i != current) Modifier.border(1.5.dp, GreenPrimary, RoundedCornerShape(10.dp))
+                                if (answered && i != current) Modifier.border(1.5.dp, GreenPrimary, androidx.compose.material3.MaterialTheme.shapes.small)
                                 else Modifier
                             )
                             .clickable { index = i },
@@ -556,16 +556,16 @@ private fun ExamReviewCard(
                     onClick = { onMark(true) },
                     modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (mark == false) Color(0xFFE0E0E0) else GreenPrimary,
-                        contentColor = if (mark == false) Color(0xFF757575) else Color.White
+                        containerColor = if (mark == false) com.example.quizapp.ui.theme.NeutralBg else GreenPrimary,
+                        contentColor = if (mark == false) com.example.quizapp.ui.theme.NeutralText else Color.White
                     )
                 ) { Text("✅ درست", fontSize = 15.sp) }
                 Button(
                     onClick = { onMark(false) },
                     modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (mark == true) Color(0xFFE0E0E0) else ExamRed,
-                        contentColor = if (mark == true) Color(0xFF757575) else Color.White
+                        containerColor = if (mark == true) com.example.quizapp.ui.theme.NeutralBg else ExamRed,
+                        contentColor = if (mark == true) com.example.quizapp.ui.theme.NeutralText else Color.White
                     )
                 ) { Text("❌ نادرست", fontSize = 15.sp) }
             }
@@ -624,7 +624,7 @@ private fun OnlineSubmitStatus(result: StudentResult) {
                 0 -> Text("⏳ در حال ارسال نتیجه به معلم...", fontSize = 15.sp)
                 1 -> Text("✅ نتیجه برای معلم ارسال شد.", color = GreenDark, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 else -> {
-                    Text("❌ $error", color = Color(0xFFC62828), fontSize = 14.sp, lineHeight = 21.sp)
+                    Text("❌ $error", color = com.example.quizapp.ui.theme.Danger, fontSize = 14.sp, lineHeight = 21.sp)
                     Spacer(Modifier.height(6.dp))
                     OutlinedButton(
                         onClick = { attempt += 1 },

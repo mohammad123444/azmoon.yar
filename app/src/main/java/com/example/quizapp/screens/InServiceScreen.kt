@@ -272,15 +272,13 @@ fun InServiceScreen(books: List<Book>, mode: Int = 0, onEnsureBook: (String) -> 
         Button(
             onClick = { viewing = true },
             enabled = !busy && files.isNotEmpty() && pages > 0,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
         ) { Text(if (busy) "در حال آماده‌سازی..." else "👁 نمایش فایل و ارسال به هوش مصنوعی", fontSize = 16.sp) }
         Spacer(Modifier.height(8.dp))
-        Text(
-            "پیام همراه فایل خودکار کپی می‌شود. فایل را در برنامهٔ هوش مصنوعی بفرستید، جواب را کپی کنید و به آزمون‌یار برگردید؛ " +
-                "سوال‌ها و پاسخ‌ها را در ویرایشگر آزمون (کتاب «آزمون‌های ضمن خدمت») بچسبانید.",
-            color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp
-        )
+        Text("مراحل کار", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 14.sp)
+        Spacer(Modifier.height(6.dp))
+        AiFlowGuide()
     }
 }
 

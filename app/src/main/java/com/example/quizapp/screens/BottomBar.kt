@@ -36,17 +36,17 @@ import com.example.quizapp.ui.theme.GreenPrimary
 
 enum class BarKind { Primary, Danger, Info, Muted, Outline }
 
-private val BarRed = Color(0xFFC62828)
-private val BarGrayBg = Color(0xFFE0E0E0)
-private val BarGrayText = Color(0xFF757575)
-private val BarDisabledText = Color(0xFF9E9E9E)
+private val BarRed = com.example.quizapp.ui.theme.Danger
+private val BarGrayBg = com.example.quizapp.ui.theme.NeutralBg
+private val BarGrayText = com.example.quizapp.ui.theme.NeutralText
+private val BarDisabledText = com.example.quizapp.ui.theme.NeutralDisabled
 
 /** پایهٔ نوار پایین: کارت گرد با سایهٔ ملایم */
 @Composable
 fun BottomBar(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = androidx.compose.material3.MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 3.dp,
         shadowElevation = 6.dp
@@ -79,7 +79,7 @@ fun RowScope.BarButton(
     enabled: Boolean = true,
     weight: Float = 1f
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = androidx.compose.material3.MaterialTheme.shapes.small
     val pad = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
     val mod = Modifier.weight(weight).height(42.dp)
     if (kind == BarKind.Outline) {
@@ -121,7 +121,7 @@ fun BarSegments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(androidx.compose.material3.MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -132,7 +132,7 @@ fun BarSegments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                 modifier = Modifier
                     .weight(1f)
                     .height(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(androidx.compose.material3.MaterialTheme.shapes.small)
                     .background(if (sel) GreenPrimary else Color.Transparent)
                     .clickable { onSelect(i) },
                 contentAlignment = Alignment.Center

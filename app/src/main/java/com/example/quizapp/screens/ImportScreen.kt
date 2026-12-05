@@ -63,8 +63,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val ImportRed = Color(0xFFC62828)
-private val ImportRedLight = Color(0xFFFFEBEE)
+private val ImportRed = com.example.quizapp.ui.theme.Danger
+private val ImportRedLight = com.example.quizapp.ui.theme.DangerLight
 
 private const val IMPORT_FAILED =
     "وارد کردن انجام نشد. فایل را دوباره انتخاب کنید؛ اگر باز هم نشد، از فرستنده بخواهید دوباره بفرستد. آزمون‌های شما بدون تغییر ماندند."
@@ -85,7 +85,8 @@ fun ImportScreen(
     onImported: (SharedExam) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenLibrary: () -> Unit = {},
-    onOpenPdfMaker: (mode: Int) -> Unit = {}
+    onOpenPdfMaker: (mode: Int) -> Unit = {},
+    onResumeAi: (book: String, chapter: String) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -201,39 +202,51 @@ fun ImportScreen(
             Spacer(Modifier.height(12.dp))
         }
 
-        SectionLabel("ساخت آزمون")
-        CreateExamCard(
-            books = books,
-            onBooksChange = onBooksChange,
-            presetBook = presetBook,
-            presetChapter = presetChapter,
-            onCreate = onCreate
-        )
+        PendingAiBanner(onGo = onResumeAi)
+        Spacer(Modifier.height(8.dp))
 
-        Spacer(Modifier.height(10.dp))
-        SectionLabel("ساخت آزمون از PDF با هوش مصنوعی")
-        FoldCard(
-            icon = "🤖",
-            title = "ارسال PDF به هوش مصنوعی",
-            desc = "بر اساس نوع فایل، یکی را انتخاب کنید",
-            startOpen = false
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionCard("📖", "متن کتاب", "صفحه‌های کتاب را از کتابخانه بفرستید تا سوال و پاسخ ساخته شود", onOpenLibrary)
-                ActionCard("📝", "سوال و پاسخ در PDF", "برگهٔ آزمونِ آماده که پاسخ در خودش مشخص است (تیک، کادر، رنگ، پاسخ‌نامه)", { onOpenPdfMaker(0) })
-                ActionCard("✍️", "سوال تایپی + پاسخ دست‌نویس", "سوال با کامپیوتر و پاسخ با خودکار؛ پاسخ از دست‌نویس یا هوش مصنوعی", { onOpenPdfMaker(1) })
-            }
+        // دو انتخابِ بزرگ: ساخت آزمون یا دریافت آزمون؛ فقط محتوای یکی دیده می‌شود
+        var tab by rememberSaveable {
+            mutableStateOf(if (initialText.isNotBlank() && presetBook.isBlank()) 1 else 0)
         }
-        Spacer(Modifier.height(4.dp))
+        LaunchedEffect(inspection) { if (inspection != null) tab = 1 }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            MakerTab("✍️", "ساخت آزمون", "دستی یا با هوش مصنوعی", tab == 0, Modifier.weight(1f)) { tab = 0 }
+            MakerTab("📥", "دریافت آزمون", "فایل، کد یا اینترنت", tab == 1, Modifier.weight(1f)) { tab = 1 }
+        }
+        Spacer(Modifier.height(6.dp))
 
-        val waysColor = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF1B3040) else Color(0xFFE1F2FB)
-        SectionLabel("راه‌های دریافت")
+        if (tab == 0) {
+            SectionLabel("ساخت دستی")
+            CreateExamCard(
+                books = books,
+                onBooksChange = onBooksChange,
+                presetBook = presetBook,
+                presetChapter = presetChapter,
+                onCreate = onCreate
+            )
+
+            SectionLabel("ساخت با هوش مصنوعی از PDF")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionCard("📖", "متن کتاب", "صفحه‌های کتاب را از کتابخانه بفرستید", onOpenLibrary)
+                ActionCard("📝", "سوال و پاسخ در PDF", "برگهٔ آزمونِ آماده؛ پاسخ در خودش مشخص است", { onOpenPdfMaker(0) })
+                ActionCard("✍️", "سوال تایپی + پاسخ دست‌نویس", "پاسخ از دست‌نویس یا هوش مصنوعی", { onOpenPdfMaker(1) })
+                var stepsOpen by rememberSaveable { mutableStateOf(false) }
+                TextButton(onClick = { stepsOpen = !stepsOpen }) {
+                    Text(if (stepsOpen) "▲ بستن مراحل کار" else "▼ مراحل کار چطور است؟", fontSize = 13.sp)
+                }
+                if (stepsOpen) AiFlowGuide()
+            }
+            Spacer(Modifier.height(16.dp))
+        } else {
+        val waysColor = com.example.quizapp.ui.theme.boxBlue()
 
         // فایل JSON آزمون‌یار (همهٔ کارت‌ها پیش‌فرض بسته‌اند و با دکمهٔ خانه دوباره بسته می‌شوند)
         FoldCard(
             icon = "📁",
             title = "فایل آزمون (JSON)",
             desc = "فایلی که معلم یا دوستتان فرستاده است",
+            startOpen = true,
             container = waysColor
         ) {
             Text(
@@ -282,6 +295,28 @@ fun ImportScreen(
         Spacer(Modifier.height(10.dp))
         SearchCard(enabled = !busy, onClick = onOpenSearch, container = waysColor)
         Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/** یکی از دو انتخابِ بزرگِ بالای صفحهٔ آزمون‌ساز */
+@Composable
+private fun MakerTab(icon: String, title: String, desc: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = MaterialTheme.shapes.medium
+    val bg = if (selected) GreenPrimary else MaterialTheme.colorScheme.surface
+    val fg = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+    val sub = if (selected) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+    Card(
+        modifier = modifier.clip(shape).clickable(onClick = onClick),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = bg),
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) GreenPrimary else MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(modifier = Modifier.padding(12.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(icon, fontSize = 26.sp)
+            Text(title, color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(desc, color = sub, fontSize = 12.sp, maxLines = 1)
+        }
     }
 }
 
@@ -311,9 +346,9 @@ private fun CreateExamCard(
 
     FoldCard(
         icon = "✍️",
-        title = "ساخت آزمون جدید / مرور فصل",
+        title = "آزمون و مرور درس",
         desc = "کتاب را انتخاب کنید (انتخاب فصل اختیاری است)؛ آزمون یا مرور درس بسازید",
-        startOpen = presetBook.isNotBlank(),
+        startOpen = true,
         highlight = true
     ) {
         NamePicker(

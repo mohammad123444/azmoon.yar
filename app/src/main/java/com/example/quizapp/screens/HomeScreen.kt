@@ -129,7 +129,7 @@ private fun ColumnScope.HomeContent(
         onValueChange = onQueryChange,
         placeholder = { Text("🔎 جست‌وجوی کتاب، فصل یا آزمون") },
         singleLine = true,
-        shape = RoundedCornerShape(14.dp),
+        shape = androidx.compose.material3.MaterialTheme.shapes.medium,
         trailingIcon = clearIcon,
         modifier = Modifier.fillMaxWidth()
     )
@@ -192,7 +192,7 @@ private fun ResumeCard(session: SavedSession, exam: Exam, onResume: () -> Unit) 
     val fg = MaterialTheme.colorScheme.onPrimaryContainer
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = androidx.compose.material3.MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {

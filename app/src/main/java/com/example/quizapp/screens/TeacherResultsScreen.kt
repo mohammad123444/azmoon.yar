@@ -56,8 +56,8 @@ import com.example.quizapp.ui.theme.GreenDark
 import com.example.quizapp.ui.theme.GreenLight
 import com.example.quizapp.ui.theme.GreenPrimary
 
-private val ResRed = Color(0xFFC62828)
-private val ResRedLight = Color(0xFFFFEBEE)
+private val ResRed = com.example.quizapp.ui.theme.Danger
+private val ResRedLight = com.example.quizapp.ui.theme.DangerLight
 
 /**
  * پنل معلم — نتیجهٔ دانش‌آموزان در یک آزمون تستی.

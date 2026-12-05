@@ -106,11 +106,11 @@ fun GradebookScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit) {
                 if (tab == t) {
                     Button(
                         onClick = { tab = t },
-                        modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
                     ) { Text(label, fontSize = 15.sp) }
                 } else {
-                    OutlinedButton(onClick = { tab = t }, modifier = Modifier.weight(1f).heightIn(min = 46.dp)) {
+                    OutlinedButton(onClick = { tab = t }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                         Text(label, fontSize = 15.sp)
                     }
                 }
@@ -309,7 +309,6 @@ fun GradebookScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit) {
 // ======================================================================================
 
 private val NAME_W = 118.dp
-private val TOT_W = 56.dp
 private val AVG_W = 64.dp
 private val EXAM_W = 88.dp
 
@@ -370,7 +369,6 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
             // ردیف عنوان ستون‌ها: تاریخ (بالا)، بالاترین و پایین‌ترین نمره
             Row(verticalAlignment = Alignment.Top) {
                 HeaderCell("دانش‌آموز", NAME_W)
-                HeaderCell("جمع", TOT_W, accent = true)
                 HeaderCell("میانگین", AVG_W, accent = true)
                 Row(modifier = Modifier.horizontalScroll(hScroll)) {
                     exams.forEach { e ->
@@ -401,7 +399,6 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
             data.students.forEach { st ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                     BodyCell(st.name, NAME_W, left = true)
-                    BodyCell(GradeFmt.score(GradeStore.total(subject, st.id)), TOT_W, bold = true, accent = true)
                     BodyCell(GradeFmt.score(GradeStore.average(subject, st.id)), AVG_W, bold = true, accent = true)
                     Row(modifier = Modifier.horizontalScroll(hScroll)) {
                         exams.forEach { e ->
@@ -419,7 +416,6 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
             // ردیف میانگین کلاس
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                 BodyCell("میانگین کلاس", NAME_W, bold = true, left = true)
-                BodyCell("", TOT_W, accent = true)
                 val avgs = data.students.mapNotNull { GradeStore.average(subject, it.id) }
                 BodyCell(GradeFmt.score(if (avgs.isEmpty()) null else GradeStore.round2(avgs.average())), AVG_W, bold = true, accent = true)
                 Row(modifier = Modifier.horizontalScroll(hScroll)) {
@@ -428,7 +424,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "همهٔ نمره‌ها روی مبنای ۲۰ نگه داشته می‌شوند (مثلاً ۴ از ۵ ← ۱۶ از ۲۰). جمع = مجموع نمره‌های مبنای ۲۰؛ میانگین = میانگین همان‌ها. آزمونی که نمره ندارد حساب نمی‌شود.",
+                "همهٔ نمره‌ها روی مبنای ۲۰ نگه داشته می‌شوند (مثلاً ۴ از ۵ ← ۱۶ از ۲۰). میانگین = میانگینِ همان نمره‌هاست. آزمونی که نمره ندارد حساب نمی‌شود.",
                 color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp
             )
         }
@@ -477,7 +473,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
                         Text("✏️ ویرایش تاریخ، عنوان و سقف نمره")
                     }
                     OutlinedButton(onClick = { deleteExam = e; optionsFor = null }, modifier = Modifier.fillMaxWidth()) {
-                        Text("🗑 حذف این آزمون", color = Color(0xFFC62828))
+                        Text("🗑 حذف این آزمون", color = com.example.quizapp.ui.theme.Danger)
                     }
                 }
             },
@@ -721,7 +717,7 @@ private fun GradePdfDialog(data: GradeData, onlySubjectId: String?, onDismiss: (
                         }
                     }
                 } else {
-                    Text("جدول این درس (نمره‌ها روی مبنای ۲۰، با جمع و میانگین) به PDF تبدیل می‌شود.", fontSize = 14.sp)
+                    Text("جدول این درس (نمره‌ها روی مبنای ۲۰، با میانگین) به PDF تبدیل می‌شود.", fontSize = 14.sp)
                 }
                 if (busy) Text("در حال ساخت PDF...", color = GreenDark, fontSize = 13.sp)
             }

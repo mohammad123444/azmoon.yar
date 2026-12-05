@@ -210,7 +210,7 @@ fun OnlineExamScreen(
                             }
                         },
                         enabled = busyText == null,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
                     ) { Text("📤 ارسال این صفحه‌ها", fontSize = 15.sp) }
                     TextButton(onClick = {

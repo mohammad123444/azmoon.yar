@@ -45,7 +45,7 @@ import com.example.quizapp.ui.theme.GreenPrimary
 
 /** اجزای ظاهری بخش «مدیریت»: سرتیتر کارتی، منوی سه‌نقطه و دکمه‌های اصلی کارت */
 
-private val DangerRed = Color(0xFFC62828)
+private val DangerRed = com.example.quizapp.ui.theme.Danger
 
 /** یک گزینهٔ منوی سه‌نقطه */
 class MenuAction(
@@ -105,7 +105,7 @@ fun ManageHeader(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = androidx.compose.material3.MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
@@ -136,7 +136,7 @@ fun ManageHeader(
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(androidx.compose.material3.MaterialTheme.shapes.medium)
                         .background(MaterialTheme.colorScheme.surface),
                     contentAlignment = Alignment.Center
                 ) { Text(icon, fontSize = 24.sp) }
@@ -294,7 +294,7 @@ fun FoldCard(
 /** نوار جست‌وجوی کلیک‌پذیر (شبیه کادر متن) برای باز کردن بخش جست‌وجو */
 @Composable
 fun SearchBarButton(text: String, container: Color? = null, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = androidx.compose.material3.MaterialTheme.shapes.medium
     Row(
         modifier = Modifier
             .fillMaxWidth()

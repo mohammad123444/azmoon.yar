@@ -118,7 +118,7 @@ fun TeacherAccountCard(onChanged: (Account?) -> Unit = {}) {
                     val msg = message
                     if (msg != null) {
                         Spacer(Modifier.height(6.dp))
-                        Text("❌ $msg", color = Color(0xFFC62828), fontSize = 13.sp, lineHeight = 19.sp)
+                        Text("❌ $msg", color = com.example.quizapp.ui.theme.Danger, fontSize = 13.sp, lineHeight = 19.sp)
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
