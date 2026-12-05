@@ -102,7 +102,7 @@ fun GradebookScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit) {
         )
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            listOf(0 to "📘 دروس", 1 to "🧑‍🎓 دانش‌آموزان").forEach { (t, label) ->
+            listOf(0 to "📝 نمرات", 1 to "🧑‍🎓 دانش‌آموزان").forEach { (t, label) ->
                 if (tab == t) {
                     Button(
                         onClick = { tab = t },
@@ -166,7 +166,7 @@ fun GradebookScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit) {
         Spacer(Modifier.height(8.dp))
 
         if (tab == 0) {
-            SectionLabel("دروس", data.subjects.size)
+            SectionLabel("نمرات", data.subjects.size)
             if (data.subjects.isEmpty()) EmptyHint("📘", "هنوز درسی ننوشته‌اید.\nنام درس را بنویسید و «افزودن» را بزنید.")
             data.subjects.forEach { s ->
                 val classAvg = data.students.mapNotNull { GradeStore.average(s, it.id) }.let { if (it.isEmpty()) null else GradeStore.round2(it.average()) }
@@ -617,7 +617,7 @@ private fun BodyCell(
     onClick: (() -> Unit)? = null
 ) {
     val bg = when {
-        accent -> GreenLight
+        accent -> Color(0xFFFFE082)
         else -> MaterialTheme.colorScheme.surfaceVariant
     }
     Box(
@@ -634,7 +634,7 @@ private fun BodyCell(
             text,
             fontSize = 13.sp,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
-            color = if (dim) Color.Gray else MaterialTheme.colorScheme.onSurface,
+            color = if (dim) Color.Gray else if (accent) Color(0xFF1A1A1A) else MaterialTheme.colorScheme.onSurface,
             maxLines = 2
         )
     }

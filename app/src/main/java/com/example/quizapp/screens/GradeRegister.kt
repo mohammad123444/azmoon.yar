@@ -70,6 +70,7 @@ fun RegisterGradeDialog(
     var subjectId by remember { mutableStateOf<String?>(data.subjects.firstOrNull()?.id) }
     var newSubject by remember { mutableStateOf("") }
     var examId by remember { mutableStateOf<String?>(null) }   // null = آزمون تازه
+    var detailId by remember { mutableStateOf<String?>(null) }
     var date by remember { mutableStateOf(GradeFmt.showDate(GradeFmt.today())) }
     var title by remember { mutableStateOf(defaultTitle.take(20)) }
     var studentId by remember {
@@ -107,9 +108,21 @@ fun RegisterGradeDialog(
 
                 StepLabel("۲) آزمون")
                 exams.forEach { e ->
-                    val lab = GradeFmt.showDate(e.date) + (if (e.title.isNotBlank()) " — ${e.title}" else "") +
-                        (if (e.max != 20.0) " (از ${GradeFmt.score(e.max)})" else "")
-                    ChoiceRow(examId == e.id, lab) { examId = e.id }
+                    ChoiceRow(examId == e.id, GradeFmt.showDate(e.date)) {
+                        examId = e.id
+                        detailId = if (detailId == e.id) null else e.id
+                    }
+                    if (detailId == e.id) {
+                        val cnt = e.scores.size
+                        Text(
+                            (if (e.title.isNotBlank()) "عنوان: ${e.title}\n" else "") +
+                                "سقف نمره: از ${GradeFmt.score(e.max)}" + (if (e.max != 20.0) " (در دفتر روی ۲۰)" else "") + "\n" +
+                                "نمره‌های ثبت‌شده: ${GradeFmt.fa(cnt.toString())} نفر" +
+                                (GradeStore.examAverage(e)?.let { "\nمیانگین کلاس: ${GradeFmt.score(it)}" } ?: ""),
+                            fontSize = 12.sp, lineHeight = 18.sp, color = Color.Gray,
+                            modifier = Modifier.padding(start = 40.dp, bottom = 4.dp)
+                        )
+                    }
                 }
                 ChoiceRow(examId == null, "➕ آزمون تازه") { examId = null }
                 if (examId == null) {

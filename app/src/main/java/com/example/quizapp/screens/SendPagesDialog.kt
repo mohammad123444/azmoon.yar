@@ -325,7 +325,7 @@ fun SendPagesDialog(
                                         modifier = Modifier.height(32.dp)
                                     ) {
                                         Text(
-                                            if (sampleFiles.isNotEmpty()) "📎 نمونه معلم ($samplePageCount صفحه) ✕" else "📎 نمونه سوال معلم",
+                                            if (sampleFiles.isNotEmpty()) "📎 نمونه معلم ($samplePageCount صفحه) ✕" else "📎 شبیه‌سازی آزمون با آزمون معلم",
                                             fontSize = 12.sp
                                         )
                                     }
@@ -339,7 +339,7 @@ fun SendPagesDialog(
                                 }
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    "هر چه انتخاب کنید، همین‌ها از متن همین صفحه‌ها ساخته می‌شود.",
+                                    "برای شبیه‌سازی آزمون با آزمون معلم: نمونه سوال معلم را پیوست کنید؛ هر چه انتخاب کنید، همین‌ها از متن همین صفحه‌ها ساخته می‌شود.",
                                     color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp
                                 )
 

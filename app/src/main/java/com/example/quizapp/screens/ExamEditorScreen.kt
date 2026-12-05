@@ -7,6 +7,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
@@ -245,22 +246,36 @@ fun ExamEditorScreen(
         )
         Spacer(Modifier.height(10.dp))
 
-        // سه دکمهٔ دریافت در یک خط: متن کپی‌شده فقط در کادر همان بخش گذاشته می‌شود
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            listOf(
-                "📥 دریافت سوال" to com.example.quizapp.AiKind.QUESTIONS,
-                "📥 دریافت پاسخ" to com.example.quizapp.AiKind.ANSWERS,
-                "📥 دریافت پاسخ تحلیلی" to com.example.quizapp.AiKind.ANALYSIS
-            ).forEach { (label, kind) ->
-                Button(
-                    onClick = { fetchPart(kind) },
-                    modifier = Modifier.weight(1f).heightIn(min = 46.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                ) {
-                    Text(label, fontSize = 12.sp, maxLines = 1, fontWeight = FontWeight.Medium)
-                }
+        // دکمه‌های دریافت: تا وقتی کادرشان خالی است سبز؛ پر که شد به رنگ پس‌زمینه برمی‌گردند
+        @Composable
+        fun RowScope.FetchButton(label: String, kind: com.example.quizapp.AiKind, filled: Boolean) {
+            Button(
+                onClick = { fetchPart(kind) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                border = if (filled) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (filled) MaterialTheme.colorScheme.background else GreenPrimary,
+                    contentColor = if (filled) MaterialTheme.colorScheme.onBackground else Color.White
+                )
+            ) {
+                Text(label, fontSize = 13.sp, maxLines = 1, fontWeight = FontWeight.Medium)
             }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            FetchButton("📥 دریافت سوال", com.example.quizapp.AiKind.QUESTIONS, questionsText.isNotBlank())
+            FetchButton("📥 دریافت پاسخ", com.example.quizapp.AiKind.ANSWERS, answersText.isNotBlank())
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            FetchButton("📥 دریافت پاسخ تحلیلی", com.example.quizapp.AiKind.ANALYSIS, analysisText.isNotBlank())
+            Button(
+                onClick = { saveExam() },
+                enabled = canSave,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+            ) { Text("💾 ذخیره", fontSize = 13.sp, maxLines = 1, fontWeight = FontWeight.Medium) }
         }
         if (!canSave) {
             Spacer(Modifier.height(6.dp))

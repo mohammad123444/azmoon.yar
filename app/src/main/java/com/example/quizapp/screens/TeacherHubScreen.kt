@@ -60,7 +60,10 @@ fun ResultsListScreen(
 ) {
     val context = LocalContext.current
     val all = ResultStore.loadAll(context)
-    val withTests = books.map { b -> b to b.exams.filter { it.isTest } }.filter { it.second.isNotEmpty() }
+    // فقط آزمون‌هایی که دانش‌آموزان نتیجه‌شان را فرستاده‌اند (نه همهٔ آزمون‌های ثبت‌شده)
+    val withTests = books.map { b ->
+        b to b.exams.filter { it.isTest && ResultStore.forExam(all, b.name, it).isNotEmpty() }
+    }.filter { it.second.isNotEmpty() }
     Column(
         modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)
     ) {
@@ -73,7 +76,7 @@ fun ResultsListScreen(
         )
         if (withTests.isEmpty()) {
             Spacer(Modifier.height(12.dp))
-            EmptyHint("📊", "هنوز آزمون تستی‌ای ندارید.\nنتیجه فقط برای آزمون‌های تستی دریافت می‌شود.")
+            EmptyHint("📊", "هنوز نتیجه‌ای از دانش‌آموزان نرسیده.\nفقط آزمون‌هایی که دانش‌آموزان نتیجه‌شان را می‌فرستند اینجا نمایش داده می‌شوند.")
         }
         withTests.forEach { (book, tests) ->
             SectionLabel(book.name, tests.size)
