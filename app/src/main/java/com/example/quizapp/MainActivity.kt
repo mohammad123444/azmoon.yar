@@ -170,6 +170,10 @@ sealed interface Screen {
     object Settings : Screen
     data class Import(val prefill: String = "", val book: String = "", val chapter: String = "") : Screen
     object Teacher : Screen
+    /** منوی «معلم»: دفتر نمرات و نتایج */
+    object TeacherHub : Screen
+    /** فهرست آزمون‌های تستی برای دیدن نتایج */
+    object ResultsList : Screen
     object Online : Screen
     object Search : Screen
     object Library : Screen
@@ -209,6 +213,8 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
             is Screen.Home -> arrayListOf("home")
             is Screen.Settings -> arrayListOf("settings")
             is Screen.Teacher -> arrayListOf("teacher")
+            is Screen.TeacherHub -> arrayListOf("thub")
+            is Screen.ResultsList -> arrayListOf("rlist")
             is Screen.Online -> arrayListOf("online")
             is Screen.Search -> arrayListOf("search")
             is Screen.Library -> arrayListOf("library")
@@ -242,6 +248,8 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
             when (l[0]) {
                 "settings" -> Screen.Settings
                 "teacher" -> Screen.Teacher
+                "thub" -> Screen.TeacherHub
+                "rlist" -> Screen.ResultsList
                 "online" -> Screen.Online
                 "search" -> Screen.Search
                 "library" -> Screen.Library
@@ -311,12 +319,13 @@ private fun AppHeader(onHome: () -> Unit, onSettings: () -> Unit) {
     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
 }
 
-/** چهار تب پایین صفحه (از راست): کتابخانه، آزمون‌ها، دریافت آزمون، مدیریت. تنظیمات با ⚙️ بالای صفحه است. */
+/** پنج تب پایین صفحه (از راست): کتابخانه، معلم، آزمون‌ها، دریافت آزمون، مدیریت. تنظیمات با ⚙️ بالای صفحه است. */
 @Composable
 private fun BottomTabs(screen: Screen, onGo: (Screen) -> Unit) {
     NavigationBar(windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp)) {
         val tabs = listOf(
             Triple("📚", "کتابخانه", Screen.Library as Screen),
+            Triple("👩‍🏫", "معلم", Screen.TeacherHub as Screen),
             Triple("🎓", "آزمون‌ها", Screen.Home as Screen),
             Triple("📥", "دریافت آزمون", Screen.Import() as Screen),
             Triple("🗂️", "مدیریت", Screen.Teacher as Screen)
@@ -325,6 +334,7 @@ private fun BottomTabs(screen: Screen, onGo: (Screen) -> Unit) {
             val selected = when (target) {
                 is Screen.Home -> screen is Screen.Home
                 is Screen.Teacher -> screen is Screen.Teacher
+                is Screen.TeacherHub -> screen is Screen.TeacherHub
                 is Screen.Library -> screen is Screen.Library
                 else -> screen is Screen.Import
             }
@@ -332,7 +342,7 @@ private fun BottomTabs(screen: Screen, onGo: (Screen) -> Unit) {
                 selected = selected,
                 onClick = { if (!selected) onGo(target) },
                 icon = { Text(icon, fontSize = 20.sp) },
-                label = { Text(label, maxLines = 1, fontSize = 12.sp, overflow = TextOverflow.Ellipsis) },
+                label = { Text(label, maxLines = 1, fontSize = 11.sp, overflow = TextOverflow.Ellipsis) },
                 alwaysShowLabel = true
             )
         }
@@ -507,6 +517,8 @@ fun AppRoot(
         is Screen.Home -> Screen.Home
         is Screen.Settings -> Screen.Home
         is Screen.Teacher -> Screen.Home
+        is Screen.TeacherHub -> Screen.Home
+        is Screen.ResultsList -> Screen.TeacherHub
         is Screen.Import -> Screen.Home
         is Screen.Online -> onlineParent
         is Screen.Search -> Screen.Import()
@@ -524,8 +536,8 @@ fun AppRoot(
         is Screen.ExamEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
         is Screen.FileExamEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
         is Screen.TestEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
-        is Screen.TeacherResults -> Screen.TeacherChapter(s.bookName, s.chapter)
-        is Screen.Gradebook -> Screen.Teacher
+        is Screen.TeacherResults -> Screen.ResultsList
+        is Screen.Gradebook -> Screen.TeacherHub
         is Screen.Grades -> Screen.Gradebook
         is Screen.Sealed -> Screen.Home
     }
@@ -534,9 +546,10 @@ fun AppRoot(
     fun tabRootOf(s: Screen): Screen = when (s) {
         is Screen.Library, is Screen.LibraryBook -> Screen.Library
         is Screen.Import, is Screen.Search, is Screen.Online -> Screen.Import()
+        is Screen.TeacherHub, is Screen.ResultsList,
+        is Screen.TeacherResults, is Screen.Gradebook, is Screen.Grades -> Screen.TeacherHub
         is Screen.Teacher, is Screen.TeacherBook, is Screen.TeacherChapter,
-        is Screen.ExamEditor, is Screen.FileExamEditor, is Screen.TestEditor,
-        is Screen.TeacherResults, is Screen.Gradebook, is Screen.Grades -> Screen.Teacher
+        is Screen.ExamEditor, is Screen.FileExamEditor, is Screen.TestEditor -> Screen.Teacher
         else -> Screen.Home
     }
 
@@ -545,7 +558,7 @@ fun AppRoot(
     }
 
     // نام و آیکون برنامه بالا و چهار تب پایین، فقط در صفحه‌های اصلی دیده می‌شوند
-    val showChrome = screen is Screen.Home || screen is Screen.Teacher ||
+    val showChrome = screen is Screen.Home || screen is Screen.Teacher || screen is Screen.TeacherHub ||
         screen is Screen.Import || screen is Screen.Settings || screen is Screen.Library
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
@@ -644,8 +657,18 @@ fun AppRoot(
                             onBack = { screen = Screen.StudentChapter(s.bookName, s.exam.chapter) }
                         )
                     }
+                    is Screen.TeacherHub -> com.example.quizapp.screens.TeacherHubScreen(
+                        books = books,
+                        onOpenGradebook = { screen = Screen.Gradebook },
+                        onOpenResults = { screen = Screen.ResultsList }
+                    )
+                    is Screen.ResultsList -> com.example.quizapp.screens.ResultsListScreen(
+                        books = books,
+                        onBack = { screen = Screen.TeacherHub },
+                        onOpen = { b, c, k -> screen = Screen.TeacherResults(b, c, k) }
+                    )
                     is Screen.Gradebook -> com.example.quizapp.screens.GradebookScreen(
-                        onBack = { screen = Screen.Teacher },
+                        onBack = { screen = Screen.TeacherHub },
                         onOpenSubject = { screen = Screen.Grades(it) }
                     )
                     is Screen.Grades -> com.example.quizapp.screens.SubjectGradesScreen(
@@ -731,8 +754,7 @@ fun AppRoot(
                     is Screen.Teacher -> TeacherScreen(
                         books = books,
                         onBooksChange = { updateBooks(it) },
-                        onOpenBook = { screen = Screen.TeacherBook(it) },
-                        onOpenGradebook = { screen = Screen.Gradebook }
+                        onOpenBook = { screen = Screen.TeacherBook(it) }
                     )
                     is Screen.TeacherBook -> TeacherBookScreen(
                         books = books,
@@ -778,7 +800,7 @@ fun AppRoot(
                         books = books,
                         bookName = s.bookName,
                         examKey = s.examKey,
-                        onBack = { screen = Screen.TeacherChapter(s.bookName, s.chapter) }
+                        onBack = { screen = Screen.ResultsList }
                     )
                     is Screen.FileExamEditor -> FileExamEditorScreen(
                         books = books,

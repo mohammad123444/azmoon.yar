@@ -44,8 +44,7 @@ import com.example.quizapp.ui.theme.GreenPrimary
 fun TeacherScreen(
     books: List<Book>,
     onBooksChange: (List<Book>) -> Unit,
-    onOpenBook: (String) -> Unit,
-    onOpenGradebook: () -> Unit = {}
+    onOpenBook: (String) -> Unit
 ) {
     val context = LocalContext.current
     var renameTarget by remember { mutableStateOf<Book?>(null) }
@@ -85,8 +84,6 @@ fun TeacherScreen(
         }
         Spacer(Modifier.height(12.dp))
         TeacherAccountCard()
-        Spacer(Modifier.height(10.dp))
-        ActionCard("🎓", "دفتر نمرات", "دانش‌آموزان، دروس و نمرهٔ آزمون‌ها؛ با میانگین کل", onOpenGradebook)
 
         SectionLabel("کتاب‌های شما", books.size)
         if (books.isEmpty()) {

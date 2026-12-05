@@ -42,6 +42,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.example.quizapp.GExam
 import com.example.quizapp.GStudent
 import com.example.quizapp.GSubject
@@ -81,6 +84,7 @@ fun GradebookScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(0) } // ۰ دروس، ۱ دانش‌آموزان
     var newName by rememberSaveable { mutableStateOf("") }
     var bulkOpen by remember { mutableStateOf(false) }
+    var pdfOpen by remember { mutableStateOf(false) }
     var renameStudent by remember { mutableStateOf<GStudent?>(null) }
     var renameSubject by remember { mutableStateOf<GSubject?>(null) }
     var renameText by remember { mutableStateOf("") }
@@ -112,6 +116,12 @@ fun GradebookScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit) {
                 }
             }
         }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = { pdfOpen = true },
+            enabled = data.subjects.any { it.exams.isNotEmpty() } && data.students.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+        ) { Text("📄 خروجی PDF دفتر نمرات") }
         Spacer(Modifier.height(12.dp))
 
         // افزودن
@@ -197,6 +207,8 @@ fun GradebookScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit) {
             }
         }
     }
+
+    if (pdfOpen) GradePdfDialog(data = data, onlySubjectId = null, onDismiss = { pdfOpen = false })
 
     // ---- افزودن گروهی ----
     if (bulkOpen) {
@@ -297,6 +309,7 @@ fun GradebookScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit) {
 // ======================================================================================
 
 private val NAME_W = 118.dp
+private val TOT_W = 56.dp
 private val AVG_W = 64.dp
 private val EXAM_W = 88.dp
 
@@ -317,6 +330,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
     val exams = subject.exams.sortedBy { it.date }
     var examDialog by remember { mutableStateOf<GExam?>(null) }   // ویرایش (تاریخ/عنوان/سقف)
     var newExamOpen by remember { mutableStateOf(false) }
+    var pdfOpen by remember { mutableStateOf(false) }
     var optionsFor by remember { mutableStateOf<GExam?>(null) }   // منوی یک آزمون
     var bulkFor by remember { mutableStateOf<GExam?>(null) }      // ثبت نمرهٔ همه
     var cell by remember { mutableStateOf<Pair<GExam, GStudent>?>(null) }
@@ -334,6 +348,12 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
             onBack = onBack,
             action = { HeaderActionButton("➕ آزمون") { newExamOpen = true } }
         )
+        Spacer(Modifier.height(6.dp))
+        OutlinedButton(
+            onClick = { pdfOpen = true },
+            enabled = data.students.isNotEmpty() && exams.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+        ) { Text("📄 خروجی PDF این درس") }
         Spacer(Modifier.height(10.dp))
 
         if (data.students.isEmpty()) {
@@ -350,6 +370,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
             // ردیف عنوان ستون‌ها: تاریخ (بالا)، بالاترین و پایین‌ترین نمره
             Row(verticalAlignment = Alignment.Top) {
                 HeaderCell("دانش‌آموز", NAME_W)
+                HeaderCell("جمع", TOT_W, accent = true)
                 HeaderCell("میانگین", AVG_W, accent = true)
                 Row(modifier = Modifier.horizontalScroll(hScroll)) {
                     exams.forEach { e ->
@@ -370,7 +391,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
                                 if (hi != null && lo != null) "↑${GradeFmt.score(hi)}  ↓${GradeFmt.score(lo)}" else "—",
                                 fontSize = 11.sp, color = Color(0xFF455A64)
                             )
-                            if (e.max != 20.0) Text("از ${GradeFmt.score(e.max)}", fontSize = 10.sp, color = Color.Gray)
+                            if (e.max != 20.0) Text("از ${GradeFmt.score(e.max)} ← ۲۰", fontSize = 10.sp, color = Color.Gray)
                         }
                     }
                 }
@@ -380,6 +401,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
             data.students.forEach { st ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                     BodyCell(st.name, NAME_W, left = true)
+                    BodyCell(GradeFmt.score(GradeStore.total(subject, st.id)), TOT_W, bold = true, accent = true)
                     BodyCell(GradeFmt.score(GradeStore.average(subject, st.id)), AVG_W, bold = true, accent = true)
                     Row(modifier = Modifier.horizontalScroll(hScroll)) {
                         exams.forEach { e ->
@@ -397,6 +419,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
             // ردیف میانگین کلاس
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                 BodyCell("میانگین کلاس", NAME_W, bold = true, left = true)
+                BodyCell("", TOT_W, accent = true)
                 val avgs = data.students.mapNotNull { GradeStore.average(subject, it.id) }
                 BodyCell(GradeFmt.score(if (avgs.isEmpty()) null else GradeStore.round2(avgs.average())), AVG_W, bold = true, accent = true)
                 Row(modifier = Modifier.horizontalScroll(hScroll)) {
@@ -405,11 +428,13 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "میانگین = میانگین همهٔ آزمون‌های آن دانش‌آموز در این درس (نمره‌ها به مقیاس ۲۰ برده می‌شوند). آزمونی که نمره ندارد حساب نمی‌شود.",
+                "همهٔ نمره‌ها روی مبنای ۲۰ نگه داشته می‌شوند (مثلاً ۴ از ۵ ← ۱۶ از ۲۰). جمع = مجموع نمره‌های مبنای ۲۰؛ میانگین = میانگین همان‌ها. آزمونی که نمره ندارد حساب نمی‌شود.",
                 color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp
             )
         }
     }
+
+    if (pdfOpen) GradePdfDialog(data = data, onlySubjectId = subject.id, onDismiss = { pdfOpen = false })
 
     // ---- آزمون تازه / ویرایش آزمون ----
     if (newExamOpen) {
@@ -428,7 +453,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
         ExamInfoDialog(
             initial = cur,
             onSave = { date, title, max ->
-                // اگر سقف کمتر شد، نمره‌های بیشتر از سقف حذف نمی‌شوند ولی هشدار داده می‌شود
+                // نمره‌ها روی مبنای ۲۰ ذخیره‌اند؛ تغییر سقف فقط شیوهٔ نوشتن/خواندنِ نمره را عوض می‌کند
                 updateSubject(subject.copy(exams = subject.exams.map { if (it.id == cur.id) it.copy(date = date, title = title, max = max) else it }))
                 examDialog = null
             },
@@ -474,7 +499,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
         val e = subject.exams.firstOrNull { it.id == e0.id } ?: e0
         val texts = remember(e.id) {
             mutableStateMapOf<String, String>().apply {
-                data.students.forEach { st -> put(st.id, e.scores[st.id]?.let { GradeFmt.fa(com.example.quizapp.ResultLogic.scoreText(it)) } ?: "") }
+                data.students.forEach { st -> put(st.id, e.scores[st.id]?.let { GradeFmt.fa(com.example.quizapp.ResultLogic.scoreText(GradeStore.fromBase20(it, e.max))) } ?: "") }
             }
         }
         AlertDialog(
@@ -482,7 +507,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
             title = { Text("نمره‌ها — ${GradeFmt.showDate(e.date)}" + if (e.title.isNotBlank()) " ${e.title}" else "") },
             text = {
                 Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    Text("نمره از ${GradeFmt.score(e.max)}؛ اگر دانش‌آموزی غایب بود خالی بگذارید.", color = Color.Gray, fontSize = 12.sp)
+                    Text("نمره از ${GradeFmt.score(e.max)}" + (if (e.max != 20.0) " (خودکار به مبنای ۲۰ برده می‌شود)" else "") + "؛ اگر دانش‌آموزی غایب بود خالی بگذارید.", color = Color.Gray, fontSize = 12.sp)
                     Spacer(Modifier.height(6.dp))
                     data.students.forEach { st ->
                         val v = texts[st.id].orEmpty()
@@ -510,7 +535,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
                         val t = texts[st.id].orEmpty().trim()
                         if (t.isNotEmpty()) {
                             val d = GradeFmt.parseScore(t, e.max)
-                            if (d == null) invalid++ else out[st.id] = d
+                            if (d == null) invalid++ else out[st.id] = GradeStore.toBase20(d, e.max)
                         }
                     }
                     if (invalid > 0) {
@@ -527,13 +552,13 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
 
     // ---- نمرهٔ یک دانش‌آموز ----
     cell?.let { (e, st) ->
-        var t by remember(e.id, st.id) { mutableStateOf(e.scores[st.id]?.let { GradeFmt.fa(com.example.quizapp.ResultLogic.scoreText(it)) } ?: "") }
+        var t by remember(e.id, st.id) { mutableStateOf(e.scores[st.id]?.let { GradeFmt.fa(com.example.quizapp.ResultLogic.scoreText(GradeStore.fromBase20(it, e.max))) } ?: "") }
         AlertDialog(
             onDismissRequest = { cell = null },
             title = { Text(st.name) },
             text = {
                 Column {
-                    Text("آزمون ${GradeFmt.showDate(e.date)} · نمره از ${GradeFmt.score(e.max)}", color = Color.Gray, fontSize = 13.sp)
+                    Text("آزمون ${GradeFmt.showDate(e.date)} · نمره از ${GradeFmt.score(e.max)}" + (if (e.max != 20.0) " (در دفتر روی ۲۰ ذخیره می‌شود)" else ""), color = Color.Gray, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = t,
@@ -555,7 +580,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
                     } else {
                         updateSubject(
                             subject.copy(exams = subject.exams.map {
-                                if (it.id == e.id) it.copy(scores = if (d == null) it.scores - st.id else it.scores + (st.id to d)) else it
+                                if (it.id == e.id) it.copy(scores = if (d == null) it.scores - st.id else it.scores + (st.id to GradeStore.toBase20(d, e.max))) else it
                             })
                         )
                         cell = null
@@ -667,5 +692,55 @@ private fun ExamInfoDialog(
             }) { Text("ذخیره") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
+}
+
+
+/** خروجی PDF دفتر نمرات: «همهٔ دروس + خلاصهٔ میانگین» یا فقط یک درس؛ بعد از ساخت، برگهٔ اشتراک‌گذاری باز می‌شود */
+@Composable
+private fun GradePdfDialog(data: GradeData, onlySubjectId: String?, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var scopeSubject by remember { mutableStateOf(onlySubjectId) } // null = همه
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("📄 خروجی PDF دفتر نمرات") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                if (onlySubjectId == null) {
+                    Text("چه چیزی در PDF بیاید؟", color = Color.Gray, fontSize = 13.sp)
+                    listOf<Pair<String?, String>>(null to "همهٔ دروس + خلاصهٔ میانگین دانش‌آموزان").plus(
+                        data.subjects.filter { it.exams.isNotEmpty() }.map { it.id to "فقط درس ${it.name}" }
+                    ).forEach { (id, label) ->
+                        if (scopeSubject == id) {
+                            Button(onClick = { scopeSubject = id }, modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)) { Text(label, fontSize = 14.sp) }
+                        } else {
+                            OutlinedButton(onClick = { scopeSubject = id }, modifier = Modifier.fillMaxWidth()) { Text(label, fontSize = 14.sp) }
+                        }
+                    }
+                } else {
+                    Text("جدول این درس (نمره‌ها روی مبنای ۲۰، با جمع و میانگین) به PDF تبدیل می‌شود.", fontSize = 14.sp)
+                }
+                if (busy) Text("در حال ساخت PDF...", color = GreenDark, fontSize = 13.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        val f = withContext(Dispatchers.IO) { com.example.quizapp.GradebookPrint.render(context, data, scopeSubject) }
+                        shareFile(context, f, "application/pdf", "دفتر نمرات", "دفتر نمرات")
+                        onDismiss()
+                    } catch (e: Exception) {
+                        Toast.makeText(context, "ساخت PDF انجام نشد", Toast.LENGTH_SHORT).show()
+                        busy = false
+                    }
+                }
+            }) { Text("ساخت و ارسال PDF") }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("انصراف") } }
     )
 }

@@ -79,6 +79,7 @@ fun TeacherResultsScreen(
     var pasteOk by remember { mutableStateOf(true) }
     var deleteTarget by remember { mutableStateOf<StoredResult?>(null) }
     var showManual by remember { mutableStateOf(!OnlineApi.configured) }
+    var regEntries by remember { mutableStateOf<List<Pair<String, Double>>?>(null) }
 
     val results = remember(tick, exam) {
         if (exam == null) emptyList()
@@ -208,6 +209,12 @@ fun TeacherResultsScreen(
         Spacer(Modifier.height(8.dp))
 
         if (results.isNotEmpty()) {
+            Button(
+                onClick = { regEntries = results.map { it.result.studentName to effective(it) } },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+            ) { Text("📒 ثبت همهٔ نمره‌ها در دفتر نمرات") }
+            Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = {
                     val lines = results.joinToString("\n") { s ->
@@ -229,11 +236,16 @@ fun TeacherResultsScreen(
                     ResultStore.setScore(context, s.result.id, value)
                     tick++
                 },
-                onDelete = { deleteTarget = s }
+                onDelete = { deleteTarget = s },
+                onRegister = { regEntries = listOf(s.result.studentName to effective(s)) }
             )
             Spacer(Modifier.height(10.dp))
         }
         Spacer(Modifier.height(16.dp))
+    }
+
+    regEntries?.let { list ->
+        RegisterGradeDialog(entries = list, defaultTitle = exam.title, onDismiss = { regEntries = null })
     }
 
     val deleting = deleteTarget
@@ -256,7 +268,8 @@ private fun ResultCard(
     stored: StoredResult,
     exam: Exam,
     onScore: (Double?) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onRegister: () -> Unit
 ) {
     val context = LocalContext.current
     val r = stored.result
@@ -322,6 +335,7 @@ private fun ResultCard(
                 if (ev.fromExam) {
                     TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "▲ پنهان کردن پاسخ‌ها" else "▼ دیدن پاسخ‌ها") }
                 }
+                TextButton(onClick = onRegister) { Text("📒 ثبت در دفتر") }
                 TextButton(onClick = onDelete) { Text("🗑 حذف", color = ResRed) }
             }
 

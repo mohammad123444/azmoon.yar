@@ -119,8 +119,8 @@ fun TeacherChapterScreen(
                         CardPrimaryActions(
                             onEdit = { edit() },
                             onSend = { shareTarget = exam },
-                            extraLabel = if (exam.isTest) "نتایج" else null,
-                            onExtra = if (exam.isTest) ({ onResults(exam.key) }) else null
+                            extraLabel = null,
+                            onExtra = null
                         )
                     }
                 )

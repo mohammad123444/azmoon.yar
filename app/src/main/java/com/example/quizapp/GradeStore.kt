@@ -47,10 +47,12 @@ object GradeStore {
             }
             su.put(JSONObject().put("i", s.id).put("n", s.name).put("e", ex))
         }
-        return JSONObject().put("students", st).put("subjects", su)
+        return JSONObject().put("ver", 2).put("students", st).put("subjects", su)
     }
 
     fun fromJson(o: JSONObject): GradeData {
+        // نسخهٔ ۲ به بعد: همهٔ نمره‌ها از ۲۰ ذخیره می‌شوند؛ دادهٔ قدیمی (بدون ver) نمره از سقفِ خودِ آزمون بود و اینجا به مبنای ۲۰ برده می‌شود
+        val ver = o.optInt("ver", 1)
         val students = ArrayList<GStudent>()
         val sa = o.optJSONArray("students")
         if (sa != null) for (i in 0 until sa.length()) {
@@ -69,19 +71,20 @@ object GradeStore {
             if (ea != null) for (j in 0 until ea.length()) {
                 val e = ea.optJSONObject(j) ?: continue
                 val scores = HashMap<String, Double>()
+                val mx = e.optDouble("m", 20.0).let { if (it > 0.0) it else 20.0 }
                 val so = e.optJSONObject("s")
                 if (so != null) {
                     val keys = so.keys()
                     while (keys.hasNext()) {
                         val k = keys.next()
                         val v = so.optDouble(k, Double.NaN)
-                        if (!v.isNaN()) scores[k] = v
+                        if (!v.isNaN()) scores[k] = if (ver >= 2) v else toBase20(v, mx)
                     }
                 }
                 exams.add(
                     GExam(
                         e.optString("i").ifBlank { newId() }, e.optString("d"), e.optString("t"),
-                        e.optDouble("m", 20.0).let { if (it > 0.0) it else 20.0 }, scores
+                        mx, scores
                     )
                 )
             }
@@ -123,10 +126,24 @@ object GradeStore {
     }
 
     // ---------- محاسبه ----------
+    // قاعده: نمرهٔ همهٔ آزمون‌ها در دفتر روی مبنای ۲۰ نگه داشته می‌شود (آزمونِ ۵ نمره‌ای: ۴ از ۵ ← ۱۶ از ۲۰)؛
+    // «سقف» هر آزمون فقط برای نوشتن و خواندنِ نمرهٔ اصلی است. بنابراین جمع و میانگین همه عادلانه‌اند.
 
-    /** میانگین یک دانش‌آموز در یک درس (نمره‌ها به مقیاس ۲۰ برده می‌شوند)؛ null اگر هیچ نمره‌ای ندارد */
+    /** نمرهٔ خام از سقف آزمون ← مبنای ۲۰ */
+    fun toBase20(raw: Double, max: Double): Double = round2(raw / (if (max > 0.0) max else 20.0) * 20.0)
+
+    /** نمرهٔ مبنای ۲۰ ← نمرهٔ خام از سقف آزمون (برای نمایش در پنجرهٔ ویرایش) */
+    fun fromBase20(score20: Double, max: Double): Double = round2(score20 * (if (max > 0.0) max else 20.0) / 20.0)
+
+    /** جمع نمره‌های یک دانش‌آموز در یک درس (مبنای ۲۰)؛ null اگر هیچ نمره‌ای ندارد */
+    fun total(subject: GSubject, studentId: String): Double? {
+        val v = subject.exams.mapNotNull { it.scores[studentId] }
+        return if (v.isEmpty()) null else round2(v.sum())
+    }
+
+    /** میانگین یک دانش‌آموز در یک درس (مبنای ۲۰)؛ null اگر هیچ نمره‌ای ندارد */
     fun average(subject: GSubject, studentId: String): Double? {
-        val v = subject.exams.mapNotNull { e -> e.scores[studentId]?.let { it / e.max * 20.0 } }
+        val v = subject.exams.mapNotNull { it.scores[studentId] }
         return if (v.isEmpty()) null else round2(v.average())
     }
 
@@ -136,13 +153,69 @@ object GradeStore {
         return if (v.isEmpty()) null else round2(v.average())
     }
 
-    /** میانگین کلاس در یک آزمون (به مقیاس خودِ آزمون) */
+    /** میانگین کلاس در یک آزمون (مبنای ۲۰) */
     fun examAverage(e: GExam): Double? = if (e.scores.isEmpty()) null else round2(e.scores.values.average())
 
     fun high(e: GExam): Double? = e.scores.values.maxOrNull()
     fun low(e: GExam): Double? = e.scores.values.minOrNull()
 
     fun round2(v: Double): Double = Math.round(v * 100.0) / 100.0
+
+    // ---------- ثبت نمره از «نتایج آزمون» ----------
+
+    /** یک نمره برای ثبت: اگر studentId خالی باشد دانش‌آموز با همین نام پیدا یا ساخته می‌شود. score20 از ۲۰ است. */
+    data class RegEntry(val studentId: String?, val name: String, val score20: Double)
+
+    private fun key(n: String): String = ExamSearch.normalize(n).trim().replace(Regex("\\s+"), " ")
+
+    /**
+     * نمره‌ها را در دفتر ثبت می‌کند. درس: subjectId یا (اگر خالی بود) درسِ تازه با نام newSubjectName.
+     * آزمون: examId یا (اگر خالی بود) آزمونِ تازه با تاریخ و عنوان (سقف ۲۰). نمرهٔ قبلیِ همان دانش‌آموز در همان آزمون جایگزین می‌شود.
+     * خروجی: تعداد نمره‌های ثبت‌شده؛ ۰ یعنی نشد.
+     */
+    fun register(
+        context: Context, subjectId: String?, newSubjectName: String,
+        examId: String?, date: String, title: String, entries: List<RegEntry>
+    ): Int {
+        if (entries.isEmpty()) return 0
+        val cur = load(context)
+        val students = ArrayList<GStudent>(cur.students)
+        val ids = ArrayList<Pair<String, Double>>()
+        for (en in entries) {
+            val id = en.studentId?.takeIf { sid -> students.any { it.id == sid } }
+                ?: students.firstOrNull { key(it.name) == key(en.name) }?.id
+                ?: run {
+                    val ns = GStudent(newId(), en.name.trim())
+                    students.add(ns)
+                    ns.id
+                }
+            ids.add(id to en.score20.coerceIn(0.0, 20.0))
+        }
+        val subjects = ArrayList<GSubject>(cur.subjects)
+        var sIdx = subjects.indexOfFirst { it.id == subjectId }
+        if (sIdx < 0) {
+            val nm = newSubjectName.trim()
+            if (nm.isEmpty()) return 0
+            sIdx = subjects.indexOfFirst { key(it.name) == key(nm) }
+            if (sIdx < 0) { subjects.add(GSubject(newId(), nm, emptyList())); sIdx = subjects.lastIndex }
+        }
+        var subj = subjects[sIdx]
+        var eIdx = subj.exams.indexOfFirst { it.id == examId }
+        var exams = subj.exams
+        if (eIdx < 0) {
+            val d = GradeFmt.normalizeDate(date) ?: GradeFmt.today()
+            exams = exams + GExam(newId(), d, title.trim(), 20.0, emptyMap())
+            eIdx = exams.lastIndex
+        }
+        val ex = exams[eIdx]
+        val sc = HashMap<String, Double>(ex.scores)
+        ids.forEach { (sid, v) -> sc[sid] = round2(v) }
+        val newExams = exams.mapIndexed { i, e -> if (i == eIdx) ex.copy(scores = sc) else e }
+        subj = subj.copy(exams = newExams)
+        subjects[sIdx] = subj
+        save(context, GradeData(students, subjects))
+        return ids.size
+    }
 }
 
 /** نمایش و خواندنِ نمره و تاریخ در دفتر نمرات */

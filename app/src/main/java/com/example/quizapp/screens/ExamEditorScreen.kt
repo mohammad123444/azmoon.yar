@@ -176,6 +176,28 @@ fun ExamEditorScreen(
         }
     }
 
+    // دریافت یک بخش از کلیپ‌بورد (سوال، پاسخ یا پاسخ تحلیلی) و گذاشتن آن فقط در کادر همان بخش
+    fun fetchPart(kind: com.example.quizapp.AiKind) {
+        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val raw = try {
+            cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+        } catch (e: Exception) { "" }
+        val chunks = com.example.quizapp.AiReply.split(raw)
+        if (chunks.isEmpty()) {
+            Toast.makeText(context, "چیزی کپی نشده است؛ متن را کپی کنید و دوباره بزنید", Toast.LENGTH_LONG).show()
+            return
+        }
+        val order = listOf(com.example.quizapp.AiKind.QUESTIONS, com.example.quizapp.AiKind.ANSWERS, com.example.quizapp.AiKind.ANALYSIS)
+        val text = (chunks.firstOrNull { (it.kind ?: com.example.quizapp.AiReply.classify(it.text)) == kind }
+            ?: if (chunks.size == 1) chunks[0] else chunks.getOrNull(order.indexOf(kind)) ?: chunks[0]).text
+        when (kind) {
+            com.example.quizapp.AiKind.QUESTIONS -> questionsText = text
+            com.example.quizapp.AiKind.ANSWERS -> answersText = text
+            com.example.quizapp.AiKind.ANALYSIS -> analysisText = text
+        }
+        Toast.makeText(context, com.example.quizapp.AiReply.label(kind) + " دریافت شد", Toast.LENGTH_SHORT).show()
+    }
+
     // ذخیرهٔ آزمون؛ هم دکمهٔ بالا و هم دکمهٔ پایین صفحه از همین استفاده می‌کنند
     fun saveExam() {
         val newTitle = effTitle
@@ -223,61 +245,20 @@ fun ExamEditorScreen(
         )
         Spacer(Modifier.height(10.dp))
 
-        // جواب هوش مصنوعی را کپی کنید؛ با یک لمس در کادرهای سوال/پاسخ/تحلیل جا می‌گیرد
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(
-                onClick = { pasteAi() },
-                modifier = Modifier.weight(2f).heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-            ) { Text("📥 چسباندن جواب هوش مصنوعی", fontSize = 13.sp) }
-            Button(
-                onClick = { saveExam() },
-                enabled = canSave,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-            ) { Text("💾 ذخیره", fontSize = 14.sp) }
-        }
-        if (clipSuggestion && questionsText.isBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-            ) {
-                Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "📋 جواب هوش مصنوعی کپی‌شده پیدا شد",
-                        fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = { pasteAi(); clipSuggestion = false }) { Text("بچسبان", fontWeight = FontWeight.Bold) }
-                    TextButton(onClick = { clipSuggestion = false }) { Text("✕") }
-                }
-            }
-        }
-        if (originalKey == null) {
-            // مرحله‌ها: ۱ ارسال صفحه (انجام‌شده) ← ۲ چسباندن جواب ← ۳ ذخیره
-            val step = if (pairs.isEmpty()) 2 else 3
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                listOf("۱ ارسال صفحه", "۲ چسباندن جواب", "۳ ذخیره").forEachIndexed { i, label ->
-                    val n = i + 1
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (n == step) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    ) {
-                        Text(
-                            (if (n < step) "✓ " else "") + label,
-                            fontSize = 12.sp,
-                            fontWeight = if (n == step) FontWeight.Bold else FontWeight.Normal,
-                            color = if (n == step) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
-                    }
+        // سه دکمهٔ دریافت در یک خط: متن کپی‌شده فقط در کادر همان بخش گذاشته می‌شود
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            listOf(
+                "📥 دریافت سوال" to com.example.quizapp.AiKind.QUESTIONS,
+                "📥 دریافت پاسخ" to com.example.quizapp.AiKind.ANSWERS,
+                "📥 دریافت پاسخ تحلیلی" to com.example.quizapp.AiKind.ANALYSIS
+            ).forEach { (label, kind) ->
+                Button(
+                    onClick = { fetchPart(kind) },
+                    modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                ) {
+                    Text(label, fontSize = 12.sp, maxLines = 1, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -340,19 +321,7 @@ fun ExamEditorScreen(
         }
         Spacer(Modifier.height(12.dp))
 
-        EditorCard("نام آزمون") {
-            OutlinedTextField(
-                value = title,
-                onValueChange = { title = it; titleEdited = true },
-                label = { Text("نام آزمون (خودکار؛ هر چه خواستید بنویسید)") },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-
-        EditorCard("سوال‌ها، پاسخ‌ها و تحلیل") {
+        EditorCard("سوال، پاسخ و پاسخ تحلیلی") {
             OutlinedTextField(
                 value = questionsText,
                 onValueChange = { questionsText = it },
@@ -383,6 +352,31 @@ fun ExamEditorScreen(
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+        Spacer(Modifier.height(12.dp))
+
+        EditorCard("نام آزمون") {
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it; titleEdited = true },
+                label = { Text("نام آزمون (خودکار؛ هر چه خواستید بنویسید)") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+
+        Button(
+            onClick = { saveExam() },
+            enabled = canSave,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = GreenPrimary,
+                contentColor = Color.White
+            )
+        ) {
+            Text("💾 ذخیره", fontSize = 18.sp)
         }
         Spacer(Modifier.height(12.dp))
 
@@ -495,17 +489,6 @@ fun ExamEditorScreen(
             Spacer(Modifier.height(12.dp))
         }
 
-        Button(
-            onClick = { saveExam() },
-            enabled = canSave,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = GreenPrimary,
-                contentColor = Color.White
-            )
-        ) {
-            Text("💾 ذخیره", fontSize = 18.sp)
-        }
     }
 }
 
