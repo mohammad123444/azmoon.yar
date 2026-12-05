@@ -104,7 +104,7 @@ fun SendPagesDialog(
 
     // نمونه‌سوال معلم (PDF یا عکس): در انتهای همان فایل کتاب می‌آید تا هوش مصنوعی سبک او را یاد بگیرد
     // «تنظیمات بیشتر» تا وقتی چیزی انتخاب نشده بسته است تا پنجره شلوغ نباشد
-    var moreOpen by remember { mutableStateOf(skipChosen.isNotEmpty() || skipCustom.isNotBlank()) }
+    var moreOpen by remember { mutableStateOf(skipChosen.isNotEmpty() || skipCustom.isNotBlank() || tickSummary) }
     var sampleFiles by remember { mutableStateOf(if (withPrompts) savedTeacherSamples(context, bookKey) else emptyList()) }
     var samplePageCount by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) { if (sampleFiles.isNotEmpty()) samplePageCount = countSamplePages(sampleFiles) }
@@ -377,20 +377,22 @@ fun SendPagesDialog(
 
                                 Spacer(Modifier.height(12.dp))
                                 SendLabel("یا")
-                                SelectChip("📚 فقط خلاصهٔ نکته‌ها (به‌جای سوال)", tickSummary, true, Modifier.fillMaxWidth()) {
-                                    tickSummary = !tickSummary; regen()
+                                SelectChip("📚 مرور درس: فقط خلاصهٔ نکته‌ها (به‌جای سوال)", tickSummary, true, Modifier.fillMaxWidth()) {
+                                    tickSummary = !tickSummary
+                                    if (tickSummary) moreOpen = true
+                                    regen()
                                 }
 
                                 Spacer(Modifier.height(6.dp))
                                 TextButton(onClick = { moreOpen = !moreOpen }, modifier = Modifier.fillMaxWidth()) {
                                     Text(
-                                        (if (moreOpen) "▲ " else "▼ ") + "تنظیمات بیشتر: بخش‌هایی که سوال نشود" +
+                                        (if (moreOpen) "▲ " else "▼ ") + (if (tickSummary) "چه چیزهایی در مرور درس نیاید؟" else "تنظیمات بیشتر: بخش‌هایی که سوال نشود") +
                                             (if (skipChosen.isNotEmpty() || skipCustom.isNotBlank()) " ✓" else ""),
                                         fontSize = 13.sp
                                     )
                                 }
                                 if (moreOpen) {
-                                    SendLabel("بخش‌هایی که سوال و نکته از آن‌ها ساخته نشود")
+                                    SendLabel(if (tickSummary) "این بخش‌ها در مرور درس نیاید" else "بخش‌هایی که سوال و نکته از آن‌ها ساخته نشود")
                                     SKIP_SECTIONS.chunked(2).forEach { pair ->
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             pair.forEach { name ->
@@ -406,7 +408,13 @@ fun SendPagesDialog(
                                     OutlinedTextField(
                                         value = skipCustom,
                                         onValueChange = { skipCustom = it; regen() },
-                                        label = { Text("عنوان‌های دیگر (هر عنوان در یک خط؛ برای عنوان بعدی اینتر بزنید)", fontSize = 12.sp) },
+                                        label = {
+                                            Text(
+                                                if (tickSummary) "موارد دیگری که در مرور درس نیاید (مثلاً مثال‌ها، شعرها، داستان‌ها؛ هر مورد در یک خط)"
+                                                else "عنوان‌های دیگر (هر عنوان در یک خط؛ برای عنوان بعدی اینتر بزنید)",
+                                                fontSize = 12.sp
+                                            )
+                                        },
                                         minLines = 2,
                                         maxLines = 6,
                                         shape = androidx.compose.material3.MaterialTheme.shapes.medium,

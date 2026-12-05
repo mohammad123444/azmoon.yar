@@ -9,10 +9,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import com.example.quizapp.ExamStore
 import androidx.compose.foundation.layout.Spacer
@@ -217,21 +220,41 @@ fun ImportScreen(
         Spacer(Modifier.height(6.dp))
 
         if (tab == 0) {
+            val libPrefs = remember { context.getSharedPreferences("library", Context.MODE_PRIVATE) }
             CreateExamCard(
                 books = books,
                 onBooksChange = onBooksChange,
                 presetBook = presetBook,
                 presetChapter = presetChapter,
-                onCreate = onCreate
+                onCreate = onCreate,
+                onReviewWithAi = {
+                    // کتابخانه با حالت «مرور درس» باز می‌شود (پنجرهٔ ارسال روی «فقط خلاصه» می‌ماند)
+                    libPrefs.edit().putBoolean("p_summary", true).apply()
+                    onOpenLibrary()
+                }
             )
 
-            Spacer(Modifier.height(10.dp))
-            FoldCard(icon = "🤖", title = "ساخت با هوش مصنوعی از PDF") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActionCard("📖", "متن کتاب", onClick = onOpenLibrary)
-                    ActionCard("📝", "سوال و پاسخ در PDF", onClick = { onOpenPdfMaker(0) })
-                    ActionCard("✍️", "سوال تایپی + پاسخ دست‌نویس", onClick = { onOpenPdfMaker(1) })
-                }
+            Spacer(Modifier.height(8.dp))
+            GroupHeader("🤖", "ارسال به هوش مصنوعی", "فایل را بفرستید؛ سوال و پاسخ آماده می‌شود")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChoiceCard(
+                    "📖", "متن کتاب (از کتابخانه)",
+                    "صفحه‌های کتاب را بفرستید؛ هوش مصنوعی از روی آن‌ها آزمون می‌سازد (تستی، تشریحی، با پاسخ و تحلیل)",
+                    onClick = {
+                        libPrefs.edit().putBoolean("p_summary", false).apply()
+                        onOpenLibrary()
+                    }
+                )
+                ChoiceCard(
+                    "📝", "PDF سوال و پاسخ",
+                    "فایلی که سوال‌ها و پاسخ‌هایش داخل متن یا آخر فایل چاپ شده است",
+                    onClick = { onOpenPdfMaker(0) }
+                )
+                ChoiceCard(
+                    "✍️", "سوال تایپی + پاسخ دست‌نویس",
+                    "سوال‌ها تایپ شده‌اند و پاسخ‌ها با خودکار روی برگه نوشته یا علامت زده شده است",
+                    onClick = { onOpenPdfMaker(1) }
+                )
             }
             Spacer(Modifier.height(16.dp))
         } else {
@@ -306,14 +329,69 @@ private fun MakerTab(icon: String, title: String, selected: Boolean, modifier: M
     }
 }
 
-/** ساخت آزمون جدید: انتخاب (یا ساختن) کتاب و فصل، بعد نوع آزمون */
+/** عنوان یک دسته در صفحهٔ آزمون‌ساز: شکلک، نام و یک خط توضیح */
+@Composable
+private fun GroupHeader(icon: String, title: String, hint: String) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(icon, fontSize = 22.sp)
+            Spacer(Modifier.width(8.dp))
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        }
+        Text(hint, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+    }
+}
+
+/** گزینهٔ یکدستِ آزمون‌ساز: شکلک، عنوان و یک توضیح کوتاه (غیرفعال = کم‌رنگ و با پیام) */
+@Composable
+private fun ChoiceCard(
+    icon: String, title: String, desc: String,
+    enabled: Boolean = true, disabledHint: String = "", onClick: () -> Unit
+) {
+    val shape = MaterialTheme.shapes.medium
+    val ctx = LocalContext.current
+    Card(
+        modifier = Modifier.fillMaxWidth().clip(shape).clickable {
+            if (enabled) onClick() else if (disabledHint.isNotEmpty()) Toast.makeText(ctx, disabledHint, Toast.LENGTH_SHORT).show()
+        },
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp).then(if (enabled) Modifier else Modifier.alpha(0.5f)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(icon, fontSize = 26.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                if (desc.isNotEmpty()) Text(
+                    desc, fontSize = 12.sp, lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+            Text("‹", fontSize = 26.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * ساخت آزمون و مرور درس با دست: اول کتاب و فصل، بعد دو دستهٔ جدا:
+ * «مرور درس» (نوشتن یا ساخت با هوش مصنوعی) و «آزمون» (سوال، پاسخ و پاسخ تحلیلی؛ تستی یا تشریحی)
+ */
 @Composable
 private fun CreateExamCard(
     books: List<Book>,
     onBooksChange: (List<Book>) -> Unit,
     presetBook: String,
     presetChapter: String,
-    onCreate: (kind: Int, book: String, chapter: String) -> Unit
+    onCreate: (kind: Int, book: String, chapter: String) -> Unit,
+    onReviewWithAi: () -> Unit
 ) {
     val context = LocalContext.current
     var selBook by rememberSaveable { mutableStateOf(presetBook) }
@@ -324,17 +402,13 @@ private fun CreateExamCard(
     val chapters = book?.allChapters.orEmpty()
     val curBook = book?.name.orEmpty()
     val curChapter = selChapter.takeIf { it in chapters }.orEmpty()
-    // فرم «مرور درس» باز است؟ و شمار مرور درس‌های ذخیره‌شدهٔ همین فصل (برای نمایش در کارت)
     var reviewOpen by rememberSaveable { mutableStateOf(false) }
     var reviewCount by remember(curBook, curChapter) {
         mutableStateOf(if (curChapter.isEmpty()) 0 else NotesStore.reviews(context, curBook, curChapter).size)
     }
 
-    FoldCard(
-        icon = "✍️",
-        title = "آزمون و مرور درس",
-        highlight = true
-    ) {
+    // ۱) کتاب و فصل (برای گزینه‌هایی که با دست ساخته می‌شوند)
+    FoldCard(icon = "📚", title = "کتاب و فصل", startOpen = curBook.isEmpty(), highlight = true) {
         NamePicker(
             label = "کتاب",
             selected = curBook,
@@ -371,46 +445,70 @@ private fun CreateExamCard(
                 }
             )
         }
-        Spacer(Modifier.height(12.dp))
-        if (curBook.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (curChapter.isNotEmpty()) ActionCard(
-                    "📚",
-                    "مرور درس",
-                    onClick = { reviewOpen = !reviewOpen }
-                )
-                if (reviewOpen && curChapter.isNotEmpty()) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            ReviewEditor(
-                                initialTitle = "",
-                                initialText = "",
-                                defaultTitle = "مرور درس " + (reviewCount + 1).toString()
-                                    .map { if (it in '0'..'9') ('۰' + (it - '0')) else it }.joinToString(""),
-                                saveLabel = "ذخیرهٔ مرور درس",
-                                onSave = { t, x ->
-                                    NotesStore.addReview(context, curBook, curChapter, t, x)
-                                    reviewCount = NotesStore.reviews(context, curBook, curChapter).size
-                                    reviewOpen = false
-                                    Toast.makeText(
-                                        context,
-                                        "ذخیره شد",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                },
-                                onCancel = { reviewOpen = false }
-                            )
-                        }
-                    }
+    }
+
+    // ۲) مرور درس
+    GroupHeader("📝", "مرور درس", "خلاصهٔ نکته‌های مهم درس برای مرور شب امتحان")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChoiceCard(
+            "✍️", "نوشتن یا چسباندن مرور درس",
+            "خلاصه را خودتان بنویسید یا جواب هوش مصنوعی را بچسبانید",
+            enabled = curChapter.isNotEmpty(),
+            disabledHint = "اول کتاب و فصل را انتخاب کنید",
+            onClick = { reviewOpen = !reviewOpen }
+        )
+        if (reviewOpen && curChapter.isNotEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    ReviewEditor(
+                        initialTitle = "",
+                        initialText = "",
+                        defaultTitle = "مرور درس " + (reviewCount + 1).toString()
+                            .map { if (it in '0'..'9') ('۰' + (it - '0')) else it }.joinToString(""),
+                        saveLabel = "ذخیرهٔ مرور درس",
+                        onSave = { t, x ->
+                            NotesStore.addReview(context, curBook, curChapter, t, x)
+                            reviewCount = NotesStore.reviews(context, curBook, curChapter).size
+                            reviewOpen = false
+                            Toast.makeText(context, "ذخیره شد", Toast.LENGTH_LONG).show()
+                        },
+                        onCancel = { reviewOpen = false }
+                    )
                 }
-                ActionCard("📝", "سوال‌ها و پاسخ‌ها یکجا", onClick = { onCreate(0, curBook, curChapter) })
-                ActionCard("☑️", "آزمون تستی", onClick = { onCreate(1, curBook, curChapter) })
-                ActionCard("📎", "آزمون از PDF یا عکس", onClick = { onCreate(2, curBook, curChapter) })
             }
         }
+        ChoiceCard(
+            "🤖", "مرور درس با هوش مصنوعی",
+            "بخشی از PDF کتاب را بدهید تا خلاصه کند؛ می‌گویید چه چیزهایی در مرور درس نیاید (مثل مثال‌ها یا «بیشتر بدانیم»)",
+            onClick = onReviewWithAi
+        )
+    }
+
+    // ۳) آزمون با دست
+    GroupHeader("☑️", "آزمون", "سوال، پاسخ و پاسخ تحلیلی؛ هم تستی هم تشریحی")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val need = "اول یک کتاب انتخاب کنید"
+        ChoiceCard(
+            "📝", "سوال، پاسخ و پاسخ تحلیلی",
+            "سوال‌ها، پاسخ‌ها و تحلیل‌ها را در سه کادر بنویسید یا بچسبانید؛ پاسخ‌ها هم تستی باشد هم تشریحی",
+            enabled = curBook.isNotEmpty(), disabledHint = need,
+            onClick = { onCreate(0, curBook, curChapter) }
+        )
+        ChoiceCard(
+            "☑️", "آزمون تستی گزینه‌به‌گزینه",
+            "هر سوال را با چهار گزینه وارد کنید و گزینهٔ درست را مشخص کنید",
+            enabled = curBook.isNotEmpty(), disabledHint = need,
+            onClick = { onCreate(1, curBook, curChapter) }
+        )
+        ChoiceCard(
+            "📎", "آزمون از PDF یا عکس",
+            "فایل سوال‌ها را بگذارید و پاسخ‌ها (و پاسخ تحلیلی) را جداگانه وارد کنید",
+            enabled = curBook.isNotEmpty(), disabledHint = need,
+            onClick = { onCreate(2, curBook, curChapter) }
+        )
     }
 }
 
