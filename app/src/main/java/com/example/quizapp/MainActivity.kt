@@ -366,8 +366,6 @@ fun AppRoot(
     var pendingRestore by remember { mutableStateOf<List<Book>?>(null) }
     // آزمونِ دریافتی که هم‌نامش از قبل هست و منتظر تصمیم کاربر است
     var pendingImport by remember { mutableStateOf<SharedExam?>(null) }
-    // جواب هوش مصنوعیِ کپی‌شده بعد از «ارسال صفحه‌ها»: پیشنهاد ساخت آزمون در کتاب و فصلِ انتخابی
-    var aiOffer by remember { mutableStateOf<Pair<String, String>?>(null) }
     var resumeTick by remember { mutableIntStateOf(0) }
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
@@ -378,14 +376,6 @@ fun AppRoot(
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
     var screen by rememberSaveable(stateSaver = screenSaver { books }) { mutableStateOf<Screen>(Screen.Home) }
-    LaunchedEffect(resumeTick) {
-        // خواندن کلیپ‌بورد فقط وقتی پنجره فوکوس دارد کار می‌کند؛ کمی صبر می‌کنیم
-        kotlinx.coroutines.delay(600)
-        if (screen !is Screen.ExamEditor) {
-            val t = PendingAi.offer(context)
-            if (t != null && books.any { it.name == t.first }) aiOffer = t
-        }
-    }
     // عبارت جستجو و نتیجه‌ها اینجا نگه داشته می‌شود تا با رفتن به صفحهٔ دیگر و برگشتن پاک نشود
     val searchState = remember { PdfSearchState() }
     val librarySearch = remember { LibrarySearchState() }
@@ -842,28 +832,6 @@ fun AppRoot(
             books = books,
             onBooksChange = { updateBooks(it) },
             onDismiss = { pendingRestore = null }
-        )
-    }
-
-    val offer = aiOffer
-    if (offer != null) {
-        AlertDialog(
-            onDismissRequest = { aiOffer = null },
-            title = { Text("جواب هوش مصنوعی آماده است") },
-            text = {
-                Text(
-                    "جواب کپی‌شده پیدا شد. آزمون در «${offer.first}" +
-                        (if (offer.second.isNotBlank()) " › ${offer.second}" else "") + "» ساخته شود؟"
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    aiOffer = null
-                    PendingAi.autoPaste = true
-                    screen = Screen.ExamEditor(offer.first, offer.second, null)
-                }) { Text("ساخت آزمون") }
-            },
-            dismissButton = { TextButton(onClick = { aiOffer = null }) { Text("بعداً") } }
         )
     }
 

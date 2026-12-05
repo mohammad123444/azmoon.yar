@@ -294,7 +294,7 @@ private fun CreateExamCard(
     FoldCard(
         icon = "✍️",
         title = "ساخت آزمون جدید / مرور فصل",
-        desc = "کتاب و فصل را انتخاب کنید؛ آزمون یا مرور درس بسازید",
+        desc = "کتاب را انتخاب کنید (انتخاب فصل اختیاری است)؛ آزمون یا مرور درس بسازید",
         startOpen = presetBook.isNotBlank(),
         highlight = true
     ) {
@@ -318,7 +318,7 @@ private fun CreateExamCard(
         if (curBook.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             NamePicker(
-                label = "فصل",
+                label = "فصل (اختیاری)",
                 selected = curChapter,
                 options = chapters,
                 newLabel = "نام فصل تازه (مثلاً فصل ۱)",
@@ -335,18 +335,18 @@ private fun CreateExamCard(
             )
         }
         Spacer(Modifier.height(12.dp))
-        if (curBook.isEmpty() || curChapter.isEmpty()) {
-            Text("اول کتاب و فصل را انتخاب کنید (یا تازه بسازید).", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        if (curBook.isEmpty()) {
+            Text("اول کتاب را انتخاب کنید (یا تازه بسازید). انتخاب فصل اختیاری است.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionCard(
+                if (curChapter.isNotEmpty()) ActionCard(
                     "📚",
                     "مرور درس (خلاصهٔ نکته‌ها)",
                     if (reviewCount > 0) "${reviewCount.toString().map { if (it in '0'..'9') ('۰' + (it - '0')) else it }.joinToString("")} مرور درس در این فصل ذخیره شده؛ مورد تازه اضافه کنید"
                     else "نکته‌های مهم فصل را برای مرور بگذارید (یک یا چند مورد)",
                     { reviewOpen = !reviewOpen }
                 )
-                if (reviewOpen) {
+                if (reviewOpen && curChapter.isNotEmpty()) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -391,7 +391,7 @@ private fun NamePicker(
     onSelect: (String) -> Unit,
     onAdd: (String) -> Unit
 ) {
-    var open by rememberSaveable(label) { mutableStateOf(selected.isEmpty()) }
+    var open by rememberSaveable(label) { mutableStateOf(selected.isEmpty() && !label.startsWith("فصل")) }
     var newText by rememberSaveable(label) { mutableStateOf("") }
     OutlinedButton(
         onClick = { open = !open },

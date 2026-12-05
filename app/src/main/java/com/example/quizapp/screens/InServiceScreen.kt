@@ -3,6 +3,7 @@ package com.example.quizapp.screens
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,6 +58,17 @@ private val MARK_TYPES = listOf(
     "پاسخ‌نامهٔ جدا (جدول یا فهرست) در انتهای فایل"
 )
 
+/** پیشنهادهای «نوع نشان‌دادن پاسخ» برای سوال‌های تشریحی */
+private val ESSAY_TYPES = listOf(
+    "پاسخ تشریحی با رنگ متفاوت (مثلاً قرمز یا آبی) زیر سوال",
+    "پاسخ تشریحی داخل کادر زیر سوال",
+    "پاسخ با عنوان «پاسخ:» یا «جواب:» زیر سوال",
+    "پاسخ تشریحی پررنگ یا هایلایت‌شده زیر سوال",
+    "پاسخ‌نامهٔ تشریحیِ جدا در انتهای فایل"
+)
+
+private val KIND_LABELS = listOf("☑️ تستی", "✍️ تشریحی", "🔀 هر دو")
+
 /**
  * «آزمون ضمن خدمت»: معلم فایل آزمونِ آماده (PDF یا عکس، سوال چهارگزینه‌ای با گزینهٔ درستِ مشخص‌شده) را همراه پیام آماده
  * برای هوش مصنوعی می‌فرستد؛ جواب (سوال‌ها، پاسخ‌ها) با همان مسیرِ «جوابِ هوش مصنوعی در راه است» در ویرایشگر آزمون جدا می‌شود.
@@ -70,12 +83,15 @@ fun InServiceScreen(books: List<Book>, onEnsureBook: (String) -> Unit, onBack: (
     var files by remember { mutableStateOf(dir.listFiles()?.filter { it.isFile }?.sortedBy { it.name }?.map { it.name }.orEmpty()) }
     var pages by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
-    var previewOpen by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf(false) }
+    // با هر انتخابِ فایل بالا می‌رود؛ چون نام فایل‌ها همیشه azmoon_1... است و بدون این، تعداد صفحه‌ها تازه نمی‌شد
+    var filesVersion by remember { mutableIntStateOf(0) }
+    var kind by remember { mutableIntStateOf(prefs.getInt("is_kind", 0).coerceIn(0, 2)) }
     var markTypes by remember {
-        mutableStateOf(prefs.getString("is_types", "").orEmpty().split("|").filter { it in MARK_TYPES }.toSet())
+        mutableStateOf(prefs.getString("is_types", "").orEmpty().split("|").filter { it in MARK_TYPES || it in ESSAY_TYPES }.toSet())
     }
     var customType by remember { mutableStateOf(prefs.getString("is_custom", "").orEmpty()) }
-    LaunchedEffect(files) { pages = if (files.isEmpty()) 0 else countExamPages(context, files, dir) }
+    LaunchedEffect(files, filesVersion) { pages = if (files.isEmpty()) 0 else countExamPages(context, files, dir) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<android.net.Uri> ->
         if (uris.isNotEmpty()) scope.launch {
@@ -95,6 +111,7 @@ fun InServiceScreen(books: List<Book>, onEnsureBook: (String) -> Unit, onBack: (
             }
             if (names.isEmpty()) Toast.makeText(context, "فایل خوانده نشد", Toast.LENGTH_LONG).show()
             files = names
+            filesVersion++
         }
     }
 
@@ -103,8 +120,9 @@ fun InServiceScreen(books: List<Book>, onEnsureBook: (String) -> Unit, onBack: (
             Toast.makeText(context, "اول فایل آزمون را انتخاب کنید", Toast.LENGTH_SHORT).show()
             return
         }
-        prefs.edit().putString("is_types", markTypes.joinToString("|")).putString("is_custom", customType).apply()
-        val msg = ExamPrompts.inService(MARK_TYPES.filter { it in markTypes }, customType)
+        prefs.edit().putString("is_types", markTypes.joinToString("|")).putString("is_custom", customType).putInt("is_kind", kind).apply()
+        val shown = (if (kind != 1) MARK_TYPES else emptyList()) + (if (kind != 0) ESSAY_TYPES else emptyList())
+        val msg = ExamPrompts.inService(shown.filter { it in markTypes }, customType, kind)
         scope.launch {
             busy = true
             try {
@@ -122,6 +140,40 @@ fun InServiceScreen(books: List<Book>, onEnsureBook: (String) -> Unit, onBack: (
                 PendingAi.set(context, IN_SERVICE_BOOK, "")
             }
         }
+    }
+
+    // نمایش فایل: بالای صفحه و تمام‌صفحه، مثل بقیهٔ برنامه
+    if (viewing) {
+        BackHandler { viewing = false }
+        val viewerState = remember(filesVersion) { ViewerState() }
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                androidx.compose.material3.TextButton(onClick = { viewing = false }) { Text("→ بازگشت") }
+                Text(
+                    "فایل آزمون — ${GradeFmt_fa(pages)} صفحه",
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    fontSize = 15.sp, maxLines = 1,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = { viewing = false; send() },
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                ) { Text(if (busy) "..." else "📤 ارسال") }
+            }
+            androidx.compose.runtime.key(filesVersion) {
+                DocumentViewer(
+                    fileNames = files,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    state = viewerState,
+                    dir = dir
+                )
+            }
+        }
+        return
     }
 
     Column(
@@ -149,25 +201,46 @@ fun InServiceScreen(books: List<Book>, onEnsureBook: (String) -> Unit, onBack: (
             )
         }
         Spacer(Modifier.height(16.dp))
-        Text("نوع پاسخ‌ها در برگه چگونه است؟", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 14.sp)
-        Text("یک یا چند مورد را انتخاب کنید؛ اگر چیزی انتخاب نکنید، هوش مصنوعی خودش تشخیص می‌دهد.", color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp)
+        Text("نوع سوال‌های فایل", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 14.sp)
         Spacer(Modifier.height(6.dp))
-        MARK_TYPES.forEach { t ->
-            ModeChip((if (t in markTypes) "✓ " else "") + t, t in markTypes, Modifier.fillMaxWidth()) {
-                markTypes = if (t in markTypes) markTypes - t else markTypes + t
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            KIND_LABELS.forEachIndexed { i, label ->
+                ModeChip(label, kind == i, Modifier.weight(1f)) { kind = i }
             }
-            Spacer(Modifier.height(4.dp))
         }
-        Spacer(Modifier.height(4.dp))
-        androidx.compose.material3.OutlinedTextField(
-            value = customType, onValueChange = { customType = it.take(120) },
-            label = { Text("نوع دیگر (اختیاری؛ مثلاً: حرف گزینه داخل پرانتز آخر سوال)", fontSize = 12.sp) },
-            modifier = Modifier.fillMaxWidth()
-        )
+        Spacer(Modifier.height(12.dp))
+        FoldCard(
+            icon = "🎯",
+            title = "نوع پاسخ درون PDF",
+            desc = "پاسخ در فایل چطور مشخص شده؟ (اختیاری)"
+        ) {
+            Text("یک یا چند مورد را انتخاب کنید؛ اگر چیزی انتخاب نکنید، هوش مصنوعی خودش تشخیص می‌دهد.", color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp)
+            Spacer(Modifier.height(6.dp))
+            val groups = buildList {
+                if (kind != 1) add("سوال تستی" to MARK_TYPES)
+                if (kind != 0) add("سوال تشریحی" to ESSAY_TYPES)
+            }
+            groups.forEach { (title, list) ->
+                Text(title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 13.sp)
+                Spacer(Modifier.height(4.dp))
+                list.forEach { t ->
+                    ModeChip((if (t in markTypes) "✓ " else "") + t, t in markTypes, Modifier.fillMaxWidth()) {
+                        markTypes = if (t in markTypes) markTypes - t else markTypes + t
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+            androidx.compose.material3.OutlinedTextField(
+                value = customType, onValueChange = { customType = it.take(120) },
+                label = { Text("نوع دیگر (اختیاری؛ مثلاً: حرف گزینه داخل پرانتز آخر سوال)", fontSize = 12.sp) },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         Spacer(Modifier.height(16.dp))
         Button(
-            onClick = { previewOpen = true },
+            onClick = { viewing = true },
             enabled = !busy && files.isNotEmpty() && pages > 0,
             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
@@ -175,73 +248,10 @@ fun InServiceScreen(books: List<Book>, onEnsureBook: (String) -> Unit, onBack: (
         Spacer(Modifier.height(8.dp))
         Text(
             "پیام همراه فایل خودکار کپی می‌شود. فایل را در برنامهٔ هوش مصنوعی بفرستید، جواب را کپی کنید و به آزمون‌یار برگردید؛ " +
-                "برنامه پیشنهاد می‌دهد و سوال‌ها و پاسخ‌ها را در ویرایشگر آزمون (کتاب «آزمون‌های ضمن خدمت») جدا می‌چیند.",
+                "سوال‌ها و پاسخ‌ها را در ویرایشگر آزمون (کتاب «آزمون‌های ضمن خدمت») بچسبانید.",
             color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp
         )
     }
-
-    // پیش‌نمایش فایل قبل از ارسال
-    if (previewOpen) {
-        InServicePreview(
-            files = files, dir = dir, total = pages,
-            onSend = { previewOpen = false; send() },
-            onDismiss = { previewOpen = false }
-        )
-    }
-}
-
-/** صفحه‌های فایل را یکی‌یکی نشان می‌دهد؛ «ارسال» فقط بعد از دیدن فایل */
-@Composable
-private fun InServicePreview(files: List<String>, dir: File, total: Int, onSend: () -> Unit, onDismiss: () -> Unit) {
-    var page by remember { mutableStateOf(1) }
-    var bmp by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-    LaunchedEffect(page, files) {
-        bmp = withContext(Dispatchers.IO) {
-            try {
-                var left = page
-                var out: android.graphics.Bitmap? = null
-                for (n in files) {
-                    val f = File(dir, n)
-                    if (!f.exists()) continue
-                    if (com.example.quizapp.ExamFiles.isPdf(n)) {
-                        val c = try { com.example.quizapp.WebSearch.pageCount(f) } catch (e: Throwable) { 0 }
-                        if (left <= c) { out = com.example.quizapp.WebSearch.preview(f, left, 1100); break }
-                        left -= c
-                    } else {
-                        if (left == 1) { out = android.graphics.BitmapFactory.decodeFile(f.absolutePath, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }); break }
-                        left -= 1
-                    }
-                }
-                out
-            } catch (e: Throwable) { null }
-        }
-    }
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("فایل آزمون — صفحهٔ ${GradeFmt_fa(page)} از ${GradeFmt_fa(total)}", fontSize = 16.sp) },
-        text = {
-            Column {
-                Box(modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp, max = 420.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    val b = bmp
-                    if (b == null) Text("در حال بارگذاری...", color = Color.Gray)
-                    else androidx.compose.foundation.Image(
-                        bitmap = b.asImageBitmap(), contentDescription = null,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = { if (page > 1) page-- }, enabled = page > 1, modifier = Modifier.weight(1f)) { Text("صفحهٔ قبل") }
-                    OutlinedButton(onClick = { if (page < total) page++ }, enabled = page < total, modifier = Modifier.weight(1f)) { Text("صفحهٔ بعد") }
-                }
-            }
-        },
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onSend) { Text("📤 ارسال") }
-        },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("بستن") } }
-    )
 }
 
 private fun GradeFmt_fa(n: Int): String = com.example.quizapp.GradeFmt.fa(n.toString())

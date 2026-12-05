@@ -305,7 +305,7 @@ fun OnlineExamScreen(
             OutlinedTextField(
                 value = chapterName,
                 onValueChange = { chapterName = it },
-                label = { Text("فصل (مثلاً فصل ۲)") },
+                label = { Text("فصل (اختیاری؛ مثلاً فصل ۲)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -344,8 +344,8 @@ fun OnlineExamScreen(
                             Toast.makeText(context, "صفحه‌های پاسخ را درست بنویسید (۱ تا $pageCount)", Toast.LENGTH_LONG).show()
                         hasAnswers && !(qt!! < af!! || at!! < qf!!) ->
                             Toast.makeText(context, "صفحه‌های سوال و پاسخ نباید روی هم بیفتند", Toast.LENGTH_LONG).show()
-                        book.isEmpty() || chapter.isEmpty() || name.isEmpty() ->
-                            Toast.makeText(context, "درس، فصل و نام آزمون را بنویسید", Toast.LENGTH_LONG).show()
+                        book.isEmpty() || name.isEmpty() ->
+                            Toast.makeText(context, "درس و نام آزمون را بنویسید", Toast.LENGTH_LONG).show()
                         books.firstOrNull { it.name == book }?.exams?.any { it.key == Exam.keyOf(chapter, name) } == true ->
                             Toast.makeText(context, "آزمونی با این نام در این فصل هست", Toast.LENGTH_LONG).show()
                         else -> scope.launch {
