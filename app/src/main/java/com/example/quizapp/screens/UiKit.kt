@@ -56,9 +56,22 @@ fun TitleText(
     Text(title, style = style, modifier = Modifier.fillMaxWidth())
 }
 
+/** تابعی که عنوان نوار بالای برنامه را عوض می‌کند (در AppRoot مقدار می‌گیرد) */
+val LocalSetHeaderTitle = androidx.compose.runtime.staticCompositionLocalOf<(String?) -> Unit> { {} }
+
+/** عنوان صفحه را به جای نوشتهٔ «آزمون‌یار» در نوار بالا می‌گذارد؛ با خروج از صفحه به حالت پیش‌فرض برمی‌گردد */
+@Composable
+fun HeaderTitleEffect(title: String) {
+    val set = LocalSetHeaderTitle.current
+    androidx.compose.runtime.DisposableEffect(title) {
+        set(title)
+        onDispose { set(null) }
+    }
+}
+
 /**
- * عنوان صفحه با مسیر (مثلاً «کتاب: ...») و دکمهٔ بازگشت اختیاری.
- * edit: اگر داده شود، کنار عنوان دکمهٔ ✏️ برای ویرایش نام می‌آید.
+ * سرتیتر صفحه: خودِ عنوان در نوار بالای برنامه نشان داده می‌شود؛
+ * اینجا فقط دکمهٔ بازگشت، مسیر و دکمه‌های اختیاری می‌ماند (اگر هیچ‌کدام نبود، چیزی کشیده نمی‌شود).
  */
 @Composable
 fun PageHeader(
@@ -70,60 +83,45 @@ fun PageHeader(
     crumbEdit: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
-    // سرتیتر جمع‌وجور: دکمهٔ گردِ بازگشت کنار عنوان، و نام کتاب/مسیر کوچک بالای عنوان (به‌جای دو ردیف جدا)
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable { onBack() },
-                    contentAlignment = Alignment.Center
-                ) { Text("→", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
-                Spacer(Modifier.width(12.dp))
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                if (crumb != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            crumb,
-                            color = MaterialTheme.colorScheme.outline,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (crumbEdit != null) {
-                            TextButton(onClick = crumbEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                                Text("✏️ نام کتاب", fontSize = 12.sp)
-                            }
-                        }
+    HeaderTitleEffect(title)
+    if (crumb == null && onBack == null && onEdit == null && trailing == null) return
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { onBack() },
+                contentAlignment = Alignment.Center
+            ) { Text("→", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+            Spacer(Modifier.width(12.dp))
+        }
+        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            if (crumb != null) {
+                Text(
+                    crumb,
+                    color = MaterialTheme.colorScheme.outline,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (crumbEdit != null) {
+                    TextButton(onClick = crumbEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                        Text("✏️ نام کتاب", fontSize = 12.sp)
                     }
                 }
-                Text(
-                    title,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 26.sp,
-                    maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                )
-            }
-            if (onEdit != null) {
-                TextButton(onClick = onEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                    Text("✏️ ویرایش نام", fontSize = 13.sp)
-                }
-            }
-            if (trailing != null) {
-                Spacer(Modifier.width(8.dp))
-                trailing()
             }
         }
-        if (subtitle != null) {
-            Spacer(Modifier.height(6.dp))
-            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 20.sp)
+        if (onEdit != null) {
+            TextButton(onClick = onEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                Text("✏️ ویرایش نام", fontSize = 13.sp)
+            }
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(8.dp))
+            trailing()
         }
     }
 }
@@ -211,6 +209,7 @@ fun ItemCard(
     subtitle: String? = null,
     chips: List<String> = emptyList(),
     onClick: (() -> Unit)? = null,
+    showSubtitle: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     collapsible: Boolean = false,
@@ -237,7 +236,7 @@ fun ItemCard(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    if (!subtitle.isNullOrBlank() && (!collapsible || expanded)) {
+                    if (showSubtitle && !subtitle.isNullOrBlank() && (!collapsible || expanded)) {
                         Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, maxLines = 2)
                     }
                     if (chips.isNotEmpty()) {
@@ -268,9 +267,9 @@ fun ItemCard(
     }
 }
 
-/** کارت اقدام (مثلاً «ساخت آزمون»): شکلک، عنوان و توضیح کوتاه. primary = رنگ اصلی */
+/** کارت اقدام (مثلاً «ساخت آزمون»): شکلک و عنوان (بدون توضیح). primary = رنگ اصلی */
 @Composable
-fun ActionCard(icon: String, title: String, desc: String, onClick: () -> Unit, primary: Boolean = false) {
+fun ActionCard(icon: String, title: String, desc: String = "", onClick: () -> Unit, primary: Boolean = false) {
     val shape = MaterialTheme.shapes.medium
     val bg = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
     val fg = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
@@ -287,7 +286,6 @@ fun ActionCard(icon: String, title: String, desc: String, onClick: () -> Unit, p
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(desc, color = sub, fontSize = 12.sp, lineHeight = 18.sp)
             }
             Text("‹", fontSize = 26.sp, color = sub)
         }

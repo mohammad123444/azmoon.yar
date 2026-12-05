@@ -207,7 +207,7 @@ fun TeacherChapterScreen(
                         .verticalScroll(rememberScrollState())
                 ) {
                     if (destinations.isEmpty()) {
-                        Text("فصل دیگری برای انتقال وجود ندارد. ابتدا یک فصل بسازید.", color = Color.Gray)
+                        Text("فصل دیگری نیست", color = Color.Gray)
                     }
                     destinations.forEach { (toBook, toChapter) ->
                         OutlinedButton(
@@ -258,7 +258,7 @@ private fun PrintExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit)
         title = { Text("🖨 خروجی چاپی") },
         text = {
             Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                Text("«${exam.title}» به‌صورت PDF ساخته می‌شود؛ بعد می‌توانید چاپ کنید یا بفرستید.", fontSize = 13.sp)
+                Text("«${exam.title}»", fontSize = 13.sp)
                 if (busy) {
                     Text("در حال ساخت...", color = androidx.compose.ui.graphics.Color.Gray)
                 } else {

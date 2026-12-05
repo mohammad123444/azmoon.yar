@@ -102,9 +102,7 @@ fun ExamTestEditorScreen(
             if (chapter.isBlank()) "کتاب: $bookName" else "کتاب: $bookName — فصل: $chapter",
             color = Color.Gray
         )
-        TitleText(
-            title = if (originalKey == null) "آزمون تستی جدید" else "ویرایش آزمون تستی"
-        )
+        HeaderTitleEffect(if (originalKey == null) "آزمون تستی جدید" else "ویرایش آزمون تستی")
         Spacer(Modifier.height(12.dp))
 
         OutlinedTextField(
@@ -119,7 +117,7 @@ fun ExamTestEditorScreen(
             value = timeText,
             onValueChange = { timeText = it.filter { ch -> ch.isDigit() }.take(3) },
             label = { Text("زمان آزمون (دقیقه)") },
-            supportingText = { Text("خالی یا ۰ یعنی بدون محدودیت زمان") },
+            
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth()
@@ -150,7 +148,7 @@ fun ExamTestEditorScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(6.dp))
-                    Text("۴ گزینه (دایرهٔ کنار گزینهٔ درست را بزنید)", color = Color.Gray, fontSize = 12.sp)
+                    Text("۴ گزینه", color = Color.Gray, fontSize = 12.sp)
                     d.options.forEachIndexed { oi, text ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = d.correct == oi, onClick = { d.correct = oi })

@@ -179,8 +179,6 @@ fun SettingsScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
-        Text("تنظیمات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(14.dp))
 
         SettingsCard(icon = "🎨", title = "ظاهر برنامه") {
             SettingLabel("اندازهٔ نوشته‌ها")
@@ -203,7 +201,6 @@ fun SettingsScreen(
             SwitchRow(
                 icon = "🔀",
                 title = "ترتیب تصادفی سوال‌ها",
-                subtitle = "در آزمون‌های نوشتاری، سوال‌ها هر بار به‌صورت تصادفی می‌آیند",
                 checked = settings.shuffle,
                 onCheckedChange = { onChange(settings.copy(shuffle = it)) }
             )
@@ -211,7 +208,6 @@ fun SettingsScreen(
             SwitchRow(
                 icon = "📅",
                 title = "نمایش تاریخ بارگذاری سوال",
-                subtitle = "زیر هر سوال، تاریخ شمسیِ ثبت آن نشان داده می‌شود",
                 checked = settings.showDate,
                 onCheckedChange = { onChange(settings.copy(showDate = it)) }
             )
@@ -219,7 +215,6 @@ fun SettingsScreen(
             SwitchRow(
                 icon = "💡",
                 title = "روشن ماندن صفحه هنگام آزمون",
-                subtitle = "صفحه در حین آزمون خاموش نمی‌شود",
                 checked = settings.keepScreenOn,
                 onCheckedChange = { onChange(settings.copy(keepScreenOn = it)) }
             )
@@ -361,7 +356,7 @@ private fun SegmentedRow(options: List<String>, selected: Int, onSelect: (Int) -
 private fun SwitchRow(
     icon: String,
     title: String,
-    subtitle: String,
+    subtitle: String = "",
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {

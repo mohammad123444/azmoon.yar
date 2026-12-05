@@ -68,12 +68,7 @@ fun HomeScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        ManageHeader(
-            icon = "🎓",
-            title = "آزمون‌ها",
-            subtitle = if (visibleBooks.isEmpty()) "کتاب‌ها و آزمون‌های شما اینجا نشان داده می‌شود"
-            else "${visibleBooks.size} کتاب · ${visibleBooks.sumOf { it.exams.size }} آزمون"
-        )
+        ManageHeader(title = "آزمون‌ها")
         var showBackup by remember { mutableStateOf(visibleBooks.isNotEmpty() && com.example.quizapp.BackupTarget.reminderDue(homeContext)) }
         if (showBackup) {
             Spacer(Modifier.height(8.dp))
@@ -83,7 +78,7 @@ fun HomeScreen(
             ) {
                 Row(modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "💾 مدتی است پشتیبان نگرفته‌اید؛ آزمون‌ها فقط روی همین گوشی هستند.",
+                        "💾 پشتیبان‌گیری یادتان نرود",
                         fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = onGoSettings) { Text("پشتیبان‌گیری", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
@@ -137,7 +132,7 @@ private fun ColumnScope.HomeContent(
 
     if (hasQuery) {
         if (hits.isEmpty()) {
-            EmptyHint("🔎", "نتیجه‌ای برای «${query.trim()}» پیدا نشد.\nکلمهٔ کوتاه‌تری بنویسید؛ مثلاً فقط نام کتاب.")
+            EmptyHint("🔎", "نتیجه‌ای نیست")
             Spacer(Modifier.height(12.dp))
             OutlinedButton(
                 onClick = { onQueryChange("") },
@@ -156,6 +151,7 @@ private fun ColumnScope.HomeContent(
                         icon = examKindIcon(hit.exam),
                         title = hit.exam.title,
                         subtitle = where,
+                        showSubtitle = true,
                         chips = examChips(hit.exam),
                         onClick = { onOpenExam(hit.bookName, hit.exam) }
                     )
@@ -178,7 +174,6 @@ private fun ColumnScope.HomeContent(
                 ItemCard(
                     icon = "📚",
                     title = book.name,
-                    subtitle = ExamSearch.bookSummary(book),
                     onClick = { onOpenBook(book.name) }
                 )
             }
@@ -217,10 +212,10 @@ private fun ResumeCard(session: SavedSession, exam: Exam, onResume: () -> Unit) 
 @Composable
 private fun EmptyHome(onGoImport: () -> Unit, onGoTeacher: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        EmptyHint("🎓", "هنوز آزمونی وجود ندارد.\nیک آزمون دریافت کنید یا در مدیریت بسازید.")
-        SectionLabel("دانش‌آموز")
-        ActionCard("📥", "آزمون‌ساز", "ساخت آزمون یا وارد کردن فایل آزمون", onGoImport, primary = true)
-        SectionLabel("مدیریت")
-        ActionCard("🗂️", "رفتن به مدیریت", "کتاب، فصل و آزمون بسازید", onGoTeacher)
+        EmptyHint("🎓", "آزمونی نیست")
+        Spacer(Modifier.height(12.dp))
+        ActionCard("📥", "آزمون‌ساز", onClick = onGoImport, primary = true)
+        Spacer(Modifier.height(8.dp))
+        ActionCard("🗂️", "مدیریت", onClick = onGoTeacher)
     }
 }

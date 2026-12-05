@@ -91,77 +91,77 @@ fun RowMenu(actions: List<MenuAction>) {
 }
 
 /**
- * سرتیتر صفحهٔ مدیریت: کارتی با مسیر (بالا)، نشان و عنوان، توضیح کوتاه و یک دکمهٔ اصلی در سوی مقابل.
- * دکمهٔ بازگشت روبه‌روی مسیر است.
+ * سرتیتر صفحه: عنوان در نوار بالای برنامه (به‌جای «آزمون‌یار») نشان داده می‌شود.
+ * اینجا فقط دکمهٔ بازگشت، مسیر و دکمهٔ اصلیِ اختیاری می‌ماند؛ اگر هیچ‌کدام نبود چیزی کشیده نمی‌شود.
  */
 @Composable
 fun ManageHeader(
-    icon: String,
+    icon: String = "",
     title: String,
     crumb: String? = null,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     action: (@Composable () -> Unit)? = null
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = androidx.compose.material3.MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    HeaderTitleEffect(title)
+    if (crumb == null && onBack == null && action == null) return
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { onBack() },
+                contentAlignment = Alignment.Center
+            ) { Text("→", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GreenDark) }
+            Spacer(Modifier.width(12.dp))
+        }
+        Text(
+            crumb.orEmpty(),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.outline,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        if (action != null) {
+            Spacer(Modifier.width(8.dp))
+            action()
+        }
+    }
+}
+
+/** دو تبِ بالای منوی «مدیریت»: کتابخانه و کتاب‌ها */
+@Composable
+fun ManageTabs(selected: Int, onSelect: (Int) -> Unit) {
+    val labels = listOf("📚 کتابخانه", "🗂️ کتاب‌ها")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            if (crumb != null || onBack != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        crumb.orEmpty(),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (onBack != null) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surface)
-                                .clickable { onBack() },
-                            contentAlignment = Alignment.Center
-                        ) { Text("→", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = GreenDark) }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(androidx.compose.material3.MaterialTheme.shapes.medium)
-                        .background(MaterialTheme.colorScheme.surface),
-                    contentAlignment = Alignment.Center
-                ) { Text(icon, fontSize = 24.sp) }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (!subtitle.isNullOrBlank()) {
-                        Text(
-                            subtitle,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        )
-                    }
-                }
-                if (action != null) {
-                    Spacer(Modifier.width(8.dp))
-                    action()
-                }
+        labels.forEachIndexed { i, label ->
+            val sel = i == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(if (sel) GreenPrimary else Color.Transparent)
+                    .clickable { onSelect(i) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    label,
+                    fontSize = 15.sp,
+                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                    color = if (sel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -193,7 +193,7 @@ fun EmptyHint(icon: String, text: String) {
         ) {
             Text(icon, fontSize = 34.sp)
             Spacer(Modifier.height(6.dp))
-            Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, lineHeight = 21.sp)
+            Text(text.substringBefore('\n'), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, lineHeight = 21.sp)
         }
     }
 }
@@ -237,14 +237,13 @@ fun CardPrimaryActions(
 
 
 /**
- * کارت تاشوی یکدست (کتابخانه، آزمون‌ها، دریافت آزمون): نشان، عنوان، توضیح کوتاه و فلش.
+ * کارت تاشوی یکدست: نشان، عنوان (بدون توضیح) و فلش.
  * startOpen: باز یا بسته بودنِ اولیه. highlight: زمینهٔ رنگی برای کارت اصلی صفحه.
  */
 @Composable
 fun FoldCard(
     icon: String,
     title: String,
-    desc: String? = null,
     startOpen: Boolean = false,
     highlight: Boolean = false,
     container: Color? = null,
@@ -271,9 +270,6 @@ fun FoldCard(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    if (!desc.isNullOrBlank()) {
-                        Text(desc, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 19.sp)
-                    }
                 }
                 Box(
                     modifier = Modifier

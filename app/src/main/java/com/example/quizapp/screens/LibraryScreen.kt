@@ -215,17 +215,11 @@ fun LibraryScreen(
             .padding(16.dp)
     ) {
         if (chosen == null) {
-            ManageHeader(
-                icon = "📚",
-                title = "کتابخانه",
-                subtitle = "${faDigits(saved.size)} کتاب"
-            )
+            ManageHeader(title = "مدیریت")
         } else {
             ManageHeader(
-                icon = yearIcon(chosen),
                 title = yearLabel(chosen),
                 crumb = "کتابخانه",
-                subtitle = "${faDigits(saved.count { yearOf(it) == chosen })} کتاب",
                 onBack = { onYearChange(null) }
             )
         }
@@ -311,7 +305,7 @@ fun LibraryScreen(
         Spacer(Modifier.height(4.dp))
 
         if (chosen == null && years.isEmpty()) {
-            EmptyHint("📚", "هنوز کتابی ذخیره نشده است.\nبا «افزودن کتاب» یا جست‌وجو شروع کنید؛ پایهٔ هر کتاب خودکار پیدا می‌شود.")
+            EmptyHint("📚", "کتابی نیست")
         } else if (chosen == null) {
             SectionLabel("پایه‌های تحصیلی", years.size)
             years.forEach { y ->
@@ -321,7 +315,7 @@ fun LibraryScreen(
             val books = saved.filter { yearOf(it) == chosen }
             SectionLabel("کتاب‌ها", books.size)
             if (books.isEmpty()) {
-                EmptyHint("📖", "هنوز کتابی در این پایه نیست.\nبا «افزودن کتاب» یا جست‌وجو اضافه کنید.")
+                EmptyHint("📖", "کتابی نیست")
             }
             books.forEach { b ->
                 BookCard(

@@ -200,13 +200,11 @@ fun InServiceScreen(books: List<Book>, mode: Int = 0, onEnsureBook: (String) -> 
             icon = "🏫",
             title = if (handwritten) "سوال تایپی + پاسخ دست‌نویس" else "سوال و پاسخ در PDF",
             crumb = "آزمون‌ساز",
-            subtitle = if (handwritten) "سوال‌ها تایپی و پاسخ‌ها با خودکار؛ سوال‌ها جدا و پاسخ‌ها از دست‌نویس یا هوش مصنوعی تهیه می‌شود"
-                else "برگهٔ آزمونِ آماده را بفرستید؛ سوال‌ها و پاسخ‌ها جدا و به آزمون تبدیل می‌شوند",
             onBack = onBack
         )
         Spacer(Modifier.height(12.dp))
 
-        Text("فایل آزمون (برگهٔ سوال همراه پاسخ)", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 14.sp)
+        Text("فایل آزمون", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 14.sp)
         Spacer(Modifier.height(6.dp))
         OutlinedButton(
             onClick = { picker.launch(arrayOf("application/pdf", "image/*")) },
@@ -214,7 +212,7 @@ fun InServiceScreen(books: List<Book>, mode: Int = 0, onEnsureBook: (String) -> 
         ) {
             Text(
                 if (files.isEmpty()) "📎 انتخاب PDF یا عکس آزمون"
-                else "📎 ${GradeFmt_fa(pages)} صفحه انتخاب شده؛ تغییر فایل",
+                else "📎 ${GradeFmt_fa(pages)} صفحه · تغییر فایل",
                 fontSize = 14.sp
             )
         }
@@ -238,11 +236,8 @@ fun InServiceScreen(books: List<Book>, mode: Int = 0, onEnsureBook: (String) -> 
         }
         FoldCard(
             icon = "🎯",
-            title = "نوع پاسخ درون PDF",
-            desc = "پاسخ در فایل چطور مشخص شده؟ (اختیاری)"
+            title = "نوع پاسخ درون PDF"
         ) {
-            Text("یک یا چند مورد را انتخاب کنید؛ اگر چیزی انتخاب نکنید، هوش مصنوعی خودش تشخیص می‌دهد.", color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp)
-            Spacer(Modifier.height(6.dp))
             val groups = buildList {
                 if (handwritten) add("علامت یا نوشتهٔ خودکار" to HAND_TYPES)
                 else {
@@ -263,7 +258,7 @@ fun InServiceScreen(books: List<Book>, mode: Int = 0, onEnsureBook: (String) -> 
             }
             androidx.compose.material3.OutlinedTextField(
                 value = customType, onValueChange = { customType = it.take(120) },
-                label = { Text("نوع دیگر (اختیاری؛ مثلاً: حرف گزینه داخل پرانتز آخر سوال)", fontSize = 12.sp) },
+                label = { Text("نوع دیگر", fontSize = 12.sp) },
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -275,10 +270,6 @@ fun InServiceScreen(books: List<Book>, mode: Int = 0, onEnsureBook: (String) -> 
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
         ) { Text(if (busy) "در حال آماده‌سازی..." else "👁 نمایش فایل و ارسال به هوش مصنوعی", fontSize = 16.sp) }
-        Spacer(Modifier.height(8.dp))
-        Text("مراحل کار", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 14.sp)
-        Spacer(Modifier.height(6.dp))
-        AiFlowGuide()
     }
 }
 

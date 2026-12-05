@@ -32,23 +32,11 @@ fun TeacherHubScreen(
     Column(
         modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)
     ) {
-        ManageHeader(
-            icon = "👩‍🏫",
-            title = "معلم",
-            subtitle = "دفتر نمرات و نتایج آزمون‌ها"
-        )
+        ManageHeader(title = "معلم")
         Spacer(Modifier.height(14.dp))
-        ActionCard(
-            "🎓", "دفتر نمرات",
-            "${GradeFmt.fa(grades.students.size.toString())} دانش‌آموز · ${GradeFmt.fa(grades.subjects.size.toString())} درس؛ جمع، میانگین و خروجی PDF",
-            onOpenGradebook
-        )
+        ActionCard("🎓", "دفتر نمرات", onClick = onOpenGradebook)
         Spacer(Modifier.height(10.dp))
-        ActionCard(
-            "📊", "نتایج آزمون‌ها",
-            "${GradeFmt.fa(testCount.toString())} آزمون تستی · ${GradeFmt.fa(resultCount.toString())} نتیجهٔ دریافت‌شده؛ ثبت نمره در دفتر",
-            onOpenResults
-        )
+        ActionCard("📊", "نتایج آزمون‌ها", onClick = onOpenResults)
     }
 }
 
@@ -69,15 +57,13 @@ fun ResultsListScreen(
         modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)
     ) {
         ManageHeader(
-            icon = "📊",
             title = "نتایج آزمون‌ها",
             crumb = "معلم",
-            subtitle = "آزمونی را باز کنید تا نتیجهٔ دانش‌آموزان را ببینید و در دفتر نمرات ثبت کنید",
             onBack = onBack
         )
         if (withTests.isEmpty()) {
             Spacer(Modifier.height(12.dp))
-            EmptyHint("📊", "هنوز نتیجه‌ای از دانش‌آموزان نرسیده.\nفقط آزمون‌هایی که دانش‌آموزان نتیجه‌شان را می‌فرستند اینجا نمایش داده می‌شوند.")
+            EmptyHint("📊", "نتیجه‌ای نیست")
         }
         withTests.forEach { (book, tests) ->
             SectionLabel(book.name, tests.size)
@@ -88,6 +74,7 @@ fun ResultsListScreen(
                     title = exam.title,
                     subtitle = (if (exam.chapter.isNotBlank()) "${exam.chapter} · " else "") +
                         (if (n == 0) "هنوز نتیجه‌ای نیست" else "${GradeFmt.fa(n.toString())} نتیجه"),
+                    showSubtitle = true,
                     onClick = { onOpen(book.name, exam.chapter, exam.key) }
                 )
                 Spacer(Modifier.height(8.dp))

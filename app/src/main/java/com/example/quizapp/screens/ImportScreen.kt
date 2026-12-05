@@ -211,13 +211,12 @@ fun ImportScreen(
         }
         LaunchedEffect(inspection) { if (inspection != null) tab = 1 }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            MakerTab("✍️", "ساخت آزمون", "دستی یا با هوش مصنوعی", tab == 0, Modifier.weight(1f)) { tab = 0 }
-            MakerTab("📥", "دریافت آزمون", "فایل، کد یا اینترنت", tab == 1, Modifier.weight(1f)) { tab = 1 }
+            MakerTab("✍️", "ساخت آزمون", tab == 0, Modifier.weight(1f)) { tab = 0 }
+            MakerTab("📥", "دریافت آزمون", tab == 1, Modifier.weight(1f)) { tab = 1 }
         }
         Spacer(Modifier.height(6.dp))
 
         if (tab == 0) {
-            SectionLabel("ساخت دستی")
             CreateExamCard(
                 books = books,
                 onBooksChange = onBooksChange,
@@ -226,16 +225,13 @@ fun ImportScreen(
                 onCreate = onCreate
             )
 
-            SectionLabel("ساخت با هوش مصنوعی از PDF")
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionCard("📖", "متن کتاب", "صفحه‌های کتاب را از کتابخانه بفرستید", onOpenLibrary)
-                ActionCard("📝", "سوال و پاسخ در PDF", "برگهٔ آزمونِ آماده؛ پاسخ در خودش مشخص است", { onOpenPdfMaker(0) })
-                ActionCard("✍️", "سوال تایپی + پاسخ دست‌نویس", "پاسخ از دست‌نویس یا هوش مصنوعی", { onOpenPdfMaker(1) })
-                var stepsOpen by rememberSaveable { mutableStateOf(false) }
-                TextButton(onClick = { stepsOpen = !stepsOpen }) {
-                    Text(if (stepsOpen) "▲ بستن مراحل کار" else "▼ مراحل کار چطور است؟", fontSize = 13.sp)
+            Spacer(Modifier.height(10.dp))
+            FoldCard(icon = "🤖", title = "ساخت با هوش مصنوعی از PDF") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ActionCard("📖", "متن کتاب", onClick = onOpenLibrary)
+                    ActionCard("📝", "سوال و پاسخ در PDF", onClick = { onOpenPdfMaker(0) })
+                    ActionCard("✍️", "سوال تایپی + پاسخ دست‌نویس", onClick = { onOpenPdfMaker(1) })
                 }
-                if (stepsOpen) AiFlowGuide()
             }
             Spacer(Modifier.height(16.dp))
         } else {
@@ -245,15 +241,8 @@ fun ImportScreen(
         FoldCard(
             icon = "📁",
             title = "فایل آزمون (JSON)",
-            desc = "فایلی که معلم یا دوستتان فرستاده است",
-            startOpen = true,
             container = waysColor
         ) {
-            Text(
-                "فایل آزمون را از حافظهٔ گوشی انتخاب کنید؛ پیش از ذخیره، نام و سالم بودن آن نشان داده می‌شود.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 20.sp
-            )
-            Spacer(Modifier.height(10.dp))
             Button(
                 onClick = { filePicker.launch(arrayOf("*/*")) },
                 enabled = !busy,
@@ -267,7 +256,6 @@ fun ImportScreen(
             FoldCard(
                 icon = "🔢",
                 title = "کد آزمون",
-                desc = "کد کوتاهی که برایتان فرستاده‌اند",
                 container = waysColor
             ) {
                 OutlinedTextField(
@@ -301,11 +289,10 @@ fun ImportScreen(
 
 /** یکی از دو انتخابِ بزرگِ بالای صفحهٔ آزمون‌ساز */
 @Composable
-private fun MakerTab(icon: String, title: String, desc: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun MakerTab(icon: String, title: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = MaterialTheme.shapes.medium
     val bg = if (selected) GreenPrimary else MaterialTheme.colorScheme.surface
     val fg = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
-    val sub = if (selected) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
     Card(
         modifier = modifier.clip(shape).clickable(onClick = onClick),
         shape = shape,
@@ -315,7 +302,6 @@ private fun MakerTab(icon: String, title: String, desc: String, selected: Boolea
         Column(modifier = Modifier.padding(12.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(icon, fontSize = 26.sp)
             Text(title, color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(desc, color = sub, fontSize = 12.sp, maxLines = 1)
         }
     }
 }
@@ -347,8 +333,6 @@ private fun CreateExamCard(
     FoldCard(
         icon = "✍️",
         title = "آزمون و مرور درس",
-        desc = "کتاب را انتخاب کنید (انتخاب فصل اختیاری است)؛ آزمون یا مرور درس بسازید",
-        startOpen = true,
         highlight = true
     ) {
         NamePicker(
@@ -388,16 +372,12 @@ private fun CreateExamCard(
             )
         }
         Spacer(Modifier.height(12.dp))
-        if (curBook.isEmpty()) {
-            Text("اول کتاب را انتخاب کنید (یا تازه بسازید). انتخاب فصل اختیاری است.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-        } else {
+        if (curBook.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (curChapter.isNotEmpty()) ActionCard(
                     "📚",
-                    "مرور درس (خلاصهٔ نکته‌ها)",
-                    if (reviewCount > 0) "${reviewCount.toString().map { if (it in '0'..'9') ('۰' + (it - '0')) else it }.joinToString("")} مرور درس در این فصل ذخیره شده؛ مورد تازه اضافه کنید"
-                    else "نکته‌های مهم فصل را برای مرور بگذارید (یک یا چند مورد)",
-                    { reviewOpen = !reviewOpen }
+                    "مرور درس",
+                    onClick = { reviewOpen = !reviewOpen }
                 )
                 if (reviewOpen && curChapter.isNotEmpty()) {
                     Card(
@@ -417,7 +397,7 @@ private fun CreateExamCard(
                                     reviewOpen = false
                                     Toast.makeText(
                                         context,
-                                        "مرور درس ذخیره شد؛ می‌توانید مرور درس دیگری هم اضافه کنید",
+                                        "ذخیره شد",
                                         Toast.LENGTH_LONG
                                     ).show()
                                 },
@@ -426,9 +406,9 @@ private fun CreateExamCard(
                         }
                     }
                 }
-                ActionCard("📝", "سوال‌ها و پاسخ‌ها یکجا", "سوال‌ها، پاسخ‌ها و تحلیل را بچسبانید", { onCreate(0, curBook, curChapter) })
-                ActionCard("☑️", "آزمون تستی (گزینه‌به‌گزینه)", "سوال با چهار گزینه و گزینهٔ درست", { onCreate(1, curBook, curChapter) })
-                ActionCard("📎", "آزمون از PDF یا عکس", "سوال‌ها را از فایل بگیرید", { onCreate(2, curBook, curChapter) })
+                ActionCard("📝", "سوال‌ها و پاسخ‌ها یکجا", onClick = { onCreate(0, curBook, curChapter) })
+                ActionCard("☑️", "آزمون تستی", onClick = { onCreate(1, curBook, curChapter) })
+                ActionCard("📎", "آزمون از PDF یا عکس", onClick = { onCreate(2, curBook, curChapter) })
             }
         }
     }
@@ -506,16 +486,8 @@ private fun SearchCard(enabled: Boolean, onClick: () -> Unit, container: Color) 
     FoldCard(
         icon = "🔎",
         title = "جست‌وجو در اینترنت",
-        desc = "PDF آزمون را پیدا و دریافت کنید",
         container = container
     ) {
-        Text(
-            "فقط این راه اینترنت می‌خواهد.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 13.sp,
-            lineHeight = 19.sp
-        )
-        Spacer(Modifier.height(10.dp))
         OutlinedButton(
             onClick = onClick,
             enabled = enabled,

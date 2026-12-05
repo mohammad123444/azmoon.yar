@@ -87,7 +87,7 @@ fun StudentChapterScreen(book: Book, chapter: String, onSelect: (Exam) -> Unit, 
                 androidx.compose.ui.platform.LocalContext.current, book.name, chapter
             )
             if (exams.isEmpty() && !hasReview) {
-                Text("این فصل هنوز آزمونی ندارد.", color = MaterialTheme.colorScheme.outline)
+                Text("آزمونی نیست", color = MaterialTheme.colorScheme.outline)
             }
             if (textExams.size >= 2) {
                 TextButton(onClick = {

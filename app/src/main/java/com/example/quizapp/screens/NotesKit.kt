@@ -174,15 +174,9 @@ fun NotesCard(bookName: String, chapter: String, editable: Boolean) {
         reviews = NotesStore.reviews(context, bookName, chapter)
     }
 
-    val total = reviews.sumOf { r -> NotesStore.parse(r.text).count { !it.heading } }
     FoldCard(
         icon = "📚",
-        title = "مرور درس",
-        desc = when {
-            reviews.isEmpty() -> "خلاصهٔ نکته‌های مهم این فصل را اینجا بگذارید"
-            reviews.size == 1 -> "${faNum(total)} نکته برای مرور"
-            else -> "${faNum(reviews.size)} مرور درس · ${faNum(total)} نکته"
-        }
+        title = "مرور درس"
     ) {
         if (editable && reviews.isEmpty()) {
             ReviewEditor(

@@ -262,9 +262,7 @@ fun ExamEditorScreen(
             if (chapter.isBlank()) "کتاب: $bookName" else "کتاب: $bookName — فصل: $chapter",
             color = MaterialTheme.colorScheme.outline
         )
-        TitleText(
-            title = if (originalKey == null) "افزودن آزمون" else "ویرایش آزمون"
-        )
+        HeaderTitleEffect(if (originalKey == null) "افزودن آزمون" else "ویرایش آزمون")
         Spacer(Modifier.height(10.dp))
 
         // دکمه‌های دریافت: تا وقتی کادرشان خالی است سبز؛ پر که شد به رنگ پس‌زمینه برمی‌گردند
@@ -351,7 +349,7 @@ fun ExamEditorScreen(
                         Text("و ${dupHits.size - 3} مورد دیگر", fontSize = 12.sp, color = warnTone.content)
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text("فقط هشدار است؛ اگر عمدی است ذخیره کنید.", fontSize = 11.sp, color = warnTone.content)
+                    
                 }
             }
         }
@@ -400,10 +398,6 @@ fun ExamEditorScreen(
                 }
             }
         }
-        if (originalKey == null && questionsText.isBlank() && answersText.isBlank()) {
-            Spacer(Modifier.height(8.dp))
-            EditorCard("راهنما: ساخت آزمون با هوش مصنوعی") { AiFlowGuide(current = 4) }
-        }
         Spacer(Modifier.height(12.dp))
 
         EditorCard("سوال، پاسخ و پاسخ تحلیلی") {
@@ -431,7 +425,7 @@ fun ExamEditorScreen(
                 value = analysisText,
                 onValueChange = { analysisText = it },
                 label = { Text("پاسخ‌های تحلیلی (اختیاری)") },
-                supportingText = { Text("هر تحلیل با شمارهٔ سوالش شروع شود.") },
+                
                 minLines = 4,
                 maxLines = 12,
                 shape = MaterialTheme.shapes.medium,
@@ -444,7 +438,7 @@ fun ExamEditorScreen(
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it; titleEdited = true },
-                label = { Text("نام آزمون (خودکار؛ هر چه خواستید بنویسید)") },
+                label = { Text("نام آزمون") },
                 singleLine = true,
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth()

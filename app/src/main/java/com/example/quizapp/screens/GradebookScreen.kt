@@ -161,7 +161,7 @@ fun GradebookScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit) {
             ) { Text("افزودن", fontSize = 14.sp) }
         }
         if (tab == 1) {
-            TextButton(onClick = { bulkOpen = true }) { Text("📋 افزودن چند نام یکجا (هر نام در یک خط)", fontSize = 13.sp) }
+            TextButton(onClick = { bulkOpen = true }) { Text("📋 افزودن چند نام یکجا", fontSize = 13.sp) }
         }
         Spacer(Modifier.height(8.dp))
 
@@ -174,6 +174,7 @@ fun GradebookScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit) {
                     icon = "📘",
                     title = s.name,
                     subtitle = "${faInt(s.exams.size)} آزمون" + (if (classAvg != null) " · میانگین کلاس ${GradeFmt.score(classAvg)}" else ""),
+                    showSubtitle = true,
                     onClick = { onOpenSubject(s.id) },
                     trailing = {
                         RowMenu(
@@ -194,6 +195,7 @@ fun GradebookScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit) {
                     icon = "🧑‍🎓",
                     title = st.name,
                     subtitle = if (ov != null) "میانگین همهٔ درس‌ها: ${GradeFmt.score(ov)}" else "نمره‌ای ثبت نشده",
+                    showSubtitle = true,
                     onClick = { renameStudent = st; renameText = st.name },
                     trailing = {
                         RowMenu(
@@ -356,15 +358,10 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
         Spacer(Modifier.height(10.dp))
 
         if (data.students.isEmpty()) {
-            EmptyHint("🧑‍🎓", "اول در «دفتر نمرات ← دانش‌آموزان» نام دانش‌آموزان را بنویسید.")
+            EmptyHint("🧑‍🎓", "دانش‌آموزی نیست")
         } else if (exams.isEmpty()) {
             EmptyHint("📝", "هنوز آزمونی ثبت نشده.\nبا «➕ آزمون» تاریخ آزمون را بنویسید و نمره‌ها را وارد کنید.")
         } else {
-            Text(
-                "روی تاریخ هر ستون بزنید تا نمرهٔ همه را یکجا بنویسید؛ روی هر نمره بزنید تا همان یکی را عوض کنید.",
-                color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp
-            )
-            Spacer(Modifier.height(8.dp))
 
             // ردیف عنوان ستون‌ها: تاریخ (بالا)، بالاترین و پایین‌ترین نمره
             Row(verticalAlignment = Alignment.Top) {
@@ -422,11 +419,6 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
                     exams.forEach { e -> BodyCell(GradeFmt.score(GradeStore.examAverage(e)), EXAM_W, bold = true) }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "همهٔ نمره‌ها روی مبنای ۲۰ نگه داشته می‌شوند (مثلاً ۴ از ۵ ← ۱۶ از ۲۰). میانگین = میانگینِ همان نمره‌هاست. آزمونی که نمره ندارد حساب نمی‌شود.",
-                color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp
-            )
         }
     }
 
@@ -503,7 +495,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
             title = { Text("نمره‌ها — ${GradeFmt.showDate(e.date)}" + if (e.title.isNotBlank()) " ${e.title}" else "") },
             text = {
                 Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    Text("نمره از ${GradeFmt.score(e.max)}" + (if (e.max != 20.0) " (خودکار به مبنای ۲۰ برده می‌شود)" else "") + "؛ اگر دانش‌آموزی غایب بود خالی بگذارید.", color = Color.Gray, fontSize = 12.sp)
+                    Text("نمره از ${GradeFmt.score(e.max)}", color = Color.Gray, fontSize = 12.sp)
                     Spacer(Modifier.height(6.dp))
                     data.students.forEach { st ->
                         val v = texts[st.id].orEmpty()
@@ -717,7 +709,7 @@ private fun GradePdfDialog(data: GradeData, onlySubjectId: String?, onDismiss: (
                         }
                     }
                 } else {
-                    Text("جدول این درس (نمره‌ها روی مبنای ۲۰، با میانگین) به PDF تبدیل می‌شود.", fontSize = 14.sp)
+                    Text("جدول این درس", fontSize = 14.sp)
                 }
                 if (busy) Text("در حال ساخت PDF...", color = GreenDark, fontSize = 13.sp)
             }

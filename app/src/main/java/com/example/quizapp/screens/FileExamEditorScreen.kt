@@ -212,7 +212,7 @@ fun FileExamEditorScreen(
                 value = analysisText,
                 onValueChange = { analysisText = it },
                 label = { Text("پاسخ‌های تحلیلی (اختیاری)") },
-                supportingText = { Text("با شمارهٔ سوال شروع شود؛ لازم نیست برای همه بنویسید.") },
+                
                 minLines = 3,
                 maxLines = 10,
                 modifier = Modifier.fillMaxWidth()

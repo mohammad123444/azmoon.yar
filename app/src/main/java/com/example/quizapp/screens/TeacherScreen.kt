@@ -61,9 +61,7 @@ fun TeacherScreen(
             .padding(16.dp)
     ) {
         ManageHeader(
-            icon = "🗂️",
             title = "مدیریت",
-            subtitle = "${books.size} کتاب · ${books.sumOf { it.exams.size }} آزمون",
             action = { if (!addOpen) HeaderActionButton("افزودن کتاب") { addOpen = true } }
         )
         if (addOpen) {
@@ -87,7 +85,7 @@ fun TeacherScreen(
 
         SectionLabel("کتاب‌های شما", books.size)
         if (books.isEmpty()) {
-            EmptyHint("📚", "هنوز کتابی نساخته‌اید.\nبا «افزودن کتاب» شروع کنید.")
+            EmptyHint("📚", "کتابی نیست")
         }
         books.forEach { book ->
             val chapterCount = book.allChapters.size

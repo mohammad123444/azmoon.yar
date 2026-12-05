@@ -79,6 +79,8 @@ import com.example.quizapp.screens.TeacherBookScreen
 import com.example.quizapp.screens.TeacherChapterScreen
 import com.example.quizapp.screens.LibraryBookScreen
 import com.example.quizapp.screens.LibraryScreen
+import com.example.quizapp.screens.LocalSetHeaderTitle
+import com.example.quizapp.screens.ManageTabs
 import com.example.quizapp.screens.OnlineExamScreen
 import com.example.quizapp.screens.PdfSearchScreen
 import com.example.quizapp.screens.PdfSearchState
@@ -283,7 +285,7 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
 )
 
 @Composable
-private fun AppHeader(onHome: () -> Unit, onSettings: () -> Unit) {
+private fun AppHeader(title: String, onHome: () -> Unit, onSettings: () -> Unit) {
     // نام برنامه در یک گوشه؛ دکمهٔ «خانه» و «تنظیمات» کنار هم در گوشهٔ مقابل (در همهٔ صفحه‌ها)
     Row(
         modifier = Modifier
@@ -299,8 +301,10 @@ private fun AppHeader(onHome: () -> Unit, onSettings: () -> Unit) {
         )
         Spacer(Modifier.width(10.dp))
         Text(
-            "آزمون‌یار",
+            title,
             style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
         Box(
@@ -324,23 +328,21 @@ private fun AppHeader(onHome: () -> Unit, onSettings: () -> Unit) {
     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
 }
 
-/** پنج تب پایین صفحه (از راست): کتابخانه، معلم، آزمون‌ها، دریافت آزمون، مدیریت. تنظیمات با ⚙️ بالای صفحه است. */
+/** چهار تب پایین صفحه (از راست): معلم، آزمون‌ها، آزمون‌ساز، مدیریت (کتابخانه و کتاب‌ها داخل مدیریت‌اند). تنظیمات با ⚙️ بالای صفحه است. */
 @Composable
 private fun BottomTabs(screen: Screen, onGo: (Screen) -> Unit) {
     NavigationBar(windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp)) {
         val tabs = listOf(
-            Triple("📚", "کتابخانه", Screen.Library as Screen),
             Triple("👩‍🏫", "معلم", Screen.TeacherHub as Screen),
             Triple("🎓", "آزمون‌ها", Screen.Home as Screen),
             Triple("📥", "آزمون‌ساز", Screen.Import() as Screen),
-            Triple("🗂️", "مدیریت", Screen.Teacher as Screen)
+            Triple("🗂️", "مدیریت", Screen.Library as Screen)
         )
         tabs.forEach { (icon, label, target) ->
             val selected = when (target) {
                 is Screen.Home -> screen is Screen.Home
-                is Screen.Teacher -> screen is Screen.Teacher
                 is Screen.TeacherHub -> screen is Screen.TeacherHub
-                is Screen.Library -> screen is Screen.Library
+                is Screen.Library -> screen is Screen.Library || screen is Screen.Teacher
                 else -> screen is Screen.Import
             }
             NavigationBarItem(
@@ -352,6 +354,19 @@ private fun BottomTabs(screen: Screen, onGo: (Screen) -> Unit) {
             )
         }
     }
+}
+
+/** عنوان پیش‌فرض نوار بالا برای صفحه‌هایی که خودشان عنوان نمی‌گذارند */
+private fun defaultHeaderTitle(s: Screen): String = when (s) {
+    is Screen.Home -> "آزمون‌ها"
+    is Screen.Settings -> "تنظیمات"
+    is Screen.Import -> "آزمون‌ساز"
+    is Screen.Teacher, is Screen.Library -> "مدیریت"
+    is Screen.TeacherHub -> "معلم"
+    is Screen.LibraryBook -> s.title
+    is Screen.Search -> "جست‌وجو"
+    is Screen.FileExamEditor -> "آزمون از فایل"
+    else -> "آزمون‌یار"
 }
 
 @Composable
@@ -390,6 +405,8 @@ fun AppRoot(
     var onlineParent by remember { mutableStateOf<Screen>(Screen.Import()) }
     // سال تحصیلی انتخاب‌شده در کتابخانه؛ هر بار که تب کتابخانه زده می‌شود دوباره پرسیده می‌شود
     var libraryYear by rememberSaveable { mutableStateOf<String?>(null) }
+    // عنوان نوار بالا: صفحه‌ها با HeaderTitleEffect عنوان خودشان را جای «آزمون‌یار» می‌گذارند
+    var headerTitle by remember { mutableStateOf<String?>(null) }
 
     fun updateBooks(newBooks: List<Book>) {
         ExamStore.save(context, newBooks)
@@ -565,9 +582,11 @@ fun AppRoot(
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        CompositionLocalProvider(LocalSetHeaderTitle provides { t: String? -> headerTitle = t }) {
         Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
             // دکمهٔ «خانه» کنار «تنظیمات» در همهٔ صفحه‌هاست تا بدون چند بار «برگشت» به صفحهٔ اول برگردیم
             if (screen !is Screen.Sealed) AppHeader(
+                title = headerTitle ?: defaultHeaderTitle(screen),
                 onHome = {
                     // تحت هر شرایطی (جستجو، پیش‌نمایش، در حال دانلود/ذخیره، کیبورد باز) به صفحهٔ اصلی همان منو برمی‌گردد
                     val root = tabRootOf(screen)
@@ -737,12 +756,17 @@ fun AppRoot(
                         },
                         onBack = { screen = Screen.Import() }
                     )
-                    is Screen.Library -> LibraryScreen(
-                        year = libraryYear,
-                        onYearChange = { libraryYear = it },
-                        onOpen = { id, title -> screen = Screen.LibraryBook(id, title) },
-                        search = librarySearch
-                    )
+                    is Screen.Library -> Column(modifier = Modifier.fillMaxSize()) {
+                        ManageTabs(selected = 0, onSelect = { if (it == 1) screen = Screen.Teacher })
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            LibraryScreen(
+                                year = libraryYear,
+                                onYearChange = { libraryYear = it },
+                                onOpen = { id, title -> screen = Screen.LibraryBook(id, title) },
+                                search = librarySearch
+                            )
+                        }
+                    }
                     is Screen.LibraryBook -> LibraryBookScreen(
                         id = s.id,
                         title = s.title,
@@ -762,11 +786,21 @@ fun AppRoot(
                         onSaved = { screen = Screen.Home },
                         onBack = { screen = onlineParent }
                     )
-                    is Screen.Teacher -> TeacherScreen(
-                        books = books,
-                        onBooksChange = { updateBooks(it) },
-                        onOpenBook = { screen = Screen.TeacherBook(it) }
-                    )
+                    is Screen.Teacher -> Column(modifier = Modifier.fillMaxSize()) {
+                        ManageTabs(selected = 1, onSelect = {
+                            if (it == 0) {
+                                libraryYear = null
+                                screen = Screen.Library
+                            }
+                        })
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            TeacherScreen(
+                                books = books,
+                                onBooksChange = { updateBooks(it) },
+                                onOpenBook = { screen = Screen.TeacherBook(it) }
+                            )
+                        }
+                    }
                     is Screen.TeacherBook -> TeacherBookScreen(
                         books = books,
                         bookName = s.bookName,
@@ -832,6 +866,7 @@ fun AppRoot(
                     screen = it
                 })
             }
+        }
         }
     }
 
