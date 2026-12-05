@@ -24,7 +24,8 @@ object OptionParser {
     private val labels = listOf(
         listOf("الف", "ب", "ج", "د", "ه", "و"),
         listOf("A", "B", "C", "D", "E", "F"),
-        listOf("1", "2", "3", "4", "5", "6")
+        listOf("1", "2", "3", "4", "5", "6"),
+        listOf("الف", "ب", "پ", "ت", "ث", "ج")   // برچسب «الف ب پ ت» که در بعضی آزمون‌ها هست
     )
 
     private fun normalizeDigits(s: String): String {
@@ -91,11 +92,11 @@ object OptionParser {
     }
 
     private val answerLabel = Regex(
-        "^\\s*(?:گزینه\\s*)?(?:\\(\\s*)?(الف|ب|ج|د|ه|و|[A-Fa-f]|[1-6])\\s*(?:[).:\\-–]|$)"
+        "^\\s*(?:گزینه\\s*)?(?:\\(\\s*)?(الف|ب|ج|د|پ|ت|ث|ه|و|[A-Fa-f]|[1-6])\\s*(?:[).:\\-–]|$)"
     )
 
     private fun labelIndex(l: String): Int = when (l) {
-        "الف" -> 0; "ب" -> 1; "ج" -> 2; "د" -> 3; "ه" -> 4; "و" -> 5
+        "الف" -> 0; "ب" -> 1; "ج" -> 2; "پ" -> 2; "د" -> 3; "ت" -> 3; "ه" -> 4; "ث" -> 4; "و" -> 5
         else -> if (l[0].isDigit()) l[0] - '1' else l.uppercase()[0] - 'A'
     }
 
