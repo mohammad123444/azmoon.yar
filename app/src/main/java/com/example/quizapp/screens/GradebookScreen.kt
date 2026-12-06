@@ -165,10 +165,15 @@ private fun ClassListPane(onBack: () -> Unit, onOpen: (String) -> Unit) {
         }, onDismiss = { editFor = null })
     }
     deleteFor?.let { c ->
+        val undo = LocalUndo.current
         ConfirmDeleteDialog(
             title = "آیا مطمئن هستید؟",
-            message = "«${c.title()}» با ${faInt(c.data.students.size)} دانش‌آموز و همهٔ نمره‌هایش پاک می‌شود.",
-            onConfirm = { GradeStore.deleteClass(context, c.id); tick++; deleteFor = null },
+            message = "«${c.title()}» با ${faInt(c.data.students.size)} دانش‌آموز و همهٔ نمره‌هایش پاک می‌شود. چند ثانیه فرصت دارید برش گردانید.",
+            onConfirm = {
+                val snap = GradeStore.exportRaw(context)
+                undo.offer("«${c.title()}» پاک شد") { GradeStore.importRaw(context, snap); tick++ }
+                GradeStore.deleteClass(context, c.id); tick++; deleteFor = null
+            },
             onDismiss = { deleteFor = null }
         )
     }

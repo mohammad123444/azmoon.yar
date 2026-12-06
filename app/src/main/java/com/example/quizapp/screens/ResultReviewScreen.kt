@@ -499,13 +499,15 @@ private fun ReviewBody(
         )
     }
     if (confirmDelete) {
+        val undo = LocalUndo.current
         ConfirmDeleteDialog(
             title = "آیا مطمئن هستید؟",
-            message = "نتیجهٔ «${r.studentName}» حذف می‌شود و قابل بازگشت نیست." +
+            message = "نتیجهٔ «${r.studentName}» حذف می‌شود. چند ثانیه فرصت دارید برش گردانید." +
                 (if (oldRef != null) " نمره‌ای که در دفتر ثبت شده دست‌نخورده می‌ماند." else ""),
             onConfirm = {
                 confirmDelete = false
                 val next = nextPendingId(context, books, r.id)
+                undo.offer("نتیجهٔ «${r.studentName}» حذف شد") { ResultStore.restore(context, stored) }
                 ResultStore.remove(context, r.id)
                 onNext(next)
             },

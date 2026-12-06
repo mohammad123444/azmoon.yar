@@ -14,6 +14,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -23,6 +25,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.quizapp.Book
 import com.example.quizapp.ExamStore
+import com.example.quizapp.SafetyCopy
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val RestoreRed = com.example.quizapp.ui.theme.Danger
 
@@ -51,18 +57,33 @@ fun RestoreBackupDialog(
     val currentExams = books.sumOf { it.exams.size }
     val conflicts = countRestoreConflicts(books, restoring)
 
-    fun doMerge() {
-        onBooksChange(ExamStore.merge(books, restoring))
-        com.example.quizapp.ExamPackage.applyPendingExtras(context)
-        onDismiss()
-        Toast.makeText(context, "پشتیبان ادغام شد", Toast.LENGTH_SHORT).show()
+    val scope = rememberCoroutineScope()
+    var working by remember { mutableStateOf(false) }
+
+    /** قبل از هر تغییر، نسخهٔ ایمنیِ داده‌های فعلی ساخته می‌شود (برای «برگرداندن به پیش از بازیابی» در تنظیمات) */
+    fun safeApply(done: String, apply: () -> Unit) {
+        if (working) return
+        working = true
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { SafetyCopy.create(context, books) }
+            if (!ok && books.isNotEmpty()) {
+                working = false
+                Toast.makeText(context, "نسخهٔ ایمنی ساخته نشد (شاید فضای گوشی کم است)؛ بازیابی انجام نشد و داده‌هایتان دست‌نخورده ماند", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            apply()
+            com.example.quizapp.ExamPackage.applyPendingExtras(context)
+            onDismiss()
+            Toast.makeText(context, done, Toast.LENGTH_LONG).show()
+        }
     }
 
-    fun doReplace() {
+    fun doMerge() = safeApply("پشتیبان ادغام شد. اشتباه بود؟ در تنظیمات «برگرداندن به پیش از بازیابی» را بزنید") {
+        onBooksChange(ExamStore.merge(books, restoring))
+    }
+
+    fun doReplace() = safeApply("پشتیبان بازیابی شد. اشتباه بود؟ در تنظیمات «برگرداندن به پیش از بازیابی» را بزنید") {
         onBooksChange(restoring)
-        com.example.quizapp.ExamPackage.applyPendingExtras(context)
-        onDismiss()
-        Toast.makeText(context, "پشتیبان بازیابی شد", Toast.LENGTH_SHORT).show()
     }
 
     if (stage == 1) {
@@ -83,7 +104,7 @@ fun RestoreBackupDialog(
             onDismissRequest = { stage = 0 },
             title = { Text("همه‌چیز پاک و عوض شود؟") },
             text = {
-                Text("همهٔ ${books.size} کتاب و $currentExams آزمونِ فعلی پاک می‌شود و فقط محتوای پشتیبان می‌ماند. این کار قابل بازگشت نیست.")
+                Text("همهٔ ${books.size} کتاب و $currentExams آزمونِ فعلی پاک می‌شود و فقط محتوای پشتیبان می‌ماند. اگر اشتباه بود، بعداً در تنظیمات می‌توانید به پیش از بازیابی برگردید.")
             },
             confirmButton = {
                 TextButton(

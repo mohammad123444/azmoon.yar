@@ -9,7 +9,7 @@ import org.json.JSONObject
 import java.util.zip.CRC32
 
 /**
- * ذخیرهٔ اصلی برنامه (SQLite، بدون وابستگی تازه).
+ * ذخیرهٔ اصلی برنامه (SQLite، بدون وابستگی تازه). تغییر ساختار فقط با افزودن مرحله به [steps] (بالای Helper).
  *
  * هر مجموعه (کتاب‌ها، کلاس‌ها، ارسال‌ها، نتیجه‌ها، وضعیت آزمون‌ها، اشتباهات) یک آرایهٔ JSON بود که با هر تغییر
  * کاملاً در SharedPreferences بازنویسی می‌شد. حالا هر عضو آرایه یک ردیف جدا دارد:
@@ -23,17 +23,59 @@ object DocDb {
     class Coll(val name: String, val legacyPrefs: String, val legacyKey: String, val idOf: (JSONObject) -> String)
 
     private const val DB_NAME = "azmoonyar.db"
-    private const val DB_VERSION = 1
     private val lock = Any()
 
-    private class Helper(context: Context) : SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
+    /**
+     * نسخهٔ ساختار دیتابیس و مهاجرت‌ها.
+     *
+     * قانون: وقتی ساختار عوض می‌شود (جدول یا ستون تازه، شاخص تازه، تبدیل دادهٔ قدیمی)، یک مرحلهٔ تازه به «انتهای» [steps]
+     * اضافه کنید. مرحله‌ای که منتشر شده هرگز ویرایش یا حذف نشود. نسخهٔ دیتابیس خودکار برابر تعداد مرحله‌ها + ۱ است.
+     *  - نصب تازه: [create] نسخهٔ ۱ را می‌سازد و بعد همهٔ مرحله‌ها اجرا می‌شود (یک منبع حقیقت برای هر دو راه).
+     *  - به‌روزرسانی: فقط مرحله‌های جدید اجرا می‌شود، داخل یک تراکنش (خطا = برگشت کامل). قبلش از فایل دیتابیس نسخهٔ
+     *    پشتیبانِ `.pre-upgrade.bak` کنار آن ساخته می‌شود.
+     *  - هر مرحله باید با کد نسخهٔ قبلی برنامه هم سازگار بماند (فقط افزودنی)، چون نصب نسخهٔ قدیمی‌تر دیتابیس را خراب نمی‌کند؛
+     *    برگشت به نسخهٔ قدیمی‌تر برنامه بدون خطا باز می‌شود.
+     * نمونه:
+     *   { db -> db.execSQL("ALTER TABLE docs ADD COLUMN upd INTEGER NOT NULL DEFAULT 0") },
+     */
+    internal val steps: List<(SQLiteDatabase) -> Unit> = listOf()
+
+    /** نسخهٔ فعلیِ ساختار */
+    internal val schemaVersion: Int get() = steps.size + 1
+
+    /** ساختار نسخهٔ ۱ (هرگز تغییر نمی‌کند؛ تغییرها فقط در [steps]) */
+    private fun create(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE docs(coll TEXT NOT NULL, id TEXT NOT NULL, ord INTEGER NOT NULL, h TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(coll, id))")
+        db.execSQL("CREATE INDEX docs_ord ON docs(coll, ord)")
+        db.execSQL("CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT NOT NULL)")
+    }
+
+    /** مرحله‌های «from → to» را به ترتیب اجرا می‌کند (نسخه‌ها از ۱ شروع می‌شوند) */
+    internal fun migrate(db: SQLiteDatabase, from: Int, to: Int, list: List<(SQLiteDatabase) -> Unit> = steps) {
+        var v = from
+        while (v < to) {
+            list[v - 1](db) // مرحلهٔ v: نسخهٔ v → v+1
+            v++
+        }
+    }
+
+    private class Helper(context: Context) : SQLiteOpenHelper(context.applicationContext, DB_NAME, null, schemaVersion) {
         override fun onCreate(db: SQLiteDatabase) {
-            db.execSQL("CREATE TABLE docs(coll TEXT NOT NULL, id TEXT NOT NULL, ord INTEGER NOT NULL, h TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(coll, id))")
-            db.execSQL("CREATE INDEX docs_ord ON docs(coll, ord)")
-            db.execSQL("CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT NOT NULL)")
+            create(db)
+            migrate(db, 1, schemaVersion)
         }
 
-        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { /* نسخهٔ ۱ است؛ هنوز تغییری نیست */ }
+        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+            // نسخهٔ پشتیبان فایل؛ ناموفق بودنش مانع مهاجرت نمی‌شود
+            try {
+                val f = java.io.File(db.path)
+                f.copyTo(java.io.File(f.path + ".pre-upgrade.bak"), overwrite = true)
+            } catch (e: Exception) { /* نادیده گرفته می‌شود */ }
+            migrate(db, oldVersion, newVersion)
+        }
+
+        // نصبِ نسخهٔ قدیمی‌تر برنامه: بدون خطا باز می‌شود (مرحله‌ها فقط افزودنی‌اند)
+        override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { }
     }
 
     @Volatile private var helper: Helper? = null

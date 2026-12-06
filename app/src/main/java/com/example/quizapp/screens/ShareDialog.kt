@@ -62,6 +62,9 @@ fun copyToClipboard(context: Context, text: String) {
     cm.setPrimaryClip(ClipData.newPlainText("exam", text))
 }
 
+/** شناسهٔ ویژهٔ «همهٔ کلاس‌ها» در انتخابِ فهرست نام دانش‌آموزان */
+private const val ROSTER_ALL_CLASSES = "*all-classes*"
+
 private fun safeFileName(title: String): String =
     title.replace(Regex("[\\\\/:*?\"<>|\\s]+"), "_").trim('_').ifEmpty { "azmoon-exam" }
 
@@ -249,10 +252,23 @@ fun ShareExamDialog(
     // فهرست نام دانش‌آموزان کلاس: دانش‌آموز نامش را از فهرست انتخاب می‌کند (نه تایپ)، تا نام ناقص یا با فاصلهٔ اضافه ثبت نشود
     val allClasses = remember { GradeStore.classes(context) }
     var rosterOn by remember { mutableStateOf(true) }
-    var rosterClassId by remember { mutableStateOf(GradeStore.activeId(context)) }
-    val rosterClass = allClasses.firstOrNull { it.id == rosterClassId } ?: allClasses.first()
-    val rosterPairs = remember(rosterClass) {
-        rosterClass.data.students.map { it.name.trim() to it.id }.filter { it.first.isNotEmpty() }
+    // کلاس پیش‌فرض: کلاسِ فعالِ دفتر؛ اگر دانش‌آموزی ندارد، اولین کلاسی که دانش‌آموز دارد
+    var rosterClassId by remember {
+        val active = GradeStore.activeId(context)
+        val activeHas = allClasses.firstOrNull { it.id == active }?.data?.students?.any { it.name.isNotBlank() } == true
+        mutableStateOf(
+            if (activeHas) active
+            else allClasses.firstOrNull { c -> c.data.students.any { it.name.isNotBlank() } }?.id ?: active
+        )
+    }
+    // «همهٔ کلاس‌ها»: نام دانش‌آموزانِ همهٔ کلاس‌های دفتر نمرات در فهرست می‌آید (برای دانش‌آموزی که در کلاس دیگری ثبت شده)
+    val rosterAll = rosterClassId == ROSTER_ALL_CLASSES
+    val rosterClass = allClasses.firstOrNull { it.id == rosterClassId }
+        ?: allClasses.firstOrNull { it.id == GradeStore.activeId(context) }
+        ?: allClasses.first()
+    val rosterPairs = remember(rosterClassId) {
+        (if (rosterAll) allClasses.flatMap { it.data.students } else rosterClass.data.students)
+            .map { it.name.trim() to it.id }.filter { it.first.isNotEmpty() }
             .distinctBy { it.first }.sortedWith { a, b -> PersianSort.compare(a.first, b.first) }
     }
     val rosterNames = rosterPairs.map { it.first }
@@ -451,9 +467,22 @@ fun ShareExamDialog(
                             modifier = Modifier.fillMaxWidth().clickable { rosterClassId = c.id },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            androidx.compose.material3.RadioButton(selected = c.id == rosterClass.id, onClick = { rosterClassId = c.id })
+                            androidx.compose.material3.RadioButton(selected = c.id == rosterClassId, onClick = { rosterClassId = c.id })
                             Text(
                                 SentLogic.classLabel(c) + " (" + GradeFmt.fa(cnt.toString()) + " نفر)",
+                                fontSize = 13.sp, modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    if (allClasses.size > 1) {
+                        val allCnt = allClasses.flatMap { c -> c.data.students.map { it.name.trim() } }.filter { it.isNotEmpty() }.distinct().size
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { rosterClassId = ROSTER_ALL_CLASSES },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            androidx.compose.material3.RadioButton(selected = rosterAll, onClick = { rosterClassId = ROSTER_ALL_CLASSES })
+                            Text(
+                                "همهٔ کلاس‌ها (" + GradeFmt.fa(allCnt.toString()) + " نفر)",
                                 fontSize = 13.sp, modifier = Modifier.weight(1f)
                             )
                         }
@@ -464,7 +493,7 @@ fun ShareExamDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(checked = rosterOn, onCheckedChange = { rosterOn = it })
-                            Text("دانش‌آموز نامش را از فهرست همین کلاس انتخاب کند (${rosterNames.size} نفر)؛ نام‌ها داخل فایل می‌رود", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            Text("دانش‌آموز نامش را از فهرست " + (if (rosterAll) "همهٔ کلاس‌ها" else "همین کلاس") + " انتخاب کند (${rosterNames.size} نفر)؛ نام‌ها داخل فایل می‌رود", fontSize = 13.sp, modifier = Modifier.weight(1f))
                         }
                     } else {
                         Text("این کلاس هنوز دانش‌آموزی ندارد؛ در «دفتر نمرات» اضافه کنید یا کلاس دیگری را انتخاب کنید. تا آن موقع دانش‌آموز نامش را تایپ می‌کند.", fontSize = 12.sp, color = Color.Red, lineHeight = 18.sp)

@@ -49,6 +49,39 @@ fun main(args: Array<String>) {
     check("old backup without results", BackupSections.importAll(dst, "{\"wrong\":\"[]\"}") == 0)
     check("garbage extras", BackupSections.importAll(dst, "###") == BackupSections.sections.size)
 
+    // ۳) نسخهٔ ایمنی: ساخت، تازه‌ترین، نگه‌داشتن فقط دو نسخه، و خوانده‌شدن دوباره
+    val sc = TestCtx(tmpDir("t26c"))
+    val bk = listOf(Book("کتاب", listOf(a), listOf("فصل ۱")))
+    check("no safety copy yet", SafetyCopy.latest(sc) == null)
+    check("safety 1", SafetyCopy.create(sc, bk, 1000L))
+    check("safety 2", SafetyCopy.create(sc, bk, 2000L))
+    check("safety 3", SafetyCopy.create(sc, bk, 3000L))
+    check("latest is newest", SafetyCopy.latest(sc)?.let { SafetyCopy.time(it) } == 3000L)
+    check("only two kept", File(sc.filesDir, "before-restore").listFiles()!!.count { it.name.endsWith(".zip") } == 2)
+    val back = SafetyCopy.latest(sc)!!.inputStream().use { ExamPackage.readBackup(sc, it) }
+    check("safety readable", back != null && back[0].exams.size == 1)
+
+    // ۴) برگرداندنِ نتیجهٔ حذف‌شده با نمره
+    val rc = TestCtx(tmpDir("t26d"))
+    ResultStore.add(rc, res(a, "علی", 1000L, true))
+    val rid = ResultStore.loadAll(rc)[0].result.id
+    ResultStore.setScore(rc, rid, 15.0)
+    val kept = ResultStore.get(rc, rid)!!
+    ResultStore.remove(rc, rid)
+    check("removed", ResultStore.loadAll(rc).isEmpty())
+    ResultStore.restore(rc, kept)
+    ResultStore.restore(rc, kept)
+    check("restored once with score", ResultStore.loadAll(rc).size == 1 && ResultStore.get(rc, rid)?.scoreOverride == 15.0)
+
+    // ۵) متن روزهای پشتیبان
+    val day = 24L * 3600 * 1000
+    val now = 100 * day
+    check("never", BackupTarget.daysSince(0L, now) == null && BackupTarget.agoText(0L, now) == "هرگز" && BackupTarget.isStale(0L, now))
+    check("today", BackupTarget.agoText(now - 3600_000L, now) == "امروز" && !BackupTarget.isStale(now - 3600_000L, now))
+    check("yesterday", BackupTarget.agoText(now - day - 1000L, now) == "دیروز")
+    check("5 days fa", BackupTarget.agoText(now - 5 * day, now) == "۵ روز پیش")
+    check("stale at 14", !BackupTarget.isStale(now - 13 * day, now) && BackupTarget.isStale(now - 14 * day, now))
+
     println("passed=$passes failed=$failures")
     if (failures > 0) System.exit(1)
 }

@@ -77,8 +77,10 @@ fun HomeScreen(
                 colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
             ) {
                 Row(modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val lastB = com.example.quizapp.BackupTarget.lastTime(homeContext)
                     Text(
-                        "💾 پشتیبان‌گیری یادتان نرود",
+                        if (lastB <= 0L) "💾 هنوز پشتیبان نگرفته‌اید"
+                        else "💾 آخرین پشتیبان ${com.example.quizapp.BackupTarget.agoText(lastB)} بود؛ پشتیبان تازه بگیرید",
                         fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = onGoSettings) { Text("پشتیبان‌گیری", fontSize = 13.sp, fontWeight = FontWeight.Bold) }

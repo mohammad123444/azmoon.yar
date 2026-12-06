@@ -71,10 +71,16 @@ fun StudentChapterScreen(book: Book, chapter: String, onSelect: (Exam) -> Unit, 
                 )
             }
             if (askClearWrong) {
+                val undo = LocalUndo.current
                 ConfirmDeleteDialog(
                     title = "آیا مطمئن هستید؟",
                     message = "فهرست اشتباهات این فصل پاک می‌شود (به آزمون‌ها دست نمی‌خورد).",
                     onConfirm = {
+                        val snap = com.example.quizapp.WrongStore.exportRaw(wrongContext)
+                        undo.offer("فهرست اشتباهات فصل پاک شد") {
+                            com.example.quizapp.WrongStore.importRaw(wrongContext, snap)
+                            wrong = com.example.quizapp.WrongStore.forChapter(wrongContext, book.name, chapter)
+                        }
                         com.example.quizapp.WrongStore.clearChapter(wrongContext, book.name, chapter)
                         wrong = emptyList()
                         askClearWrong = false

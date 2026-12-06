@@ -103,6 +103,12 @@ object ResultStore {
         writeAll(context, loadAll(context).map { if (it.result.id == id) it.copy(reg = ref) else it })
     }
 
+    /** نتیجهٔ حذف‌شده با همهٔ نمره‌ها و وضعیت ثبتش برمی‌گردد (برای «برگردان») */
+    fun restore(context: Context, s: StoredResult) {
+        val cur = loadAll(context)
+        if (cur.none { it.result.id == s.result.id }) writeAll(context, cur + s)
+    }
+
     fun remove(context: Context, id: String) {
         val all = loadAll(context)
         val left = all.filter { it.result.id != id }

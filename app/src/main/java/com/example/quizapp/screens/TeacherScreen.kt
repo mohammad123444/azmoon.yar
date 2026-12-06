@@ -141,10 +141,13 @@ fun TeacherScreen(
 
     val deleting = deleteTarget
     if (deleting != null) {
+        val undo = LocalUndo.current
         ConfirmDeleteDialog(
             title = "آیا مطمئن هستید؟",
-            message = "کتاب «${deleting.name}» با همهٔ ${deleting.exams.size} آزمونِ آن حذف می‌شود و قابل بازگشت نیست.",
+            message = "کتاب «${deleting.name}» با همهٔ ${deleting.exams.size} آزمونِ آن حذف می‌شود. چند ثانیه فرصت دارید برش گردانید.",
             onConfirm = {
+                val before = books
+                undo.offer("کتاب «${deleting.name}» حذف شد", before) { onBooksChange(before) }
                 onBooksChange(ExamStore.deleteBook(books, deleting.name))
                 deleteTarget = null
             },

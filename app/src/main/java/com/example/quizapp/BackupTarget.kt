@@ -14,6 +14,24 @@ object BackupTarget {
     fun get(context: Context): Uri? =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("uri", null)?.let { Uri.parse(it) }
 
+    private const val DAY_MS = 24L * 3600 * 1000
+    /** بعد از این‌همه روز بی‌پشتیبانی، یادآوری و رنگ هشدار نشان داده می‌شود */
+    const val STALE_DAYS = 14
+
+    /** چند روز از [last] گذشته؛ null = هرگز پشتیبان گرفته نشده */
+    fun daysSince(last: Long, now: Long = System.currentTimeMillis()): Int? =
+        if (last <= 0L) null else maxOf(0L, (now - last) / DAY_MS).toInt()
+
+    fun isStale(last: Long, now: Long = System.currentTimeMillis()): Boolean =
+        (daysSince(last, now) ?: Int.MAX_VALUE) >= STALE_DAYS
+
+    /** «امروز»، «دیروز» یا «n روز پیش» (با رقم فارسی) */
+    fun agoText(last: Long, now: Long = System.currentTimeMillis()): String {
+        val d = daysSince(last, now) ?: return "هرگز"
+        val fa = d.toString().map { '۰' + (it - '0') }.joinToString("")
+        return when (d) { 0 -> "امروز"; 1 -> "دیروز"; else -> "$fa روز پیش" }
+    }
+
     fun lastTime(context: Context): Long =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("time", 0L)
 
@@ -37,7 +55,7 @@ object BackupTarget {
     fun reminderDue(context: Context): Boolean {
         val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val last = maxOf(sp.getLong("time", 0L), sp.getLong("snooze", 0L))
-        return System.currentTimeMillis() - last > 14L * 24 * 3600 * 1000
+        return System.currentTimeMillis() - last > STALE_DAYS * DAY_MS
     }
 
     fun snoozeReminder(context: Context) {

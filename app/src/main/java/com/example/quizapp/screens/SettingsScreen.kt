@@ -72,6 +72,7 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     var lastBackup by remember { mutableStateOf(BackupTarget.lastTime(context)) }
     var busy by remember { mutableStateOf(false) }
+    var safety by remember { mutableStateOf(com.example.quizapp.SafetyCopy.latest(context)) }
 
     // پشتیبان‌گیری روی «یک» فایل ثابت: بار اول محل فایل پرسیده می‌شود، دفعات بعد همان فایل به‌روز می‌شود
     fun finishBackup(ok: Boolean, updated: Boolean) {
@@ -157,18 +158,23 @@ fun SettingsScreen(
     ) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
+                var failure: String? = null
                 val restored = withContext(Dispatchers.IO) {
                     try {
                         context.contentResolver.openInputStream(uri)?.let { ExamPackage.readBackup(context, it) }
+                    } catch (e: com.example.quizapp.BackupException) {
+                        failure = e.userMessage()
+                        null
                     } catch (e: Exception) {
                         null
                     }
                 }
                 if (restored == null) {
-                    Toast.makeText(context, "این فایل، پشتیبان معتبر نیست یا خراب است. فایل پشتیبان دیگری انتخاب کنید. آزمون‌های شما بدون تغییر ماندند.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, failure ?: "این فایل، پشتیبان معتبر نیست یا خراب است. فایل پشتیبان دیگری انتخاب کنید. آزمون‌های شما بدون تغییر ماندند.", Toast.LENGTH_LONG).show()
                 } else {
                     onRestoreReady(restored)
                 }
+                safety = com.example.quizapp.SafetyCopy.latest(context)
             }
         }
     }
@@ -233,9 +239,9 @@ fun SettingsScreen(
             ) { Text(if (busy) "در حال پشتیبان‌گیری..." else "💾 گرفتن پشتیبان", fontSize = 15.sp) }
             Spacer(Modifier.height(6.dp))
             Text(
-                if (lastBackup > 0L) "آخرین پشتیبان: ${PersianDate.format(lastBackup)}  ·  پشتیبان قبلی جایگزین می‌شود"
+                if (lastBackup > 0L) "آخرین پشتیبان: ${PersianDate.format(lastBackup)} (${BackupTarget.agoText(lastBackup)})  ·  پشتیبان قبلی جایگزین می‌شود"
                 else "هنوز پشتیبانی نگرفته‌اید",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (BackupTarget.isStale(lastBackup)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp
             )
             Spacer(Modifier.height(10.dp))
@@ -244,6 +250,25 @@ fun SettingsScreen(
             ActionRow("📤", "ارسال فایل پشتیبان", enabled = !busy) { sendBackup() }
             SettingsDivider()
             ActionRow("♻️", "بازیابی از فایل پشتیبان", enabled = true) { restoreLauncher.launch(arrayOf("*/*")) }
+            val sc = safety
+            if (sc != null) {
+                SettingsDivider()
+                ActionRow("↩️", "برگرداندن به پیش از آخرین بازیابی (${PersianDate.format(com.example.quizapp.SafetyCopy.time(sc))})", enabled = !busy) {
+                    scope.launch {
+                        busy = true
+                        val restored = withContext(Dispatchers.IO) {
+                            try { sc.inputStream().use { ExamPackage.readBackup(context, it) } } catch (e: Exception) { null }
+                        }
+                        busy = false
+                        if (restored == null) {
+                            Toast.makeText(context, "نسخهٔ ایمنی خوانده نشد", Toast.LENGTH_LONG).show()
+                            safety = com.example.quizapp.SafetyCopy.latest(context)
+                        } else {
+                            onRestoreReady(restored)
+                        }
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(22.dp))

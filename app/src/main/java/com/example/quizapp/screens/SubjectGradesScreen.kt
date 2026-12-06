@@ -202,10 +202,15 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
     }
 
     deleteExam?.let { e ->
+        val undo = LocalUndo.current
         ConfirmDeleteDialog(
             title = "آیا مطمئن هستید؟",
-            message = "آزمون ${GradeFmt.showDate(e.date)} و نمره‌هایش پاک می‌شود.",
-            onConfirm = { updateSubject(subject.copy(exams = subject.exams.filter { it.id != e.id })); deleteExam = null; detailId = null },
+            message = "آزمون ${GradeFmt.showDate(e.date)} و نمره‌هایش پاک می‌شود. چند ثانیه فرصت دارید برش گردانید.",
+            onConfirm = {
+                val old = subject
+                undo.offer("آزمون ${GradeFmt.showDate(e.date)} پاک شد") { updateSubject(old) }
+                updateSubject(subject.copy(exams = subject.exams.filter { it.id != e.id })); deleteExam = null; detailId = null
+            },
             onDismiss = { deleteExam = null }
         )
     }

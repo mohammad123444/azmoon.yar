@@ -79,6 +79,9 @@ import com.example.quizapp.screens.TeacherChapterScreen
 import com.example.quizapp.screens.LibraryBookScreen
 import com.example.quizapp.screens.LibraryScreen
 import com.example.quizapp.screens.LocalSetHeaderTitle
+import com.example.quizapp.screens.LocalUndo
+import com.example.quizapp.screens.UndoHost
+import com.example.quizapp.screens.UndoState
 import com.example.quizapp.screens.ManageTabs
 import com.example.quizapp.screens.OnlineExamScreen
 import com.example.quizapp.screens.PdfSearchScreen
@@ -288,11 +291,14 @@ fun AppRoot(
     // عنوان نوار بالا: صفحه‌ها با HeaderTitleEffect عنوان خودشان را جای «آزمون‌یار» می‌گذارند
     var headerTitle by remember { mutableStateOf<String?>(null) }
 
+    val undo = remember { UndoState(onExpire = { ExamFiles.cleanup(context, books) }) }
+
     fun updateBooks(newBooks: List<Book>) {
         ExamStore.save(context, newBooks)
         books = newBooks
         // فایل‌های PDF/عکسی که دیگر هیچ آزمونی از آن‌ها استفاده نمی‌کند پاک می‌شوند (فایل‌های تازه نگه داشته می‌شوند)
-        ExamFiles.cleanup(context, newBooks)
+        // کتاب‌های در انتظارِ «برگردان» فایل‌هایشان تا پایان مهلت می‌ماند
+        ExamFiles.cleanup(context, newBooks + undo.heldBooks)
         // وضعیت آزمون‌هایی که حذف یا ویرایش شده‌اند دیگر قابل ادامه نیست
         SessionStore.prune(context, newBooks)
         sessionVersion++
@@ -400,7 +406,7 @@ fun AppRoot(
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        CompositionLocalProvider(LocalSetHeaderTitle provides { t: String? -> headerTitle = t }) {
+        CompositionLocalProvider(LocalSetHeaderTitle provides { t: String? -> headerTitle = t }, LocalUndo provides undo) {
         Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
             // دکمهٔ «خانه» کنار «تنظیمات» در همهٔ صفحه‌هاست تا بدون چند بار «برگشت» به صفحهٔ اول برگردیم
             if (screen !is Screen.Sealed) AppHeader(
@@ -677,6 +683,7 @@ fun AppRoot(
                     )
                 }
                 }
+                UndoHost(undo)
             }
             if (showChrome && !keyboardOpen) {
                 BottomTabs(screen = screen, onGo = {

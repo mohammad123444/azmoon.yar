@@ -34,12 +34,13 @@ object ExamPackage {
 
     // ---------- نوشتن ----------
 
-    private fun addFile(context: Context, zip: ZipOutputStream, name: String) {
+    private fun addFile(context: Context, zip: ZipOutputStream, name: String): Boolean {
         val f = ExamFiles.file(context, name)
-        if (!f.exists()) return
+        if (!f.exists()) return false
         zip.putNextEntry(ZipEntry(FILES + name))
         f.inputStream().use { it.copyTo(zip) }
         zip.closeEntry()
+        return true
     }
 
     private fun examJson(bookName: String, exam: Exam): String =
@@ -58,14 +59,28 @@ object ExamPackage {
     fun writeBackup(context: Context, books: List<Book>, out: OutputStream) {
         ZipOutputStream(BufferedOutputStream(out)).use { zip ->
             zip.setLevel(1)
+            val backupBytes = ExamStore.toBackupJson(books).toByteArray(Charsets.UTF_8)
             zip.putNextEntry(ZipEntry(BACKUP_ENTRY))
-            zip.write(ExamStore.toBackupJson(books).toByteArray(Charsets.UTF_8))
+            zip.write(backupBytes)
             zip.closeEntry()
             // همهٔ بخش‌های ثبت‌شده در BackupSections (مرور درس‌ها، اشتباهات، دفتر نمرات، ارسال‌ها، نتیجه‌ها)
+            val extrasBytes = BackupSections.exportAll(context).toString().toByteArray(Charsets.UTF_8)
             zip.putNextEntry(ZipEntry(EXTRAS_ENTRY))
-            zip.write(BackupSections.exportAll(context).toString().toByteArray(Charsets.UTF_8))
+            zip.write(extrasBytes)
             zip.closeEntry()
-            ExamFiles.referenced(books).forEach { addFile(context, zip, it) }
+            var fileCount = 0
+            ExamFiles.referenced(books).forEach { if (addFile(context, zip, it)) fileCount++ }
+            // برگهٔ مشخصات آخر از همه می‌آید (خوانندهٔ قدیمی آن را نادیده می‌گیرد)
+            val manifest = BackupManifest.build(
+                mapOf(
+                    BACKUP_ENTRY to BackupManifest.sha256(backupBytes),
+                    EXTRAS_ENTRY to BackupManifest.sha256(extrasBytes)
+                ),
+                fileCount, System.currentTimeMillis()
+            )
+            zip.putNextEntry(ZipEntry(BackupManifest.ENTRY))
+            zip.write(manifest.toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
         }
     }
 
@@ -78,32 +93,89 @@ object ExamPackage {
         names.forEach { try { ExamFiles.file(context, it).delete() } catch (e: Exception) { /* نادیده گرفته می‌شود */ } }
     }
 
+    private class Budget {
+        var total = 0L
+        var entries = 0
+        fun add(n: Long) {
+            total += n
+            if (total > BackupManifest.MAX_TOTAL_BYTES) throw BackupException(BackupException.Reason.TOO_BIG)
+        }
+    }
+
+    private fun readLimited(input: InputStream, max: Long, budget: Budget): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var size = 0L
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            size += n
+            budget.add(n.toLong())
+            if (size > max) throw BackupException(BackupException.Reason.TOO_BIG)
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
+    }
+
+    private fun copyLimited(input: InputStream, output: OutputStream, max: Long, budget: Budget) {
+        val buf = ByteArray(8192)
+        var size = 0L
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            size += n
+            budget.add(n.toLong())
+            if (size > max) throw BackupException(BackupException.Reason.TOO_BIG)
+            output.write(buf, 0, n)
+        }
+    }
+
+    /**
+     * zip را می‌خواند. برای پشتیبان، برگهٔ مشخصات (نسخه، چک‌سام، تعداد فایل) هم سنجیده می‌شود و
+     * فایل خراب یا نسخهٔ جدیدتر [BackupException] می‌اندازد؛ فایل‌های نیمه‌خوانده پاک می‌شوند.
+     */
     private fun readZip(context: Context, input: InputStream, jsonEntry: String): ZipContent? {
         val map = HashMap<String, String>()
         var json: String? = null
         var extras: String? = null
+        var manifest: String? = null
+        val shas = HashMap<String, String>()
+        var fileEntries = 0
+        val budget = Budget()
         try {
             ZipInputStream(input).use { zip ->
                 var entry = zip.nextEntry
                 while (entry != null) {
+                    if (++budget.entries > BackupManifest.MAX_ENTRIES) throw BackupException(BackupException.Reason.TOO_BIG)
                     val entryName = entry.name
                     if (entryName == jsonEntry) {
-                        json = zip.readBytes().toString(Charsets.UTF_8)
+                        val bytes = readLimited(zip, BackupManifest.MAX_JSON_BYTES, budget)
+                        shas[entryName] = BackupManifest.sha256(bytes)
+                        json = bytes.toString(Charsets.UTF_8)
                     } else if (entryName == EXTRAS_ENTRY) {
-                        extras = zip.readBytes().toString(Charsets.UTF_8)
+                        val bytes = readLimited(zip, BackupManifest.MAX_JSON_BYTES, budget)
+                        shas[entryName] = BackupManifest.sha256(bytes)
+                        extras = bytes.toString(Charsets.UTF_8)
+                    } else if (entryName == BackupManifest.ENTRY) {
+                        manifest = readLimited(zip, BackupManifest.MAX_JSON_BYTES, budget).toString(Charsets.UTF_8)
                     } else if (entryName.startsWith(FILES) && !entry.isDirectory) {
+                        fileEntries++
                         val old = entryName.removePrefix(FILES).substringAfterLast('/')
                         val ext = old.substringAfterLast('.', "").lowercase()
                         if (ext in allowedExt) {
                             val newName = ExamFiles.newName(if (ext == "jpeg") "jpg" else ext)
                             map[old] = newName
-                            ExamFiles.file(context, newName).outputStream().use { zip.copyTo(it) }
+                            ExamFiles.file(context, newName).outputStream().use {
+                                copyLimited(zip, it, BackupManifest.MAX_FILE_BYTES, budget)
+                            }
                         }
                     }
                     zip.closeEntry()
                     entry = zip.nextEntry
                 }
             }
+            val m = manifest
+            if (jsonEntry == BACKUP_ENTRY && m != null) BackupManifest.verify(m, shas, fileEntries)
         } catch (e: Exception) {
             deleteExtracted(context, map.values)
             throw e
