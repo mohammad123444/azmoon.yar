@@ -108,7 +108,11 @@ object MathText {
 
     private const val NUM = "[0-9۰-۹]+(?:[.,٫][0-9۰-۹]+)?"
     private const val POW = "(?:\\^[+\\-−]?[0-9۰-۹]+)?"
-    private const val ATOM = "(?:$NUM[a-zA-Z]?$POW|[a-zA-Z]$POW)"
+    // پرانتز (تا یک پرانتزِ تو در تو) با محتوای ریاضی؛ مثل (x + ۲) یا (۲ + (۳ × ۴))
+    private const val PBODY = "[0-9۰-۹a-zA-Z+\\-−±×÷=<>≤≥*/.^_ ،,٫]"
+    private const val PAREN = "\\((?:$PBODY|\\($PBODY*\\))+\\)"
+    // عدد یا متغیر یا پرانتز، با ضریب یا پرانتزِ چسبیده (مثل ۳(x+۲) و (a+b)(a-b) و (a+b)^۲)
+    private const val ATOM = "(?:(?:$NUM[a-zA-Z]?|[a-zA-Z]|$PAREN)(?:$PAREN)*$POW)"
     private val chain = Regex(
         "(?<![\\p{L}\\p{Nd}\uE000\uE001\uE010-\uE019])" +
             "[+\\-−±]?$ATOM(?:\\s?[+\\-−×÷=<>≤≥*]\\s?[+\\-−]?$ATOM)*" +
@@ -129,7 +133,8 @@ object MathText {
             val hasDigit = v.any { isDigit(it) }
             val startsWithSign = v.first() in "+-−±"
             val hasOperator = v.drop(1).any { it in "+-−×÷=<>≤≥*" }
-            val needsWrap = hasDigit && (startsWithSign || (hasOperator && (v.contains(' ') || v.any { it in "=<>≤≥×÷" })))
+            val needsWrap = hasDigit && (startsWithSign || (v.contains('(') && hasOperator) ||
+                (hasOperator && (v.contains(' ') || v.any { it in "=<>≤≥×÷" })))
             if (needsWrap) "$" + v + "$" else v
         }
     }
