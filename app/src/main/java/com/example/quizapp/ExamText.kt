@@ -11,7 +11,8 @@ import java.util.zip.Inflater
  * آزمون دریافتی. sealed=true یعنی «بدون پاسخ»: پاسخ و تحلیل در فایل نیست و فقط در صفحهٔ جدای «امتحان بدون پاسخ» باز می‌شود؛
  * fingerprint = اثر انگشتِ آزمونِ کاملِ معلم، تا نتیجه با همان آزمون (و پاسخ‌هایش) در دستگاه معلم تطبیق داده شود.
  */
-data class SharedExam(val book: String, val exam: Exam, val sealed: Boolean = false, val fingerprint: String = "")
+/** roster: فهرست نام دانش‌آموزان کلاس (فقط «بدون پاسخ»)؛ اگر باشد دانش‌آموز نامش را از آن انتخاب می‌کند */
+data class SharedExam(val book: String, val exam: Exam, val sealed: Boolean = false, val fingerprint: String = "", val roster: List<String> = emptyList())
 
 /**
  * ارسال آزمون به‌صورت «لینک» و دریافت آن.
@@ -108,7 +109,13 @@ object ExamText {
         val sealed = obj.optInt("sealed", 0) == 1
         return SharedExam(
             book, Exam(title, questions, chapter = obj.optString("c", "").trim(), timeLimitMin = limit, id = obj.optString("eid", "")),
-            sealed = sealed, fingerprint = if (sealed) obj.optString("fp", "") else ""
+            sealed = sealed, fingerprint = if (sealed) obj.optString("fp", "") else "",
+            roster = if (sealed) {
+                val ra = obj.optJSONArray("ro")
+                val out = ArrayList<String>()
+                if (ra != null) for (i in 0 until minOf(ra.length(), 400)) ra.optString(i, "").trim().take(60).takeIf { it.isNotEmpty() }?.let { out.add(it) }
+                out
+            } else emptyList()
         )
     }
 
@@ -149,7 +156,7 @@ object ExamText {
         }
 
     /** محتوای فایل آزمون (JSON ساده، UTF-8). sealed=true: بدون پاسخ (تستی، تشریحی یا ترکیبی) */
-    fun toShareFileJson(bookName: String, exam: Exam, sealed: Boolean = false): String {
+    fun toShareFileJson(bookName: String, exam: Exam, sealed: Boolean = false, roster: List<String> = emptyList()): String {
         val qArr = JSONArray()
         for (q in exam.questions) {
             qArr.put(if (sealed) sealedQuestionJson(q) else questionJson(q))
@@ -165,6 +172,7 @@ object ExamText {
                 if (exam.timeLimitMin > 0) put("tl", exam.timeLimitMin)
                 if (exam.id.isNotBlank()) put("eid", exam.id)
                 if (sealed) put("sealed", 1).put("fp", SessionLogic.fingerprint(exam))
+                if (sealed && roster.isNotEmpty()) put("ro", JSONArray(roster.take(400)))
             }
             .toString()
     }

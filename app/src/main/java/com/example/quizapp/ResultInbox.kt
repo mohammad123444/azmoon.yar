@@ -83,20 +83,69 @@ object InboxLogic {
 
     // ---------- پیدا کردنِ دانش‌آموز ----------
 
-    private fun tokens(s: String): List<String> =
-        GradeStore.nameKey(s).split(' ').filter { it.isNotBlank() }
+    /** نامِ نرمال‌شده: ی/ک عربی، نیم‌فاصله، اعراب، فاصلهٔ اضافه و علامت‌های نگارشی یکسان می‌شوند */
+    private fun clean(s: String): String =
+        GradeStore.nameKey(s).replace(Regex("[^\\p{L}\\p{Nd} ]"), " ").replace(Regex(" +"), " ").trim()
 
-    /** نمرهٔ شباهتِ نام دانش‌آموزِ دفتر به نامی که دانش‌آموز نوشته؛ ۰ = بی‌ربط، ۳ = دقیقاً یکی */
+    private fun tokens(s: String): List<String> =
+        clean(s).split(' ').filter { it.isNotBlank() }
+
+    private fun editDistance(a: String, b: String): Int {
+        if (a == b) return 0
+        var prev = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val cur = IntArray(b.length + 1)
+            cur[0] = i
+            for (j in 1..b.length) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+            }
+            prev = cur
+        }
+        return prev[b.length]
+    }
+
+    /** دو کلمهٔ نام «تقریباً یکی‌اند»: یکسان، یک غلط املایی (از ۴ حرف به بالا)، یا یکی ابتدای دیگری (مثل «رضا» و «رضایی») */
+    private fun near(x: String, y: String): Boolean {
+        if (x == y) return true
+        if (x.length >= 4 && y.length >= 4 && editDistance(x, y) <= 1) return true
+        val (short, long) = if (x.length <= y.length) x to y else y to x
+        return short.length >= 3 && long.startsWith(short)
+    }
+
+    /**
+     * نمرهٔ شباهتِ نام دانش‌آموزِ دفتر به نامی که دانش‌آموز نوشته؛ ۰ = بی‌ربط، ۳ = دقیقاً یکی.
+     * ۳: بعد از یکسان‌سازی، نام برابر است (فاصله، نیم‌فاصله، ترتیبِ نام و نام خانوادگی مهم نیست: «علیرضا» = «علی رضا»، «رضایی علی» = «علی رضایی»)
+     * ۲: همهٔ کلمه‌های یکی در دیگری هست، یا هر کلمه شبیه کلمه‌ای از دیگری است (غلط املایی، یا ناقص‌نوشتنِ پسوند نام)
+     * ۱: دست‌کم یک کلمهٔ بلند مشترک
+     */
     fun similarity(typed: String, name: String): Int {
-        val a = GradeStore.nameKey(typed)
-        val b = GradeStore.nameKey(name)
+        val a = clean(typed)
+        val b = clean(name)
         if (a.isEmpty() || b.isEmpty()) return 0
-        if (a == b) return 3
-        val ta = tokens(typed).toSet()
-        val tb = tokens(name).toSet()
+        if (a == b || a.replace(" ", "") == b.replace(" ", "")) return 3
+        val la = tokens(typed)
+        val lb = tokens(name)
+        if (la.sorted() == lb.sorted()) return 3
+        if (la.sorted().joinToString("") == lb.sorted().joinToString("")) return 3
+        val ta = la.toSet()
+        val tb = lb.toSet()
         if (ta.isNotEmpty() && (ta.all { it in tb } || tb.all { it in ta })) return 2
         if (a.contains(b) || b.contains(a)) return 2
+        // هر کلمهٔ نامِ کوتاه‌تر باید شبیه یک کلمهٔ جدا از نامِ بلندتر باشد
+        val (small, big) = if (la.size <= lb.size) la to lb else lb to la
+        if (small.size >= 2 || (small.size == 1 && big.size == 1)) {
+            val free = big.toMutableList()
+            var all = true
+            for (w in small) {
+                val k = free.indexOfFirst { near(w, it) }
+                if (k < 0) { all = false; break }
+                free.removeAt(k)
+            }
+            if (all) return 2
+        }
         if (ta.any { it.length >= 3 && it in tb }) return 1
+        if (la.any { x -> lb.any { y -> x.length >= 4 && y.length >= 4 && near(x, y) } }) return 1
         return 0
     }
 

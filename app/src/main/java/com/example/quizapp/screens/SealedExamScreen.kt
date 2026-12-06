@@ -3,6 +3,7 @@ package com.example.quizapp.screens
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.quizapp.ExamSearch
 import com.example.quizapp.ResultCodec
 import com.example.quizapp.ResultLogic
 import com.example.quizapp.SessionLogic
@@ -72,7 +74,11 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
     // مرحله: ۰ = نام، ۱ = پاسخ‌دادن، ۲ = پایان (ارسال)
     var phase by remember { mutableIntStateOf(0) }
     var name by rememberSaveable {
-        mutableStateOf(context.getSharedPreferences("exam_student", Context.MODE_PRIVATE).getString("name", "").orEmpty())
+        mutableStateOf(
+            context.getSharedPreferences("exam_student", Context.MODE_PRIVATE).getString("name", "").orEmpty()
+                // اگر معلم فهرست کلاس را گذاشته، فقط نامِ موجود در فهرست از قبل پر می‌شود
+                .let { saved -> if (shared.roster.isEmpty() || saved in shared.roster) saved else "" }
+        )
     }
     // گزینهٔ انتخابیِ هر سوال (از ۰؛ ۱- یعنی بی‌پاسخ) به‌صورت متن ذخیره می‌شود تا با چرخش صفحه از دست نرود
     var chosenText by rememberSaveable { mutableStateOf(List(n) { -1 }.joinToString(",")) }
@@ -123,7 +129,7 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
 
     Column(modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
         when (phase) {
-            0 -> IntroPart(shared, name, { name = it.take(60) }, onStart = {
+            0 -> IntroPart(shared, name, { name = it.replace(Regex("\\s{2,}"), " ").take(60) }, onStart = {
                 context.getSharedPreferences("exam_student", Context.MODE_PRIVATE).edit().putString("name", name.trim()).apply()
                 startedAt = System.currentTimeMillis()
                 nowMs = startedAt
@@ -280,13 +286,50 @@ private fun IntroPart(
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(16.dp))
-        OutlinedTextField(
-            value = name,
-            onValueChange = onName,
-            label = { Text("نام و نام خانوادگی") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+        var typeManually by remember { mutableStateOf(false) }
+        var filter by remember { mutableStateOf("") }
+        if (shared.roster.isNotEmpty() && !typeManually) {
+            Text("نام خود را از فهرست انتخاب کنید", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            if (name.isNotBlank()) {
+                Text("✅ $name", fontSize = 16.sp, color = GreenPrimary, modifier = Modifier.padding(vertical = 4.dp))
+            }
+            OutlinedTextField(
+                value = filter,
+                onValueChange = { filter = it.take(40) },
+                label = { Text("جست‌وجوی نام") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            val shown = remember(filter, shared.roster) {
+                val q = ExamSearch.tokens(filter)
+                shared.roster.filter { n -> val k = ExamSearch.normalize(n); q.all { k.contains(it) } }
+            }
+            Box(modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
+                LazyColumn {
+                    itemsIndexed(shown) { _, n ->
+                        Text(
+                            n,
+                            fontSize = 16.sp,
+                            fontWeight = if (n == name) FontWeight.Bold else FontWeight.Normal,
+                            color = if (n == name) GreenPrimary else Color.Black,
+                            modifier = Modifier.fillMaxWidth().clickable { onName(n) }.padding(vertical = 10.dp, horizontal = 8.dp)
+                        )
+                    }
+                }
+            }
+            TextButton(onClick = { typeManually = true; onName("") }) { Text("نامم در فهرست نیست", color = Color.Gray) }
+        } else {
+            OutlinedTextField(
+                value = name,
+                onValueChange = onName,
+                label = { Text("نام و نام خانوادگی (کامل بنویسید)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (shared.roster.isNotEmpty()) {
+                TextButton(onClick = { typeManually = false; onName("") }) { Text("انتخاب از فهرست", color = Color.Gray) }
+            }
+        }
         Spacer(Modifier.height(14.dp))
         Button(
             onClick = onStart,

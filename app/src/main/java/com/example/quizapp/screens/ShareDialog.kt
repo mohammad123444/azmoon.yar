@@ -244,11 +244,20 @@ fun ShareExamDialog(
     var mixedEssayCountText by remember(picked) { mutableStateOf("") }
     var randomPick by remember { mutableStateOf(true) }
     var pickSeed by remember { mutableStateOf(System.nanoTime()) }
+    // فهرست نام دانش‌آموزان کلاس: دانش‌آموز نامش را از فهرست انتخاب می‌کند (نه تایپ)، تا نام ناقص یا با فاصلهٔ اضافه ثبت نشود
+    val allClasses = remember { GradeStore.classes(context) }
+    var rosterOn by remember { mutableStateOf(true) }
+    var rosterClassId by remember { mutableStateOf(GradeStore.activeId(context)) }
+    val rosterClass = allClasses.firstOrNull { it.id == rosterClassId } ?: allClasses.first()
+    val rosterNames = remember(rosterClass) { rosterClass.data.students.map { it.name.trim() }.filter { it.isNotEmpty() }.distinct() }
     val total = work.questions.size
     val testTotal = work.questions.count { it.isTest }
     val essayTotal = total - testTotal
     val sendN = (ResultLogic.parseScore(countText)?.toInt() ?: total).coerceIn(1, maxOf(total, 1))
-    val selectedIdx: List<Int> = when {
+    // انتخاب دستیِ سوال‌ها توسط معلم (null = انتخاب تصادفی بر اساس تعداد)
+    var manualPick by remember(picked, shuffle, seed) { mutableStateOf<Set<Int>?>(null) }
+    var manualOpen by remember(picked, shuffle, seed) { mutableStateOf(false) }
+    val autoIdx: List<Int> = when {
         !sealed -> work.questions.indices.toList()
         merged -> {
             val testN = (ResultLogic.parseScore(mixedTestCountText)?.toInt() ?: testTotal).coerceIn(0, testTotal)
@@ -260,6 +269,9 @@ fun ShareExamDialog(
         sendN >= total -> work.questions.indices.toList()
         else -> work.questions.indices.shuffled(java.util.Random(pickSeed)).take(sendN).sorted()
     }
+    val manualNow = manualPick
+    val selectedIdx: List<Int> =
+        if (sealed && manualNow != null) manualNow.filter { it in work.questions.indices }.sorted() else autoIdx
     val pointsSum = parsedPoints().let { pts -> selectedIdx.sumOf { pts[it] } }
     // جمع نمرهٔ سوال‌های یک آزمون نباید از ۲۰ بیشتر شود
     val overLimit = sealed && pointsSum > 20.0 + 1e-9
@@ -378,10 +390,64 @@ fun ShareExamDialog(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    if (!merged && sendN < total) {
+                    if (total > 1) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("🎲 انتخاب سوال‌ها همیشه تصادفی است", fontSize = 14.sp, modifier = Modifier.weight(1f), color = GreenPrimary)
-                            TextButton(onClick = { pickSeed = System.nanoTime() }) { Text("🎲 انتخاب دوباره") }
+                            Text(
+                                if (manualNow != null) "✋ انتخاب دستی: ${selectedIdx.size} از $total سوال"
+                                else "🎲 انتخاب سوال‌ها تصادفی است",
+                                fontSize = 14.sp, modifier = Modifier.weight(1f), color = GreenPrimary
+                            )
+                            TextButton(onClick = {
+                                if (manualPick == null) manualPick = autoIdx.toSet()
+                                manualOpen = !manualOpen
+                            }) { Text(if (manualOpen) "▲ بستن فهرست" else "🎲 انتخاب دوباره") }
+                        }
+                        if (manualNow != null) {
+                            TextButton(onClick = { manualPick = null; manualOpen = false; pickSeed = System.nanoTime() }) {
+                                Text("↺ برگشت به انتخاب تصادفی")
+                            }
+                        }
+                        if (manualOpen && manualNow != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { manualPick = work.questions.indices.toSet() }) { Text("همه") }
+                                TextButton(onClick = { manualPick = emptySet() }) { Text("هیچ‌کدام") }
+                                Text("هر تعداد و هر سوالی را تیک بزنید", fontSize = 12.sp, color = Color.Gray)
+                            }
+                            work.questions.forEachIndexed { qi, q ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        manualPick = if (qi in manualNow) manualNow - qi else manualNow + qi
+                                    },
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = qi in manualNow,
+                                        onCheckedChange = { on -> manualPick = if (on) manualNow + qi else manualNow - qi }
+                                    )
+                                    Text(
+                                        "${qi + 1}. " + (if (q.isTest) "🔘 " else "✍️ ") + q.q.replace("\n", " ").take(90),
+                                        fontSize = 13.sp, maxLines = 3, modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                            if (manualNow.isEmpty()) {
+                                Text("حداقل یک سوال را تیک بزنید.", fontSize = 12.sp, color = Color.Red)
+                            }
+                        }
+                    }
+                    if (rosterNames.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { rosterOn = !rosterOn },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = rosterOn, onCheckedChange = { rosterOn = it })
+                            Text("👥 دانش‌آموز نامش را از فهرست کلاس انتخاب کند (${rosterNames.size} نفر)", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        }
+                        if (rosterOn && allClasses.size > 1) {
+                            TextButton(onClick = {
+                                val i = allClasses.indexOfFirst { it.id == rosterClass.id }
+                                rosterClassId = allClasses[(i + 1) % allClasses.size].id
+                            }) { Text("کلاس: ${SentLogic.classLabel(rosterClass)} • تغییر کلاس", fontSize = 13.sp) }
                         }
                     }
                     TextButton(onClick = { pointsOpen = !pointsOpen }) {
@@ -519,7 +585,7 @@ fun ShareExamDialog(
                 }
                 // ۲) ارسال به‌صورت فایل (برای هر اندازه)
                 TextButton(
-                    enabled = !busy && !overLimit,
+                    enabled = !busy && !overLimit && !(sealed && selectedIdx.isEmpty()),
                     onClick = {
                         scope.launch {
                             busy = true
@@ -529,7 +595,8 @@ fun ShareExamDialog(
                                 // هر ارسال یک رکورد جدا می‌شود (نسخهٔ ثابتِ سوال‌ها و نمره‌ها، تاریخ و کلاس)؛ نتیجه‌ها به همین رکورد وصل می‌شوند.
                                 // آزمونِ ترکیبی دیگر وارد کتاب نمی‌شود و آزمونِ کتاب هم با نمرهٔ سوال‌ها عوض نمی‌شود.
                                 if (!toSend.isFileExam) {
-                                    val cls = GradeStore.classes(context).let { l -> l.firstOrNull { it.id == GradeStore.activeId(context) } ?: l.first() }
+                                    val cls = if (sealed && rosterOn && rosterNames.isNotEmpty()) rosterClass
+                                        else GradeStore.classes(context).let { l -> l.firstOrNull { it.id == GradeStore.activeId(context) } ?: l.first() }
                                     val sources = if (merged) listOf(exam.title) + others.filter { it.key in picked }.map { it.title } else listOf(exam.title)
                                     val rec = SentLogic.create(
                                         bookName, toSend, sealed, sources,
@@ -550,7 +617,7 @@ fun ShareExamDialog(
                                         }
                                     } else {
                                         File(dir, "$name.json").also { f ->
-                                            f.writeText(ExamText.toShareFileJson(bookName, sendExam, sealed), Charsets.UTF_8)
+                                            f.writeText(ExamText.toShareFileJson(bookName, sendExam, sealed, if (sealed && rosterOn) rosterNames else emptyList()), Charsets.UTF_8)
                                         }
                                     }
                                 }
