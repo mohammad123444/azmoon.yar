@@ -52,6 +52,22 @@ import com.example.quizapp.ui.theme.GreenPrimary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import com.example.quizapp.ui.theme.Tones
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -303,309 +319,8 @@ fun ShareExamDialog(
     val canPublishBase = remember(work) { work.isTest && OnlineApi.configured && OnlineApi.account(context) != null }
     val canPublish = canPublishBase && !sealed && !merged
 
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("ارسال آزمون") },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    if (work.isFileExam) "«${work.title}» — آزمون فایل‌دار (PDF / عکس)"
-                    else "«${work.title}» — ${work.questions.size} سوال",
-                    fontSize = 15.sp
-                )
-
-                // ---- ترکیب آزمون‌ها ----
-                if (others.isNotEmpty()) {
-                    TextButton(onClick = { mixOpen = !mixOpen }) {
-                        Text((if (mixOpen) "▲ " else "▼ ") + "🔀 ترکیب با آزمون‌های دیگر" + if (merged) " (${picked.size})" else "")
-                    }
-                    if (mixOpen) {
-                        others.forEach { o ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Checkbox(
-                                    checked = o.key in picked,
-                                    onCheckedChange = { on -> picked = if (on) picked + o.key else picked - o.key }
-                                )
-                                Text(
-                                    o.title + (if (o.chapter.isNotBlank()) " ‹ ${o.chapter}" else "") + " (${o.questions.size})",
-                                    fontSize = 14.sp
-                                )
-                            }
-                        }
-                        if (merged) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(checked = shuffle, onCheckedChange = { shuffle = it; seed = System.nanoTime() })
-                                Text("سوال‌ها درهم شوند", fontSize = 14.sp)
-                            }
-                            OutlinedTextField(
-                                value = mixTitle,
-                                onValueChange = { mixTitle = it.take(80) },
-                                label = { Text("نام آزمونِ ترکیبی") },
-                                placeholder = { Text(work.title) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Text(
-                                "آزمونِ ترکیبی وارد کتاب نمی‌شود؛ فقط همین ارسال ثبت می‌شود و نتیجه‌هایش را در «معلم ← 📥 نتیجه‌های رسیده» می‌بینید.",
-                                fontSize = 12.sp, color = Color.Gray, lineHeight = 18.sp
-                            )
-                        }
-                    }
-                }
-
-                if (canSeal) {
-                    Spacer(Modifier.height(10.dp))
-                    Text("آزمون با پاسخ ارسال شود یا بدون پاسخ؟", fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                        listOf(true to "✅ با پاسخ", false to "🔒 بدون پاسخ").forEach { (v, label) ->
-                            val sel = withAnswers == v
-                            if (sel) {
-                                Button(
-                                    onClick = { withAnswers = v },
-                                    modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                                ) { Text(label, fontSize = 14.sp, maxLines = 1) }
-                            } else {
-                                androidx.compose.material3.OutlinedButton(
-                                    onClick = { withAnswers = v },
-                                    modifier = Modifier.weight(1f)
-                                ) { Text(label, fontSize = 14.sp, maxLines = 1) }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        if (sealed) "دانش‌آموز فایل را با آزمون‌یار باز می‌کند و یک صفحهٔ جدا می‌بیند (بدون ورود به برنامه): نام را می‌نویسد، پاسخ می‌دهد (تستی: انتخاب گزینه، تشریحی: نوشتن) و در پایان فقط دکمهٔ «ارسال» دارد. پاسخ‌ها در «معلم ← 📥 نتیجه‌های رسیده» برای شما باز می‌شود؛ نمرهٔ تستی خودکار است و نمرهٔ تشریحی را شما می‌دهید، بعد دانش‌آموز را مشخص و تأیید می‌کنید."
-                        else "دانش‌آموز آزمون را در برنامه ذخیره می‌کند و با «تمرین» یا «امتحان تمرینی» (پاسخ در پایان) کار می‌کند.",
-                        fontSize = 12.sp, color = Color.Gray, lineHeight = 18.sp
-                    )
-                }
-
-                // ---- نمرهٔ هر سوال (اختیاری) ----
-                if (sealed) {
-                    Spacer(Modifier.height(8.dp))
-                    if (merged) {
-                        Text("تعداد سوال‌های هر نوع در آزمون ترکیبی", fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = mixedTestCountText,
-                                onValueChange = { mixedTestCountText = it.filter { c -> c.isDigit() }.take(3) },
-                                label = { Text("تستی (از $testTotal)") }, placeholder = { Text("همه") }, singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = mixedEssayCountText,
-                                onValueChange = { mixedEssayCountText = it.filter { c -> c.isDigit() }.take(3) },
-                                label = { Text("تشریحی (از $essayTotal)") }, placeholder = { Text("همه") }, singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
-                            )
-                        }
-                    } else {
-                        OutlinedTextField(
-                            value = countText,
-                            onValueChange = { countText = it.filter { c -> c.isDigit() }.take(3) },
-                            label = { Text("چند سوال از ${total} سوال ارسال شود؟") },
-                            placeholder = { Text("همه") }, singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    if (total > 1) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                if (manualNow != null) "✋ انتخاب دستی: ${selectedIdx.size} از $total سوال"
-                                else "🎲 انتخاب سوال‌ها تصادفی است",
-                                fontSize = 14.sp, modifier = Modifier.weight(1f), color = GreenPrimary
-                            )
-                            TextButton(onClick = {
-                                if (manualPick == null) manualPick = autoIdx.toSet()
-                                manualOpen = !manualOpen
-                            }) { Text(if (manualOpen) "▲ بستن فهرست" else "🎲 انتخاب دوباره") }
-                        }
-                        if (manualNow != null) {
-                            TextButton(onClick = { manualPick = null; manualOpen = false; pickSeed = System.nanoTime() }) {
-                                Text("↺ برگشت به انتخاب تصادفی")
-                            }
-                        }
-                        if (manualOpen && manualNow != null) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = { manualPick = work.questions.indices.toSet() }) { Text("همه") }
-                                TextButton(onClick = { manualPick = emptySet() }) { Text("هیچ‌کدام") }
-                                Text("هر تعداد و هر سوالی را تیک بزنید", fontSize = 12.sp, color = Color.Gray)
-                            }
-                            work.questions.forEachIndexed { qi, q ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        manualPick = if (qi in manualNow) manualNow - qi else manualNow + qi
-                                    },
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Checkbox(
-                                        checked = qi in manualNow,
-                                        onCheckedChange = { on -> manualPick = if (on) manualNow + qi else manualNow - qi }
-                                    )
-                                    Text(
-                                        "${qi + 1}. " + (if (q.isTest) "🔘 " else "✍️ ") + q.q.replace("\n", " ").take(90),
-                                        fontSize = 13.sp, maxLines = 3, modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                            if (manualNow.isEmpty()) {
-                                Text("حداقل یک سوال را تیک بزنید.", fontSize = 12.sp, color = Color.Red)
-                            }
-                        }
-                    }
-                    // انتخاب کلاس: همیشه دیده می‌شود (حتی اگر کلاسِ فعالِ دفتر دانش‌آموزی نداشته باشد)؛ نام دانش‌آموزانِ همین کلاس داخل فایل می‌رود
-                    Spacer(Modifier.height(6.dp))
-                    Text("👥 کلاس این آزمون", fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                    allClasses.forEach { c ->
-                        val cnt = c.data.students.map { it.name.trim() }.filter { it.isNotEmpty() }.distinct().size
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable { rosterClassId = c.id },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            androidx.compose.material3.RadioButton(selected = c.id == rosterClassId, onClick = { rosterClassId = c.id })
-                            Text(
-                                SentLogic.classLabel(c) + " (" + GradeFmt.fa(cnt.toString()) + " نفر)",
-                                fontSize = 13.sp, modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                    if (allClasses.size > 1) {
-                        val allCnt = allClasses.flatMap { c -> c.data.students.map { it.name.trim() } }.filter { it.isNotEmpty() }.distinct().size
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable { rosterClassId = ROSTER_ALL_CLASSES },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            androidx.compose.material3.RadioButton(selected = rosterAll, onClick = { rosterClassId = ROSTER_ALL_CLASSES })
-                            Text(
-                                "همهٔ کلاس‌ها (" + GradeFmt.fa(allCnt.toString()) + " نفر)",
-                                fontSize = 13.sp, modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                    if (rosterNames.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable { rosterOn = !rosterOn },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(checked = rosterOn, onCheckedChange = { rosterOn = it })
-                            Text("دانش‌آموز نامش را از فهرست " + (if (rosterAll) "همهٔ کلاس‌ها" else "همین کلاس") + " انتخاب کند (${rosterNames.size} نفر)؛ نام‌ها داخل فایل می‌رود", fontSize = 13.sp, modifier = Modifier.weight(1f))
-                        }
-                    } else {
-                        Text("این کلاس هنوز دانش‌آموزی ندارد؛ در «دفتر نمرات» اضافه کنید یا کلاس دیگری را انتخاب کنید. تا آن موقع دانش‌آموز نامش را تایپ می‌کند.", fontSize = 12.sp, color = Color.Red, lineHeight = 18.sp)
-                    }
-                    TextButton(onClick = { pointsOpen = !pointsOpen }) {
-                        Text((if (pointsOpen) "▲ " else "▼ ") + "🎯 نمرهٔ هر سوال (اختیاری)" +
-                            if (pointsSum > 0.0) " • جمع ${ResultLogic.scoreText(Math.round(pointsSum * 100.0) / 100.0)}" else "")
-                    }
-                    if (pointsOpen) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = allPoints,
-                                onValueChange = { allPoints = it.take(6) },
-                                label = { Text("نمرهٔ همهٔ سوال‌ها") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                modifier = Modifier.weight(1f)
-                            )
-                            TextButton(onClick = {
-                                val v = ResultLogic.parseScore(allPoints)
-                                if (v != null) pointTexts = work.questions.map { ResultLogic.scoreText(v) }
-                            }) { Text("اعمال") }
-                        }
-                        selectedIdx.forEach { i ->
-                            val q = work.questions[i]
-                            Spacer(Modifier.height(4.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    "${i + 1}. " + (if (q.isTest) "🔘 " else "✍️ ") + q.q.replace("\n", " ").take(72) + "  (نمایش کامل)",
-                                    fontSize = 13.sp, maxLines = 3, modifier = Modifier.weight(1f).clickable { detailQuestionIndex = i }
-                                )
-                                OutlinedTextField(
-                                    value = pointTexts.getOrNull(i).orEmpty(),
-                                    onValueChange = { t ->
-                                        val l = pointTexts.toMutableList()
-                                        while (l.size <= i) l.add("")
-                                        l[i] = t.take(6)
-                                        pointTexts = l
-                                    },
-                                    label = { Text("نمره") },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    modifier = Modifier.width(96.dp)
-                                )
-                            }
-                        }
-                        Text(
-                            "اگر نمره ننویسید، هر سوال یک نمره حساب می‌شود. جمع نمرهٔ سوال‌ها حداکثر ۲۰ است.",
-                            fontSize = 12.sp, color = Color.Gray, lineHeight = 18.sp
-                        )
-                    }
-                    if (overLimit) {
-                        Text(
-                            "⚠️ جمع نمرهٔ سوال‌ها ${ResultLogic.scoreText(Math.round(pointsSum * 100.0) / 100.0)} شده؛ نباید از ۲۰ بیشتر باشد. نمره‌ها را کم کنید.",
-                            fontSize = 13.sp, color = com.example.quizapp.ui.theme.Danger, lineHeight = 19.sp
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    if (work.isFileExam) {
-                        "فایل‌های سوال و پاسخ داخل یک zip می‌روند و ممکن است حجیم باشد.\n" +
-                            "دانش‌آموز فایل را باز می‌کند و «باز کردن با آزمون‌یار» را می‌زند؛ یا در برنامه: «آزمون‌ساز ← فایل آزمون»."
-                    } else {
-                        if (sealed) {
-                            "آزمون به‌صورت فایل (بدون پاسخ) ارسال می‌شود؛ ارسال با لینک برای آزمون بدون پاسخ نیست."
-                        } else if (canPublish) {
-                            "«ارسال لینک» یک پیام کوتاه با لینک می‌فرستد که با لمس در آزمون‌یار باز می‌شود."
-                        } else {
-                            "آزمون به‌صورت فایل ارسال می‌شود. گیرنده فایل را باز می‌کند و «باز کردن با آزمون‌یار» را می‌زند؛ یا در برنامه: «آزمون‌ساز ← فایل آزمون».\n" +
-                                "(برای ارسال با لینک کوتاه، اتصال آنلاین و ورود به حساب معلم لازم است.)"
-                        }
-                    },
-                    fontSize = 13.sp,
-                    color = Color.Gray,
-                    lineHeight = 20.sp
-                )
-                if (work.isFileExam) {
-                    Spacer(Modifier.height(8.dp))
-                    TextButton(
-                        enabled = !busy,
-                        onClick = {
-                            scope.launch {
-                                shareExamFiles(context, work.questionFiles, work.title + " - سوال", "ارسال فایل سوال‌ها")
-                            }
-                        }
-                    ) { Text("📄 ارسال فقط PDF / عکس سوال‌ها") }
-                    if (work.answerFiles.isNotEmpty()) {
-                        TextButton(
-                            enabled = !busy,
-                            onClick = {
-                                scope.launch {
-                                    shareExamFiles(context, work.answerFiles, work.title + " - پاسخ", "ارسال فایل پاسخ‌ها")
-                                }
-                            }
-                        ) { Text("📄 ارسال فقط PDF / عکس پاسخ‌ها") }
-                    }
-                }
-                if (busy) {
-                    Spacer(Modifier.height(8.dp))
-                    Text("در حال آماده‌سازی فایل...", fontSize = 13.sp)
-                }
-            }
-        },
-        confirmButton = {
-            Column(horizontalAlignment = Alignment.End) {
-                // ۱) ارسال پیام کوتاه: توضیح + لینک قابل لمس (پیامک، پیام‌رسان‌ها، ...)
-                if (canPublish) {
-                    Button(
-                        enabled = !busy,
-                        onClick = {
+    // ---- کارهای ارسال (منطق قبلی بدون تغییر) ----
+    val doSendLink: () -> Unit = {
                             scope.launch {
                                 busy = true
                                 var code: String? = null
@@ -627,14 +342,8 @@ fun ShareExamDialog(
                                     onDismiss()
                                 }
                             }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                    ) { Text(if (busy) "صبر کنید..." else "📤 ارسال لینک") }
-                }
-                // ۲) ارسال به‌صورت فایل (برای هر اندازه)
-                TextButton(
-                    enabled = !busy && !overLimit && !(sealed && selectedIdx.isEmpty()),
-                    onClick = {
+    }
+    val doSendFile: () -> Unit = {
                         scope.launch {
                             busy = true
                             try {
@@ -681,13 +390,8 @@ fun ShareExamDialog(
                                 Toast.makeText(context, "ساخت فایل آزمون ناموفق بود", Toast.LENGTH_LONG).show()
                             }
                         }
-                    }
-                ) { Text(if (canPublish) "📎 ارسال به‌صورت فایل" else "📤 ارسال") }
-                // برای «آزمون بدون پاسخ»، گزینهٔ جداگانهٔ PDF استاندارد A4 برای دانش‌آموز
-                if (sealed && !work.isFileExam) {
-                    TextButton(
-                        enabled = !busy,
-                        onClick = {
+    }
+    val doSendPdf: () -> Unit = {
                             scope.launch {
                                 busy = true
                                 try {
@@ -704,15 +408,407 @@ fun ShareExamDialog(
                                     Toast.makeText(context, "ساخت PDF آزمون ناموفق بود", Toast.LENGTH_LONG).show()
                                 }
                             }
+    }
+
+    val cs = MaterialTheme.colorScheme
+    val canSend = !busy && !overLimit && !(sealed && selectedIdx.isEmpty())
+    val sendNote: String =
+        if (work.isFileExam) {
+            "فایل‌های سوال و پاسخ داخل یک zip می‌روند و ممکن است حجیم باشد. دانش‌آموز فایل را باز می‌کند و «باز کردن با آزمون‌یار» را می‌زند؛ یا در برنامه: «آزمون‌ساز ← فایل آزمون»."
+        } else if (sealed) {
+            "آزمون به‌صورت فایل (بدون پاسخ) ارسال می‌شود؛ ارسال با لینک برای آزمون بدون پاسخ نیست."
+        } else if (canPublish) {
+            "«ارسال لینک» یک پیام کوتاه با لینک می‌فرستد که با لمس در آزمون‌یار باز می‌شود."
+        } else {
+            "آزمون به‌صورت فایل ارسال می‌شود. گیرنده فایل را باز می‌کند و «باز کردن با آزمون‌یار» را می‌زند؛ یا در برنامه: «آزمون‌ساز ← فایل آزمون». (برای ارسال با لینک کوتاه، اتصال آنلاین و ورود به حساب معلم لازم است.)"
+        }
+
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = cs.background) {
+            Column(modifier = Modifier.fillMaxSize().imePadding()) {
+                // ---- سربرگ ----
+                Surface(color = cs.surface, shadowElevation = 3.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier.size(44.dp).clip(CircleShape).clickable(enabled = !busy) { onDismiss() },
+                            contentAlignment = Alignment.Center
+                        ) { Text("✕", fontSize = 18.sp, color = cs.onSurfaceVariant) }
+                        Spacer(Modifier.width(4.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("ارسال آزمون", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
+                            Text(work.title, fontSize = 12.sp, color = cs.onSurfaceVariant, maxLines = 1)
                         }
-                    ) { Text("📄 تبدیل به PDF استاندارد A4 و ارسال به دانش‌آموز") }
+                    }
+                }
+
+                // ---- محتوا ----
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // خلاصهٔ آزمون
+                    Surface(shape = RoundedCornerShape(20.dp), color = cs.primaryContainer) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                            Text(work.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = cs.onPrimaryContainer)
+                            if (bookName.isNotBlank()) {
+                                Text(bookName, fontSize = 12.sp, color = cs.onPrimaryContainer.copy(alpha = 0.8f))
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (work.isFileExam) {
+                                    Pill("📎 فایل‌دار (PDF / عکس)", cs.surface, cs.onSurface)
+                                } else {
+                                    Pill(GradeFmt.fa(work.questions.size.toString()) + " سوال", cs.surface, cs.onSurface)
+                                    if (testTotal > 0) Pill(GradeFmt.fa(testTotal.toString()) + " تستی", cs.surface, cs.onSurface)
+                                    if (essayTotal > 0) Pill(GradeFmt.fa(essayTotal.toString()) + " تشریحی", cs.surface, cs.onSurface)
+                                }
+                                if (work.timeLimitMin > 0) Pill("⏱ " + GradeFmt.fa(work.timeLimitMin.toString()) + " دقیقه", cs.surface, cs.onSurface)
+                            }
+                        }
+                    }
+
+                    // ---- ترکیب آزمون‌ها ----
+                    if (others.isNotEmpty()) {
+                        SendSection(
+                            "🔀", "ترکیب با آزمون‌های دیگر",
+                            if (merged) "${GradeFmt.fa(picked.size.toString())} آزمون به این آزمون اضافه شده" else "اختیاری؛ سوال‌های چند آزمون در یک آزمونِ تازه جمع می‌شود"
+                        ) {
+                            TextButton(onClick = { mixOpen = !mixOpen }) {
+                                Text(if (mixOpen) "▲ بستن فهرست" else "▼ انتخاب آزمون‌ها")
+                            }
+                            if (mixOpen) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    others.forEach { o ->
+                                        CheckRow(
+                                            checked = o.key in picked,
+                                            title = o.title + (if (o.chapter.isNotBlank()) " ‹ ${o.chapter}" else ""),
+                                            desc = GradeFmt.fa(o.questions.size.toString()) + " سوال",
+                                            onChange = { on -> picked = if (on) picked + o.key else picked - o.key }
+                                        )
+                                    }
+                                    if (merged) {
+                                        CheckRow(
+                                            checked = shuffle, title = "سوال‌ها درهم شوند",
+                                            onChange = { shuffle = it; seed = System.nanoTime() }
+                                        )
+                                        OutlinedTextField(
+                                            value = mixTitle,
+                                            onValueChange = { mixTitle = it.take(80) },
+                                            label = { Text("نام آزمونِ ترکیبی") },
+                                            placeholder = { Text(work.title) },
+                                            singleLine = true,
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        Text(
+                                            "آزمونِ ترکیبی وارد کتاب نمی‌شود؛ فقط همین ارسال ثبت می‌شود و نتیجه‌هایش را در «معلم ← 📥 نتیجه‌های رسیده» می‌بینید.",
+                                            fontSize = 12.sp, color = cs.onSurfaceVariant, lineHeight = 18.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ---- با پاسخ / بدون پاسخ ----
+                    if (canSeal) {
+                        SendSection("🎓", "نوع ارسال", "آزمون با پاسخ ارسال شود یا بدون پاسخ؟") {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                ModeCard(
+                                    selected = withAnswers, icon = "✅", title = "با پاسخ", desc = "تمرین؛ پاسخ در پایان نمایش داده می‌شود",
+                                    modifier = Modifier.weight(1f), onClick = { withAnswers = true }
+                                )
+                                ModeCard(
+                                    selected = !withAnswers, icon = "🔒", title = "بدون پاسخ", desc = "امتحان رسمی؛ نتیجه برای شما می‌آید",
+                                    modifier = Modifier.weight(1f), onClick = { withAnswers = false }
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                if (sealed) "دانش‌آموز فایل را با آزمون‌یار باز می‌کند و یک صفحهٔ جدا می‌بیند: نام را انتخاب می‌کند، پاسخ می‌دهد و در پایان فقط «ارسال» را می‌زند. پاسخ‌ها در «معلم ← 📥 نتیجه‌های رسیده» برای شما باز می‌شود؛ نمرهٔ تستی خودکار است و نمرهٔ تشریحی را شما می‌دهید."
+                                else "دانش‌آموز آزمون را در برنامه ذخیره می‌کند و با «تمرین» یا «امتحان تمرینی» (پاسخ در پایان) کار می‌کند.",
+                                fontSize = 12.sp, color = cs.onSurfaceVariant, lineHeight = 19.sp
+                            )
+                        }
+                    }
+
+                    if (sealed) {
+                        // ---- انتخاب سوال‌ها ----
+                        SendSection(
+                            "🎯", "سوال‌های ارسالی",
+                            if (manualNow != null) "انتخاب دستی: ${GradeFmt.fa(selectedIdx.size.toString())} از ${GradeFmt.fa(total.toString())} سوال"
+                            else "${GradeFmt.fa(selectedIdx.size.toString())} از ${GradeFmt.fa(total.toString())} سوال (انتخاب تصادفی)"
+                        ) {
+                            if (merged) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = mixedTestCountText,
+                                        onValueChange = { mixedTestCountText = it.filter { c -> c.isDigit() }.take(3) },
+                                        label = { Text("تستی (از $testTotal)") }, placeholder = { Text("همه") }, singleLine = true,
+                                        shape = RoundedCornerShape(14.dp),
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
+                                    )
+                                    OutlinedTextField(
+                                        value = mixedEssayCountText,
+                                        onValueChange = { mixedEssayCountText = it.filter { c -> c.isDigit() }.take(3) },
+                                        label = { Text("تشریحی (از $essayTotal)") }, placeholder = { Text("همه") }, singleLine = true,
+                                        shape = RoundedCornerShape(14.dp),
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            } else {
+                                OutlinedTextField(
+                                    value = countText,
+                                    onValueChange = { countText = it.filter { c -> c.isDigit() }.take(3) },
+                                    label = { Text("چند سوال از ${total} سوال ارسال شود؟") },
+                                    placeholder = { Text("همه") }, singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            if (total > 1) {
+                                Spacer(Modifier.height(6.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    androidx.compose.material3.OutlinedButton(
+                                        onClick = {
+                                            if (manualPick == null) manualPick = autoIdx.toSet()
+                                            manualOpen = !manualOpen
+                                        },
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) { Text(if (manualOpen) "▲ بستن فهرست" else "✋ انتخاب دستی سوال‌ها") }
+                                    if (manualNow != null) {
+                                        TextButton(onClick = { manualPick = null; manualOpen = false; pickSeed = System.nanoTime() }) {
+                                            Text("↺ تصادفی")
+                                        }
+                                    } else {
+                                        TextButton(onClick = { pickSeed = System.nanoTime() }) { Text("🎲 انتخاب دوباره") }
+                                    }
+                                }
+                                if (manualOpen && manualNow != null) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(onClick = { manualPick = work.questions.indices.toSet() }) { Text("همه") }
+                                        TextButton(onClick = { manualPick = emptySet() }) { Text("هیچ‌کدام") }
+                                        Text("هر سوالی را تیک بزنید", fontSize = 12.sp, color = cs.onSurfaceVariant)
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        work.questions.forEachIndexed { qi, q ->
+                                            CheckRow(
+                                                checked = qi in manualNow,
+                                                title = "${GradeFmt.fa((qi + 1).toString())}. " + (if (q.isTest) "🔘 " else "✍️ ") + q.q.replace("\n", " ").take(90),
+                                                onChange = { on -> manualPick = if (on) manualNow + qi else manualNow - qi }
+                                            )
+                                        }
+                                    }
+                                    if (manualNow.isEmpty()) {
+                                        Text("حداقل یک سوال را تیک بزنید.", fontSize = 12.sp, color = com.example.quizapp.ui.theme.Danger)
+                                    }
+                                }
+                            }
+                        }
+
+                        // ---- نمرهٔ سوال‌ها ----
+                        val err = Tones.error()
+                        SendSection(
+                            "📊", "نمرهٔ هر سوال",
+                            "اختیاری؛ اگر ننویسید هر سوال یک نمره حساب می‌شود. جمع نمره‌ها حداکثر ۲۰ است."
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Pill(
+                                    "جمع نمره: " + (if (pointsSum > 0.0) GradeFmt.fa(ResultLogic.scoreText(Math.round(pointsSum * 100.0) / 100.0)) else "—") + " از ۲۰",
+                                    if (overLimit) err.container else cs.primaryContainer,
+                                    if (overLimit) err.content else cs.onPrimaryContainer
+                                )
+                                Spacer(Modifier.weight(1f))
+                                TextButton(onClick = { pointsOpen = !pointsOpen }) { Text(if (pointsOpen) "▲ بستن" else "▼ تنظیم نمره‌ها") }
+                            }
+                            if (overLimit) {
+                                Text(
+                                    "⚠️ جمع نمره‌ها از ۲۰ بیشتر شده؛ نمره‌ها را کم کنید.",
+                                    fontSize = 13.sp, color = com.example.quizapp.ui.theme.Danger, lineHeight = 19.sp
+                                )
+                            }
+                            if (pointsOpen) {
+                                Spacer(Modifier.height(6.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = allPoints,
+                                        onValueChange = { allPoints = it.take(6) },
+                                        label = { Text("نمرهٔ پیش‌فرض همهٔ سوال‌ها") },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(14.dp),
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Button(
+                                        onClick = {
+                                            val v = ResultLogic.parseScore(allPoints)
+                                            if (v != null) pointTexts = work.questions.map { ResultLogic.scoreText(v) }
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                                    ) { Text("اعمال") }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    selectedIdx.forEach { i ->
+                                        val q = work.questions[i]
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                                .background(cs.surfaceVariant.copy(alpha = 0.5f)).padding(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.size(30.dp).clip(CircleShape).background(cs.primary),
+                                                contentAlignment = Alignment.Center
+                                            ) { Text(GradeFmt.fa((i + 1).toString()), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = cs.onPrimary) }
+                                            Column(modifier = Modifier.weight(1f).clickable { detailQuestionIndex = i }) {
+                                                Text(
+                                                    (if (q.isTest) "🔘 " else "✍️ ") + q.q.replace("\n", " ").take(72),
+                                                    fontSize = 13.sp, maxLines = 2, color = cs.onSurface
+                                                )
+                                                Text("نمایش کامل ‹", fontSize = 11.sp, color = cs.primary)
+                                            }
+                                            OutlinedTextField(
+                                                value = pointTexts.getOrNull(i).orEmpty(),
+                                                onValueChange = { t ->
+                                                    val l = pointTexts.toMutableList()
+                                                    while (l.size <= i) l.add("")
+                                                    l[i] = t.take(6)
+                                                    pointTexts = l
+                                                },
+                                                label = { Text("نمره") },
+                                                singleLine = true,
+                                                shape = RoundedCornerShape(12.dp),
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                                modifier = Modifier.width(92.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ---- کلاس و فهرست نام ----
+                        SendSection("👥", "کلاس و فهرست نام", "دانش‌آموز نامش را از فهرست انتخاب می‌کند؛ نه تایپ") {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                allClasses.forEach { c ->
+                                    val cnt = c.data.students.map { it.name.trim() }.filter { it.isNotEmpty() }.distinct().size
+                                    ChoiceRow(
+                                        selected = c.id == rosterClassId,
+                                        title = SentLogic.classLabel(c),
+                                        desc = GradeFmt.fa(cnt.toString()) + " نفر",
+                                        onClick = { rosterClassId = c.id }
+                                    )
+                                }
+                                if (allClasses.size > 1) {
+                                    val allCnt = allClasses.flatMap { c -> c.data.students.map { it.name.trim() } }.filter { it.isNotEmpty() }.distinct().size
+                                    ChoiceRow(
+                                        selected = rosterAll,
+                                        title = "همهٔ کلاس‌ها",
+                                        desc = GradeFmt.fa(allCnt.toString()) + " نفر",
+                                        onClick = { rosterClassId = ROSTER_ALL_CLASSES }
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            if (rosterNames.isNotEmpty()) {
+                                CheckRow(
+                                    checked = rosterOn,
+                                    title = "فهرست " + (if (rosterAll) "همهٔ کلاس‌ها" else "همین کلاس") + " داخل فایل برود",
+                                    desc = GradeFmt.fa(rosterNames.size.toString()) + " نفر؛ دانش‌آموز نامش را انتخاب می‌کند",
+                                    onChange = { rosterOn = it }
+                                )
+                            } else {
+                                val warn = Tones.warn()
+                                Text(
+                                    "این کلاس هنوز دانش‌آموزی ندارد؛ در «دفتر نمرات» اضافه کنید یا کلاس دیگری را انتخاب کنید. تا آن موقع دانش‌آموز نامش را تایپ می‌کند.",
+                                    fontSize = 12.sp, lineHeight = 18.sp, color = warn.content,
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(warn.container).padding(12.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // ---- توضیح روش ارسال ----
+                    val info = Tones.info()
+                    Text(
+                        sendNote, fontSize = 12.sp, lineHeight = 19.sp, color = info.content,
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(info.container).padding(14.dp)
+                    )
+                    if (work.isFileExam) {
+                        androidx.compose.material3.OutlinedButton(
+                            enabled = !busy,
+                            onClick = { scope.launch { shareExamFiles(context, work.questionFiles, work.title + " - سوال", "ارسال فایل سوال‌ها") } },
+                            shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()
+                        ) { Text("📄 ارسال فقط PDF / عکس سوال‌ها") }
+                        if (work.answerFiles.isNotEmpty()) {
+                            androidx.compose.material3.OutlinedButton(
+                                enabled = !busy,
+                                onClick = { scope.launch { shareExamFiles(context, work.answerFiles, work.title + " - پاسخ", "ارسال فایل پاسخ‌ها") } },
+                                shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()
+                            ) { Text("📄 ارسال فقط PDF / عکس پاسخ‌ها") }
+                        }
+                    }
+                    if (sealed && !work.isFileExam) {
+                        androidx.compose.material3.OutlinedButton(
+                            enabled = !busy && !overLimit && selectedIdx.isNotEmpty(),
+                            onClick = doSendPdf,
+                            shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()
+                        ) { Text("📄 ارسال به‌صورت PDF استاندارد A4") }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
+
+                // ---- نوار دکمه‌ها (همیشه پایین) ----
+                Surface(color = cs.surface, shadowElevation = 8.dp) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        if (busy) {
+                            Text(
+                                "در حال آماده‌سازی فایل...", fontSize = 13.sp, color = cs.onSurfaceVariant,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+                            )
+                        }
+                        if (canPublish) {
+                            Button(
+                                enabled = !busy,
+                                onClick = doSendLink,
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                            ) { Text(if (busy) "صبر کنید..." else "📤 ارسال لینک", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                            Spacer(Modifier.height(8.dp))
+                            androidx.compose.material3.OutlinedButton(
+                                enabled = canSend,
+                                onClick = doSendFile,
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            ) { Text("📎 ارسال به‌صورت فایل") }
+                        } else {
+                            Button(
+                                enabled = canSend,
+                                onClick = doSendFile,
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                            ) { Text("📤 ارسال", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                        }
+                        TextButton(enabled = !busy, onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                            Text("بستن", color = cs.onSurfaceVariant)
+                        }
+                    }
                 }
             }
-        },
-        dismissButton = {
-            TextButton(enabled = !busy, onClick = onDismiss) { Text("بستن") }
         }
-    )
+    }
     detailQuestionIndex?.let { qi ->
         val q = work.questions.getOrNull(qi)
         if (q != null) AlertDialog(
@@ -738,6 +834,124 @@ fun ShareExamDialog(
                 }
             },
             confirmButton = { TextButton(onClick = { detailQuestionIndex = null }) { Text("بستن") } }
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// اجزای ظاهری پنجرهٔ ارسال آزمون
+// ---------------------------------------------------------------------------
+
+/** یک بخش (کارت) در پنجرهٔ ارسال: نشان، عنوان، توضیح کوتاه و محتوا */
+@Composable
+private fun SendSection(icon: String, title: String, subtitle: String = "", content: @Composable () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(20.dp), color = cs.surface,
+        border = BorderStroke(1.dp, cs.outlineVariant)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(icon, 36)
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
+                    if (subtitle.isNotBlank()) {
+                        Text(subtitle, fontSize = 12.sp, color = cs.onSurfaceVariant, lineHeight = 18.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            content()
+        }
+    }
+}
+
+/** گزینهٔ تکی (دایره‌ای) */
+@Composable
+private fun ChoiceRow(selected: Boolean, title: String, desc: String = "", onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(shape)
+            .background(if (selected) cs.primaryContainer else Color.Transparent)
+            .border(if (selected) 2.dp else 1.dp, if (selected) cs.primary else cs.outlineVariant, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier.size(22.dp).clip(CircleShape)
+                .border(2.dp, if (selected) cs.primary else cs.outline, CircleShape)
+                .background(if (selected) cs.primary else Color.Transparent),
+            contentAlignment = Alignment.Center
+        ) { if (selected) Text("✓", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.onPrimary) }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title, fontSize = 14.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) cs.onPrimaryContainer else cs.onSurface
+            )
+            if (desc.isNotBlank()) Text(desc, fontSize = 12.sp, color = cs.onSurfaceVariant, lineHeight = 17.sp)
+        }
+    }
+}
+
+/** گزینهٔ چندتایی (مربعی) */
+@Composable
+private fun CheckRow(checked: Boolean, title: String, desc: String = "", onChange: (Boolean) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(shape)
+            .background(if (checked) cs.primaryContainer else Color.Transparent)
+            .border(if (checked) 2.dp else 1.dp, if (checked) cs.primary else cs.outlineVariant, shape)
+            .clickable { onChange(!checked) }
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp))
+                .border(2.dp, if (checked) cs.primary else cs.outline, RoundedCornerShape(6.dp))
+                .background(if (checked) cs.primary else Color.Transparent),
+            contentAlignment = Alignment.Center
+        ) { if (checked) Text("✓", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.onPrimary) }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title, fontSize = 13.sp, lineHeight = 20.sp, maxLines = 3,
+                fontWeight = if (checked) FontWeight.Bold else FontWeight.Normal,
+                color = if (checked) cs.onPrimaryContainer else cs.onSurface
+            )
+            if (desc.isNotBlank()) Text(desc, fontSize = 12.sp, color = cs.onSurfaceVariant, lineHeight = 17.sp)
+        }
+    }
+}
+
+/** کارت بزرگِ انتخاب نوع ارسال (با پاسخ / بدون پاسخ) */
+@Composable
+private fun ModeCard(selected: Boolean, icon: String, title: String, desc: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier = modifier.clip(shape)
+            .background(if (selected) cs.primaryContainer else Color.Transparent)
+            .border(if (selected) 2.dp else 1.dp, if (selected) cs.primary else cs.outlineVariant, shape)
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(icon, fontSize = 26.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            title, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+            color = if (selected) cs.onPrimaryContainer else cs.onSurface
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            desc, fontSize = 11.sp, lineHeight = 16.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = cs.onSurfaceVariant
         )
     }
 }
