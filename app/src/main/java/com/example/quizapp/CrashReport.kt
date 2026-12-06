@@ -31,7 +31,7 @@ object CrashReport {
                 val sw = StringWriter()
                 error.printStackTrace(PrintWriter(sw))
                 File(app.filesDir, FILE).writeText(
-                    "نسخه: 2.0\nدستگاه: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} (اندروید ${android.os.Build.VERSION.SDK_INT})\n\n" +
+                    "نسخه: ${versionOf(app)}\nدستگاه: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} (اندروید ${android.os.Build.VERSION.SDK_INT})\n\n" +
                         sw.toString().take(6000)
                 )
             } catch (e: Throwable) {
@@ -43,6 +43,12 @@ object CrashReport {
             if (onMain) previous?.uncaughtException(thread, error)
             else try { File(app.filesDir, FILE).delete() } catch (e: Throwable) { }
         }
+    }
+
+    private fun versionOf(context: Context): String = try {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    } catch (e: Throwable) {
+        "?"
     }
 
     /** اگر خطای قبلی ثبت شده باشد متن آن را برمی‌گرداند */
