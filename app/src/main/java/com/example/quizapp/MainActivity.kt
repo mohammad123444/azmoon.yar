@@ -174,6 +174,10 @@ sealed interface Screen {
     object Teacher : Screen
     /** منوی «معلم»: دفتر نمرات و نتایج */
     object TeacherHub : Screen
+    /** فهرست «آزمون‌های ارسال‌شده» (هر ارسال یک رکورد) */
+    object SentList : Screen
+    /** نتیجه‌ها و نمره‌دهیِ یک آزمون ارسال‌شده */
+    data class SentResults(val sentId: String) : Screen
     /** فهرست آزمون‌های تستی برای دیدن نتایج */
     object ResultsList : Screen
     /** آزمون ضمن خدمت: ارسال آزمونِ آماده به هوش مصنوعی برای جدا کردن سوال و پاسخ */
@@ -220,6 +224,8 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
             is Screen.Teacher -> arrayListOf("teacher")
             is Screen.TeacherHub -> arrayListOf("thub")
             is Screen.ResultsList -> arrayListOf("rlist")
+            is Screen.SentList -> arrayListOf("sentlist")
+            is Screen.SentResults -> arrayListOf("sres", s.sentId)
             is Screen.InService -> arrayListOf("inservice", s.mode.toString())
             is Screen.Online -> arrayListOf("online")
             is Screen.Search -> arrayListOf("search")
@@ -256,6 +262,8 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
                 "teacher" -> Screen.Teacher
                 "thub" -> Screen.TeacherHub
                 "rlist" -> Screen.ResultsList
+                "sentlist" -> Screen.SentList
+                "sres" -> Screen.SentResults(l[1])
                 "inservice" -> Screen.InService(l.getOrNull(1)?.toIntOrNull() ?: 0)
                 "online" -> Screen.Online
                 "search" -> Screen.Search
@@ -499,9 +507,11 @@ fun AppRoot(
                 if (studentResult != null) {
                     // نتیجهٔ دانش‌آموز (فقط در دستگاه معلم کاربرد دارد): ذخیره و نمایش در صفحهٔ نتایج
                     ResultStore.add(context, studentResult)
-                    var target: Screen? = null
+                    // اول ارسالی که این نتیجه به آن تعلق دارد؛ بعد آزمون‌های کتاب
+                    val sentList = SentStore.loadAll(context)
+                    var target: Screen? = SentLogic.owner(studentResult, sentList)?.let { Screen.SentResults(it.id) }
                     for (b in books) for (e in b.exams) {
-                        if (target == null && ResultStore.forExam(listOf(StoredResult(studentResult, 0L)), b.name, e).isNotEmpty()) {
+                        if (target == null && ResultStore.forExam(listOf(StoredResult(studentResult, 0L)), b.name, e, sentList).isNotEmpty()) {
                             target = Screen.TeacherResults(b.name, e.chapter, e.key)
                         }
                     }
@@ -544,6 +554,8 @@ fun AppRoot(
         is Screen.Teacher -> Screen.Home
         is Screen.TeacherHub -> Screen.Home
         is Screen.ResultsList -> Screen.TeacherHub
+        is Screen.SentList -> Screen.TeacherHub
+        is Screen.SentResults -> Screen.SentList
         is Screen.InService -> Screen.Import()
         is Screen.Import -> Screen.Home
         is Screen.Online -> onlineParent
@@ -573,7 +585,7 @@ fun AppRoot(
         is Screen.Library, is Screen.LibraryBook -> Screen.Library
         is Screen.Import, is Screen.Search, is Screen.Online -> Screen.Import()
         is Screen.InService -> Screen.Import()
-        is Screen.TeacherHub, is Screen.ResultsList,
+        is Screen.TeacherHub, is Screen.ResultsList, is Screen.SentList, is Screen.SentResults,
         is Screen.TeacherResults, is Screen.Gradebook, is Screen.Grades -> Screen.TeacherHub
         is Screen.Teacher, is Screen.TeacherBook, is Screen.TeacherChapter,
         is Screen.ExamEditor, is Screen.FileExamEditor, is Screen.TestEditor -> Screen.Teacher
@@ -692,7 +704,17 @@ fun AppRoot(
                     is Screen.TeacherHub -> com.example.quizapp.screens.TeacherHubScreen(
                         books = books,
                         onOpenGradebook = { screen = Screen.Gradebook },
-                        onOpenResults = { screen = Screen.ResultsList }
+                        onOpenResults = { screen = Screen.ResultsList },
+                        onOpenSent = { screen = Screen.SentList }
+                    )
+                    is Screen.SentList -> com.example.quizapp.screens.SentListScreen(
+                        onBack = { screen = Screen.TeacherHub },
+                        onOpen = { screen = Screen.SentResults(it) }
+                    )
+                    is Screen.SentResults -> com.example.quizapp.screens.SentResultsScreen(
+                        sentId = s.sentId,
+                        onBack = { screen = Screen.SentList },
+                        onDeleted = { screen = Screen.SentList }
                     )
                     is Screen.InService -> com.example.quizapp.screens.InServiceScreen(
                         books = books,

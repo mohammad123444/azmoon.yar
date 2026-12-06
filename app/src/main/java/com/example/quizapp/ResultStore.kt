@@ -84,12 +84,27 @@ object ResultStore {
         if (left.size != all.size) writeAll(context, left)
     }
 
-    /** نتیجه‌های یک آزمون: هم‌نام و هم‌محتوا (حتی اگر به فصل دیگر منتقل شده)، یا هم‌نام در همان کتاب و فصل (اگر بعد از ارسال ویرایش شده) */
-    fun forExam(all: List<StoredResult>, bookName: String, exam: Exam): List<StoredResult> {
+    /** چند نتیجه را یک‌جا حذف می‌کند (مثلاً وقتی یک «آزمون ارسال‌شده» حذف می‌شود) */
+    fun removeAll(context: Context, ids: Set<String>) {
+        if (ids.isEmpty()) return
+        val all = loadAll(context)
+        val left = all.filter { it.result.id !in ids }
+        if (left.size != all.size) writeAll(context, left)
+    }
+
+    /**
+     * نتیجه‌های یک آزمونِ کتاب: هم‌شناسه (حتی بعد از ویرایش و تغییر نام)، یا هم‌نام و هم‌محتوا (حتی اگر به فصل دیگر منتقل شده)،
+     * یا هم‌نام در همان کتاب و فصل (اگر بعد از ارسال ویرایش شده).
+     * sent: «آزمون‌های ارسال‌شده»؛ نتیجه‌ای که به یکی از آن‌ها تعلق دارد در صفحهٔ همان ارسال دیده می‌شود، نه اینجا.
+     */
+    fun forExam(all: List<StoredResult>, bookName: String, exam: Exam, sent: List<SentExam> = emptyList()): List<StoredResult> {
         val fp = SessionLogic.fingerprint(exam)
         return all.filter {
-            (it.result.fingerprint == fp && it.result.examTitle == exam.title) ||
-                (it.result.bookName == bookName && it.result.chapter == exam.chapter && it.result.examTitle == exam.title)
+            !SentLogic.ownedBySent(it.result, sent) && (
+                (it.result.examId.isNotBlank() && it.result.examId == exam.id) ||
+                    (it.result.fingerprint == fp && it.result.examTitle == exam.title) ||
+                    (it.result.bookName == bookName && it.result.chapter == exam.chapter && it.result.examTitle == exam.title)
+                )
         }
     }
 }

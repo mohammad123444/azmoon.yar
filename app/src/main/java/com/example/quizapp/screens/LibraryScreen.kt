@@ -70,6 +70,7 @@ import com.example.quizapp.LibraryYears
 import com.example.quizapp.PdfMeta
 import com.example.quizapp.WebResult
 import com.example.quizapp.WebSearch
+import com.example.quizapp.PdfFiles
 import com.example.quizapp.ui.theme.GreenPrimary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -134,7 +135,7 @@ fun LibraryScreen(
             searching = true
             search.results = null
             search.metas.clear()
-            withContext(Dispatchers.IO) { WebSearch.clearCache(context) }
+            withContext(Dispatchers.IO) { PdfFiles.clearCache(context) }
             val found = withContext(Dispatchers.IO) {
                 try { WebSearch.searchPdfs(q, 0) } catch (e: Exception) { null }
             }

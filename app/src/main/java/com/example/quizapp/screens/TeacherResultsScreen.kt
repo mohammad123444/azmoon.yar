@@ -50,7 +50,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.example.quizapp.ExamSearch
 import com.example.quizapp.ResultCodec
 import com.example.quizapp.ResultLogic
+import com.example.quizapp.PersianDate
 import com.example.quizapp.ResultStore
+import com.example.quizapp.SentLogic
+import com.example.quizapp.SentStore
+import com.example.quizapp.StudentResult
 import com.example.quizapp.StoredResult
 import com.example.quizapp.ui.theme.GreenDark
 import com.example.quizapp.ui.theme.GreenLight
@@ -63,6 +67,9 @@ private val ResRedLight = com.example.quizapp.ui.theme.DangerLight
  * پنل معلم — نتیجهٔ دانش‌آموزان در یک آزمون تستی.
  * دانش‌آموز «متن نتیجه» را می‌فرستد؛ معلم آن را اینجا وارد می‌کند، نمرهٔ خودکار را می‌بیند
  * و در صورت نیاز نمرهٔ دلخواه خودش را ثبت می‌کند.
+ *
+ * دو ورودی دارد: آزمونی که در کتاب است (TeacherResultsScreen) و یک «آزمون ارسال‌شده» (SentResultsScreen).
+ * هر دو از همان ResultsPanel استفاده می‌کنند.
  */
 @Composable
 fun TeacherResultsScreen(
@@ -73,27 +80,106 @@ fun TeacherResultsScreen(
 ) {
     val context = LocalContext.current
     val exam = books.firstOrNull { it.name == bookName }?.exams?.firstOrNull { it.key == examKey }
-        ?.let { com.example.quizapp.SealedPoints.apply(context, it) }
-    var tick by remember { mutableIntStateOf(0) }
-    var pasteText by remember { mutableStateOf("") }
-    var pasteMessage by remember { mutableStateOf<String?>(null) }
-    var pasteOk by remember { mutableStateOf(true) }
-    var deleteTarget by remember { mutableStateOf<StoredResult?>(null) }
-    var showManual by remember { mutableStateOf(!OnlineApi.configured) }
-    var regEntries by remember { mutableStateOf<List<Pair<String, Double>>?>(null) }
-
-    val results = remember(tick, exam) {
-        if (exam == null) emptyList()
-        else ResultStore.forExam(ResultStore.loadAll(context), bookName, exam)
-            .sortedBy { ExamSearch.normalize(it.result.studentName) }
-    }
-
     if (exam == null) {
         Column(modifier = Modifier.padding(16.dp)) {
             TextButton(onClick = onBack) { Text("→ بازگشت") }
             Text("این آزمون پیدا نشد (شاید حذف یا جابه‌جا شده است).")
         }
         return
+    }
+    val sentList = remember { SentStore.loadAll(context) }
+    ResultsPanel(
+        bookName = bookName,
+        exam = exam,
+        heading = "📊 نتایج: ${exam.title}",
+        info = null,
+        online = true,
+        loadResults = { ResultStore.forExam(ResultStore.loadAll(context), bookName, exam, sentList) },
+        belongs = { r -> ResultStore.forExam(listOf(StoredResult(r, 0L)), bookName, exam, sentList).isNotEmpty() },
+        defaultDate = null,
+        preferredClassId = null,
+        footer = null,
+        onBack = onBack
+    )
+}
+
+/** نتیجه‌ها و نمره‌دهیِ یک «آزمون ارسال‌شده». onDeleted بعد از حذفِ رکورد (و نتیجه‌هایش) صدا زده می‌شود */
+@Composable
+fun SentResultsScreen(
+    sentId: String,
+    onBack: () -> Unit,
+    onDeleted: () -> Unit
+) {
+    val context = LocalContext.current
+    val sent = remember(sentId) { SentStore.get(context, sentId) }
+    if (sent == null) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            TextButton(onClick = onBack) { Text("→ بازگشت") }
+            Text("این ارسال پیدا نشد (شاید حذف شده است).")
+        }
+        return
+    }
+    val sentList = remember(sentId) { SentStore.loadAll(context) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    ResultsPanel(
+        bookName = sent.bookName,
+        exam = sent.exam,
+        heading = "📨 ${sent.title}",
+        info = SentLogic.infoLine(sent),
+        online = false,
+        loadResults = { SentLogic.resultsFor(sent, ResultStore.loadAll(context), sentList) },
+        belongs = { r -> SentLogic.owner(r, sentList)?.id == sent.id },
+        defaultDate = PersianDate.format(sent.sentAt),
+        preferredClassId = sent.classId.takeIf { it.isNotBlank() },
+        footer = {
+            OutlinedButton(
+                onClick = { confirmDelete = true },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) { Text("🗑 حذف این ارسال و نتیجه‌هایش", color = ResRed) }
+        },
+        onBack = onBack
+    )
+    if (confirmDelete) {
+        ConfirmDeleteDialog(
+            title = "آیا مطمئن هستید؟",
+            message = "رکورد ارسالِ «${sent.title}» و همهٔ نتیجه‌های دانش‌آموزانِ آن حذف می‌شود و قابل بازگشت نیست. نمره‌هایی که در دفتر نمرات ثبت کرده‌اید دست‌نخورده می‌مانند.",
+            onConfirm = {
+                val ids = SentLogic.resultsFor(sent, ResultStore.loadAll(context), sentList).map { it.result.id }.toSet()
+                ResultStore.removeAll(context, ids)
+                SentStore.remove(context, sent.id)
+                confirmDelete = false
+                onDeleted()
+            },
+            onDismiss = { confirmDelete = false }
+        )
+    }
+}
+
+@Composable
+private fun ResultsPanel(
+    bookName: String,
+    exam: Exam,
+    heading: String,
+    info: String?,
+    online: Boolean,
+    loadResults: () -> List<StoredResult>,
+    belongs: (StudentResult) -> Boolean,
+    defaultDate: String?,
+    preferredClassId: String?,
+    footer: (@Composable () -> Unit)?,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    var tick by remember { mutableIntStateOf(0) }
+    var pasteText by remember { mutableStateOf("") }
+    var pasteMessage by remember { mutableStateOf<String?>(null) }
+    var pasteOk by remember { mutableStateOf(true) }
+    var deleteTarget by remember { mutableStateOf<StoredResult?>(null) }
+    var showManual by remember { mutableStateOf(!(online && OnlineApi.configured)) }
+    var regEntries by remember { mutableStateOf<List<Pair<String, Double>>?>(null) }
+
+    val results = remember(tick, exam) {
+        loadResults().sortedBy { ExamSearch.normalize(it.result.studentName) }
     }
 
     fun effective(s: StoredResult): Double =
@@ -108,7 +194,8 @@ fun TeacherResultsScreen(
     ) {
         TextButton(onClick = onBack) { Text("→ بازگشت") }
         Text("کتاب: $bookName", color = Color.Gray)
-        Text("📊 نتایج: ${exam.title}", style = MaterialTheme.typography.headlineSmall)
+        Text(heading, style = MaterialTheme.typography.headlineSmall)
+        if (info != null) Text(info, color = Color.Gray, fontSize = 13.sp, lineHeight = 19.sp)
         Spacer(Modifier.height(6.dp))
         if (results.isEmpty()) {
             Text("هنوز نتیجه‌ای وارد نشده است.", color = Color.Gray)
@@ -121,8 +208,10 @@ fun TeacherResultsScreen(
         }
         Spacer(Modifier.height(12.dp))
 
-        OnlineCard(bookName = bookName, exam = exam, onFetched = { tick++ })
-        Spacer(Modifier.height(16.dp))
+        if (online) {
+            OnlineCard(bookName = bookName, exam = exam, onFetched = { tick++ })
+            Spacer(Modifier.height(16.dp))
+        }
 
         // ---- ورود دستی نتیجه (راه پشتیبان، وقتی نتیجه با پیام‌رسان رسیده) ----
         TextButton(onClick = { showManual = !showManual }) {
@@ -185,7 +274,7 @@ fun TeacherResultsScreen(
                             pasteMessage = "این متن، نتیجهٔ آزمون‌یار نیست یا ناقص کپی شده. از دانش‌آموز بخواهید دوباره بفرستد."
                         } else {
                             val isNew = ResultStore.add(context, r)
-                            val sameExam = ResultStore.forExam(listOf(StoredResult(r, 0L)), bookName, exam).isNotEmpty()
+                            val sameExam = belongs(r)
                             pasteOk = sameExam
                             pasteMessage = if (!sameExam) {
                                 "ذخیره شد، اما مربوط به آزمون «${r.examTitle}» است، نه این آزمون."
@@ -246,11 +335,19 @@ fun TeacherResultsScreen(
             )
             Spacer(Modifier.height(10.dp))
         }
+        if (footer != null) {
+            Spacer(Modifier.height(6.dp))
+            footer()
+        }
         Spacer(Modifier.height(16.dp))
     }
 
     regEntries?.let { list ->
-        RegisterGradeDialog(entries = list, defaultTitle = exam.title, onDismiss = { regEntries = null })
+        RegisterGradeDialog(
+            entries = list, defaultTitle = exam.title,
+            defaultDate = defaultDate, preferredClassId = preferredClassId,
+            onDismiss = { regEntries = null }
+        )
     }
 
     val deleting = deleteTarget
@@ -301,6 +398,12 @@ private fun ResultCard(
                 fontSize = 14.sp,
                 lineHeight = 21.sp
             )
+            if (ev.changed > 0) {
+                Text(
+                    "⚠️ ${ev.changed} سوال بعد از ارسال تغییر کرده یا حذف شده و در نمره حساب نشد (ویرایشِ پاسخ‌نامه یا نمره مشکلی ایجاد نمی‌کند).",
+                    color = ResRed, fontSize = 12.sp, lineHeight = 18.sp
+                )
+            }
             if (ev.ungraded > 0) {
                 Text(
                     "✍️ ${ev.ungraded} سوال تشریحی هنوز نمره ندارد؛ «دیدن پاسخ‌ها» را بزنید.",
@@ -359,8 +462,17 @@ private fun ResultCard(
                 // نمرهٔ سوال‌های تشریحی: تغییرها همین‌جا نگه داشته می‌شود و با «ذخیرهٔ نمرهٔ سوال‌ها» اعمال می‌شود
                 var draft by remember(r.id, stored.qScores) { mutableStateOf(stored.qScores) }
                 var dirty by remember(r.id, stored.qScores) { mutableStateOf(false) }
+                val resolved = ResultLogic.resolve(r, exam)
                 for (i in r.order.indices) {
-                    val q = exam.questions[r.order[i]]
+                    val q = resolved?.get(i)
+                    if (q == null) {
+                        Text(
+                            "⚠️ ${i + 1}. این سوال بعد از ارسال تغییر کرده یا حذف شده و در نمره حساب نشد.",
+                            color = ResRed, fontSize = 12.sp, lineHeight = 18.sp
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        continue
+                    }
                     val w = q.weight
                     if (q.isTest) {
                         val chosen = r.chosen[i]
@@ -429,7 +541,7 @@ private fun ResultCard(
                             // سوال تشریحیِ بدون پاسخ و بدون نمره، صفر حساب می‌شود
                             val full = draft.toMutableMap()
                             for (i in r.order.indices) {
-                                val q = exam.questions[r.order[i]]
+                                val q = resolved?.get(i) ?: continue
                                 if (!q.isTest && full[i] == null && r.textAt(i).isBlank()) full[i] = 0.0
                             }
                             onQScores(full)

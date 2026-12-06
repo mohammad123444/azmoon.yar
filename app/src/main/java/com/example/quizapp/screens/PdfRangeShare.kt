@@ -3,6 +3,7 @@ package com.example.quizapp.screens
 import android.content.Context
 import android.graphics.pdf.PdfDocument
 import com.example.quizapp.WebSearch
+import com.example.quizapp.PdfPages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -14,7 +15,7 @@ import java.io.File
 suspend fun sharePdfRange(context: Context, pdf: File, from: Int, to: Int, title: String, name: String): String? {
     val out: File? = withContext(Dispatchers.IO) {
         try {
-            val total = WebSearch.pageCount(pdf)
+            val total = PdfPages.pageCount(pdf)
             if (from < 1 || from > to || total <= 0) return@withContext null
             val last = minOf(to, total)
             val dir = File(context.cacheDir, "shared").apply { mkdirs() }
@@ -25,7 +26,7 @@ suspend fun sharePdfRange(context: Context, pdf: File, from: Int, to: Int, title
                 val doc = PdfDocument()
                 try {
                     for ((i, p) in (from..last).withIndex()) {
-                        val bmp = WebSearch.preview(pdf, p, 1240) ?: throw IllegalStateException()
+                        val bmp = PdfPages.preview(pdf, p, 1240) ?: throw IllegalStateException()
                         val info = PdfDocument.PageInfo.Builder(bmp.width, bmp.height, i + 1).create()
                         val page = doc.startPage(info)
                         page.canvas.drawBitmap(bmp, 0f, 0f, null)
@@ -84,7 +85,7 @@ private fun samplePageList(files: List<File>): List<Triple<File, Boolean, Int>> 
     for (f in files) {
         if (!f.exists()) continue
         if (com.example.quizapp.ExamFiles.isPdf(f.name)) {
-            val c = try { WebSearch.pageCount(f) } catch (e: Throwable) { 0 }
+            val c = try { PdfPages.pageCount(f) } catch (e: Throwable) { 0 }
             for (i in 1..c) all.add(Triple(f, true, i))
         } else {
             all.add(Triple(f, false, 1))
@@ -102,7 +103,7 @@ suspend fun countExamPages(context: Context, names: List<String>, dir: File? = n
         val f = if (dir != null) File(dir, name) else com.example.quizapp.ExamFiles.file(context, name)
         if (!f.exists()) continue
         n += if (com.example.quizapp.ExamFiles.isPdf(name)) {
-            try { WebSearch.pageCount(f) } catch (e: Throwable) { 0 }
+            try { PdfPages.pageCount(f) } catch (e: Throwable) { 0 }
         } else 1
     }
     n
@@ -150,7 +151,7 @@ suspend fun shareExamFilesRange(
                 val f = if (dir != null) File(dir, n) else com.example.quizapp.ExamFiles.file(context, n)
                 if (!f.exists()) continue
                 if (com.example.quizapp.ExamFiles.isPdf(n)) {
-                    val c = try { WebSearch.pageCount(f) } catch (e: Throwable) { 0 }
+                    val c = try { PdfPages.pageCount(f) } catch (e: Throwable) { 0 }
                     for (i in 1..c) all.add(Triple(f, true, i))
                 } else {
                     all.add(Triple(f, false, 1))
@@ -168,7 +169,7 @@ suspend fun shareExamFilesRange(
                 val doc = PdfDocument()
                 try {
                     for ((i, p) in (all.subList(from - 1, last) + extra).withIndex()) {
-                        val bmp = (if (p.second) WebSearch.preview(p.first, p.third, 1240) else decodeForPdf(p.first, 1240))
+                        val bmp = (if (p.second) PdfPages.preview(p.first, p.third, 1240) else decodeForPdf(p.first, 1240))
                             ?: throw IllegalStateException()
                         val info = PdfDocument.PageInfo.Builder(bmp.width, bmp.height, i + 1).create()
                         val page = doc.startPage(info)

@@ -41,6 +41,8 @@ import com.example.quizapp.PdfInbox
 import com.example.quizapp.PdfMeta
 import com.example.quizapp.WebResult
 import com.example.quizapp.WebSearch
+import com.example.quizapp.PdfFiles
+import com.example.quizapp.PdfPages
 import com.example.quizapp.ui.theme.GreenPrimary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -114,13 +116,13 @@ fun PdfSearchScreen(
             val error = withContext(Dispatchers.IO) {
                 val me = coroutineContext[Job]
                 try {
-                    val cached = WebSearch.cacheFile(context, r.url)
+                    val cached = PdfFiles.cacheFile(context, r.url)
                     if (cached.exists() && cached.length() > 0L) {
                         // همین فایل کامل پیش‌تر گرفته شده؛ دوباره دانلود نمی‌شود
                         pdf.parentFile?.mkdirs()
                         cached.copyTo(pdf, overwrite = true)
                     } else {
-                        WebSearch.downloadPdf(
+                        PdfFiles.downloadPdf(
                             r.url, pdf,
                             onProgress = { done, total ->
                                 if (total > 0L) {
@@ -136,7 +138,7 @@ fun PdfSearchScreen(
                             check = { me?.ensureActive() }
                         )
                     }
-                    WebSearch.pageCount(pdf)
+                    PdfPages.pageCount(pdf)
                     null
                 } catch (e: CancellationException) {
                     pdf.delete()
@@ -166,7 +168,7 @@ fun PdfSearchScreen(
             progressNote = ""
             state.results = null
             state.metas.clear()
-            withContext(Dispatchers.IO) { WebSearch.clearCache(context) }
+            withContext(Dispatchers.IO) { PdfFiles.clearCache(context) }
             val found = withContext(Dispatchers.IO) {
                 try { WebSearch.searchPdfs(q, 0) } catch (e: Exception) { null }
             }

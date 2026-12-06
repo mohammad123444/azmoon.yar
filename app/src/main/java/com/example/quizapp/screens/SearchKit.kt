@@ -60,6 +60,8 @@ import com.example.quizapp.PdfMeta
 import com.example.quizapp.PersianDate
 import com.example.quizapp.WebResult
 import com.example.quizapp.WebSearch
+import com.example.quizapp.PdfFiles
+import com.example.quizapp.PdfPages
 import com.example.quizapp.ui.theme.GreenDark
 import com.example.quizapp.ui.theme.GreenPrimary
 import kotlinx.coroutines.CancellationException
@@ -157,7 +159,7 @@ fun LoadMetas(items: List<WebResult>?, metas: SnapshotStateMap<String, PdfMeta>)
                         val m = withContext(Dispatchers.IO) {
                             val me = coroutineContext[Job]
                             try {
-                                WebSearch.fetchMeta(context, r.url, WebSearch.cacheFile(context, r.url), check = { me?.ensureActive() })
+                                PdfPages.fetchMeta(context, r.url, PdfFiles.cacheFile(context, r.url), check = { me?.ensureActive() })
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
@@ -424,7 +426,7 @@ fun PdfPreviewPanel(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
-    val holder = remember { arrayOfNulls<WebSearch.PdfPreview>(1) }
+    val holder = remember { arrayOfNulls<PdfPages.PdfPreview>(1) }
     var ready by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var total by remember { mutableStateOf(0) }
@@ -438,7 +440,7 @@ fun PdfPreviewPanel(
         val pv = withContext(Dispatchers.IO) {
             val me = coroutineContext[Job]
             val opened = try {
-                WebSearch.openPreview(context, url, WebSearch.cacheFile(context, url), check = { me?.ensureActive() })
+                PdfPages.openPreview(context, url, PdfFiles.cacheFile(context, url), check = { me?.ensureActive() })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -452,7 +454,7 @@ fun PdfPreviewPanel(
         } else {
             holder[0] = pv
             total = pv.pageCount
-            shown = minOf(WebSearch.PREVIEW_PAGES, pv.pageCount)
+            shown = minOf(PdfPages.PREVIEW_PAGES, pv.pageCount)
             ready = true
         }
     }

@@ -92,7 +92,7 @@ object LibraryStore {
                 }
             }
             if (total <= 0L) throw IOException("فایل خالی بود")
-            if (WebSearch.pageCount(tmp) <= 0) throw IOException("فایل PDF خراب است")
+            if (PdfPages.pageCount(tmp) <= 0) throw IOException("فایل PDF خراب است")
             if (!tmp.renameTo(dest)) {
                 tmp.copyTo(dest, overwrite = true)
                 tmp.delete()
@@ -131,9 +131,9 @@ object LibraryStore {
         val dest = file(context, id)
         val tmp = File(dest.parentFile, "$id.part")
         try {
-            WebSearch.downloadPdf(url, tmp, onProgress = onProgress, check = check)
+            PdfFiles.downloadPdf(url, tmp, onProgress = onProgress, check = check)
             if (tmp.length() > MAX_BYTES) throw IOException("حجم فایل زیاد است")
-            if (WebSearch.pageCount(tmp) <= 0) throw IOException("فایل PDF خراب است")
+            if (PdfPages.pageCount(tmp) <= 0) throw IOException("فایل PDF خراب است")
             if (!tmp.renameTo(dest)) {
                 tmp.copyTo(dest, overwrite = true)
                 tmp.delete()

@@ -32,6 +32,7 @@ object ExamPackage {
             o.optString("notes").takeIf { it.isNotBlank() }?.let { NotesStore.importAll(context, it) }
             o.optString("wrong").takeIf { it.isNotBlank() }?.let { WrongStore.importRaw(context, it) }
             o.optString("grades").takeIf { it.isNotBlank() }?.let { GradeStore.importRaw(context, it) }
+            o.optString("sent").takeIf { it.isNotBlank() }?.let { SentStore.importRaw(context, it) }
         } catch (e: Exception) { }
     }
     private const val FILES = "files/"
@@ -63,7 +64,10 @@ object ExamPackage {
             .put("qf", JSONArray(exam.questionFiles))
             .put("af", JSONArray(exam.answerFiles))
             .put("c", exam.chapter)
-            .apply { if (exam.timeLimitMin > 0) put("tl", exam.timeLimitMin) }
+            .apply {
+                if (exam.timeLimitMin > 0) put("tl", exam.timeLimitMin)
+                if (exam.id.isNotBlank()) put("eid", exam.id)
+            }
             .toString()
     }
 
@@ -88,6 +92,7 @@ object ExamPackage {
             zip.write(
                 JSONObject().put("notes", NotesStore.exportAll(context)).put("wrong", WrongStore.exportRaw(context))
                     .put("grades", GradeStore.exportRaw(context))
+                    .put("sent", SentStore.exportRaw(context))
                     .toString().toByteArray(Charsets.UTF_8)
             )
             zip.closeEntry()
@@ -161,7 +166,7 @@ object ExamPackage {
                 val d = o.optLong("d", 0L)
                 val (opts, k) = ExamStore.readOptions(o)
                 questions.add(
-                    Question(o.getString("q"), o.getString("a"), if (d > 0L) d else now, o.optString("x", ""), opts, k)
+                    Question(o.getString("q"), o.getString("a"), if (d > 0L) d else now, o.optString("x", ""), opts, k, ExamStore.readPoints(o), o.optString("id", ""))
                 )
             }
             val qf = strings(obj.optJSONArray("qf")).mapNotNull { content.nameMap[it] }
@@ -171,7 +176,7 @@ object ExamPackage {
             } else {
                 val book = obj.optString("b", "").trim().ifEmpty { "کتاب دریافتی" }
                 val title = obj.optString("t", "").trim().ifEmpty { "آزمون دریافتی" }
-                SharedExam(book, Exam(title, questions, qf, af, obj.optString("c", "").trim(), obj.optLong("tl", 0L).toInt().coerceIn(0, 600)))
+                SharedExam(book, Exam(title, questions, qf, af, obj.optString("c", "").trim(), obj.optLong("tl", 0L).toInt().coerceIn(0, 600), obj.optString("eid", "")))
             }
         } catch (e: Exception) {
             null

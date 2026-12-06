@@ -5,6 +5,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** addedAt: زمان بارگذاری سوال (میلی‌ثانیه). برای داده‌های قدیمی هنگام اولین بارگذاری مقدار می‌گیرد */
+enum class QuestionKind { TEST, ESSAY }
+
+/** نوع آزمون: تستی، تشریحی، ترکیبی (هر دو) یا فایل‌دار (PDF / عکس) */
+enum class ExamKind { TEST, ESSAY, MIXED, FILE }
+
+/** شناسهٔ تصادفی کوتاه */
+fun newEntityId(): String = java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+
 data class Question(
     val q: String,
     val a: String,
@@ -15,8 +23,29 @@ data class Question(
     val options: List<String> = emptyList(),
     val correct: Int = -1,
     /** نمرهٔ این سوال (اختیاری، برای ارسال «بدون پاسخ»)؛ صفر یعنی تعیین نشده */
-    val points: Double = 0.0
+    val points: Double = 0.0,
+    /** شناسهٔ ثابت سوال: با ویرایش عوض نمی‌شود (خالی = هنوز ذخیره نشده؛ هنگام ذخیره ساخته می‌شود) */
+    val id: String = ""
 ) {
+    /** نوع سوال: تستی یا تشریحی (همه‌جا از همین استفاده شود) */
+    val kind: QuestionKind get() = if (isTest) QuestionKind.TEST else QuestionKind.ESSAY
+
+    /**
+     * اثر انگشتِ «خودِ سوال» (متن و گزینه‌ها؛ نه پاسخ و نمره). نتیجهٔ دانش‌آموز با آن می‌فهمد
+     * سوال بعد از ارسال تغییر کرده یا فقط پاسخ‌نامه و نمره اصلاح شده است.
+     */
+    fun contentHash(): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        md.update(q.toByteArray(Charsets.UTF_8))
+        md.update(0x1F.toByte())
+        for (o in options) {
+            md.update(o.toByteArray(Charsets.UTF_8))
+            md.update(0x1D.toByte())
+        }
+        val b = md.digest()
+        return (0 until 6).joinToString("") { String.format("%02x", b[it].toInt() and 0xFF) }
+    }
+
     /** نمرهٔ مؤثر: اگر تعیین نشده باشد ۱ */
     val weight: Double get() = if (points > 0.0) points else 1.0
 
@@ -44,8 +73,18 @@ data class Exam(
     /** فصلی که آزمون داخل آن است؛ برای آزمون‌های قدیمی خالی است */
     val chapter: String = "",
     /** زمان آزمون به دقیقه؛ صفر یعنی بدون محدودیت */
-    val timeLimitMin: Int = 0
+    val timeLimitMin: Int = 0,
+    /** شناسهٔ ثابت آزمون: با ویرایش و تغییر نام عوض نمی‌شود (خالی = هنوز ذخیره نشده) */
+    val id: String = ""
 ) {
+    val kind: ExamKind
+        get() = when {
+            isFileExam -> ExamKind.FILE
+            questions.all { it.isTest } && questions.isNotEmpty() -> ExamKind.TEST
+            questions.any { it.isTest } -> ExamKind.MIXED
+            else -> ExamKind.ESSAY
+        }
+
     val isFileExam: Boolean get() = questionFiles.isNotEmpty()
 
     /** آزمون تستی: همهٔ سوال‌ها گزینه‌دار هستند */
@@ -76,11 +115,12 @@ object ExamStore {
     private const val PREFS = "exam_store"
     private const val KEY = "books_v2"
 
-    private class ParseState { var missingDate = false }
+    class ParseState { var missingDate = false; var missingId = false }
 
     /** گزینه‌ها و گزینهٔ درست (فقط برای سوال تستی نوشته می‌شود؛ قالب قدیمی بدون تغییر می‌ماند) */
     fun putTestFields(o: JSONObject, q: Question) {
         if (q.points > 0.0) o.put("p", q.points)
+        if (q.id.isNotBlank()) o.put("id", q.id)
         if (q.isTest) {
             o.put("o", JSONArray(q.options))
             o.put("k", q.correct)
@@ -108,30 +148,34 @@ object ExamStore {
         return list
     }
 
+    /** یک آزمون ← JSON (همان قالبِ ذخیرهٔ کتاب؛ برای «آزمون ارسال‌شده» هم استفاده می‌شود) */
+    fun examToJson(exam: Exam): JSONObject {
+        val qArr = JSONArray()
+        for (question in exam.questions) {
+            val qo = JSONObject()
+                .put("q", question.q)
+                .put("a", question.a)
+                .put("t", question.addedAt)
+                .put("x", question.analysis)
+            putTestFields(qo, question)
+            qArr.put(qo)
+        }
+        val eo = JSONObject()
+            .put("title", exam.title)
+            .put("questions", qArr)
+            .put("qf", JSONArray(exam.questionFiles))
+            .put("af", JSONArray(exam.answerFiles))
+            .put("ch", exam.chapter)
+        if (exam.timeLimitMin > 0) eo.put("tl", exam.timeLimitMin)
+        if (exam.id.isNotBlank()) eo.put("eid", exam.id)
+        return eo
+    }
+
     private fun booksToArray(books: List<Book>): JSONArray {
         val booksArr = JSONArray()
         for (book in books) {
             val examsArr = JSONArray()
-            for (exam in book.exams) {
-                val qArr = JSONArray()
-                for (question in exam.questions) {
-                    val qo = JSONObject()
-                        .put("q", question.q)
-                        .put("a", question.a)
-                        .put("t", question.addedAt)
-                        .put("x", question.analysis)
-                    putTestFields(qo, question)
-                    qArr.put(qo)
-                }
-                val eo = JSONObject()
-                    .put("title", exam.title)
-                    .put("questions", qArr)
-                    .put("qf", JSONArray(exam.questionFiles))
-                    .put("af", JSONArray(exam.answerFiles))
-                    .put("ch", exam.chapter)
-                if (exam.timeLimitMin > 0) eo.put("tl", exam.timeLimitMin)
-                examsArr.put(eo)
-            }
+            for (exam in book.exams) examsArr.put(examToJson(exam))
             booksArr.put(
                 JSONObject()
                     .put("name", book.name)
@@ -142,37 +186,42 @@ object ExamStore {
         return booksArr
     }
 
+    /** JSON ← یک آزمون (بدون شناسه‌دادن؛ شناسه‌های نوشته‌شده همان می‌مانند). state اختیاری است */
+    fun examFromJson(eObj: JSONObject, now: Long, state: ParseState = ParseState()): Exam {
+        val qArr = eObj.getJSONArray("questions")
+        val questions = mutableListOf<Question>()
+        for (k in 0 until qArr.length()) {
+            val qObj = qArr.getJSONObject(k)
+            val t = qObj.optLong("t", 0L)
+            if (t <= 0L) state.missingDate = true
+            val (opts, correct) = readOptions(qObj)
+            questions.add(
+                Question(
+                    qObj.getString("q"), qObj.getString("a"), if (t > 0L) t else now, qObj.optString("x", ""), opts, correct,
+                    readPoints(qObj),
+                    qObj.optString("id", "").also { if (it.isBlank()) state.missingId = true }
+                )
+            )
+        }
+        return Exam(
+            eObj.getString("title"),
+            questions,
+            readStrings(eObj.optJSONArray("qf")),
+            readStrings(eObj.optJSONArray("af")),
+            eObj.optString("ch", ""),
+            eObj.optLong("tl", 0L).toInt(),
+            eObj.optString("eid", "").also { if (it.isBlank()) state.missingId = true }
+        )
+    }
+
     private fun booksFromArray(booksArr: JSONArray, now: Long, state: ParseState): List<Book> {
         val books = mutableListOf<Book>()
         for (i in 0 until booksArr.length()) {
             val bObj = booksArr.getJSONObject(i)
             val examsArr = bObj.getJSONArray("exams")
             val exams = mutableListOf<Exam>()
-            for (j in 0 until examsArr.length()) {
-                val eObj = examsArr.getJSONObject(j)
-                val qArr = eObj.getJSONArray("questions")
-                val questions = mutableListOf<Question>()
-                for (k in 0 until qArr.length()) {
-                    val qObj = qArr.getJSONObject(k)
-                    val t = qObj.optLong("t", 0L)
-                    if (t <= 0L) state.missingDate = true
-                    val (opts, k) = readOptions(qObj)
-                    questions.add(
-                        Question(qObj.getString("q"), qObj.getString("a"), if (t > 0L) t else now, qObj.optString("x", ""), opts, k, readPoints(qObj))
-                    )
-                }
-                exams.add(
-                    Exam(
-                        eObj.getString("title"),
-                        questions,
-                        readStrings(eObj.optJSONArray("qf")),
-                        readStrings(eObj.optJSONArray("af")),
-                        eObj.optString("ch", ""),
-                        eObj.optLong("tl", 0L).toInt()
-                    )
-                )
-            }
-            books.add(Book(bObj.getString("name"), exams, readStrings(bObj.optJSONArray("chapters"))))
+            for (j in 0 until examsArr.length()) exams.add(examFromJson(examsArr.getJSONObject(j), now, state))
+            books.add(Book(bObj.getString("name"), exams.map { stampIds(it, null) }, readStrings(bObj.optJSONArray("chapters"))))
         }
         return books
     }
@@ -184,7 +233,8 @@ object ExamStore {
             val state = ParseState()
             val books = booksFromArray(JSONArray(raw), System.currentTimeMillis(), state)
             // سوال‌های قدیمیِ بدون تاریخ، همان لحظه تاریخ می‌گیرند و ذخیره می‌شوند
-            if (state.missingDate) save(context, books)
+            // سوال‌ها و آزمون‌های قدیمیِ بدون شناسه، یک‌بار شناسه می‌گیرند و ذخیره می‌شوند
+            if (state.missingDate || state.missingId) save(context, books)
             books
         } catch (e: Exception) {
             // دادهٔ خراب هرگز پاک نمی‌شود: یک نسخهٔ جدا نگه داشته می‌شود تا ذخیرهٔ بعدی آن را از بین نبرد
@@ -280,10 +330,44 @@ object ExamStore {
             } else {
                 val list = book.exams.toMutableList()
                 val idx = list.indexOfFirst { it.key == (originalKey ?: exam.key) }
-                if (idx >= 0) list[idx] = exam else list.add(exam)
-                book.copy(exams = list.filterIndexed { _, e -> e.key != exam.key || e === exam })
+                // شناسه‌ها: آزمون و سوالی که ویرایش شده شناسهٔ قبلی‌اش را نگه می‌دارد
+                val stamped = stampIds(exam, if (idx >= 0) list[idx] else null)
+                if (idx >= 0) list[idx] = stamped else list.add(stamped)
+                book.copy(exams = list.filterIndexed { _, e -> e.key != stamped.key || e === stamped })
             }
         }
+    }
+
+    /**
+     * به آزمون و سوال‌هایش شناسه می‌دهد. سوالِ بی‌شناسه اگر هم‌متن با سوالی از نسخهٔ قبلیِ همین آزمون باشد
+     * (در آزمون فایل‌دار: هم‌شماره)، شناسه و نمرهٔ آن را می‌گیرد؛ وگرنه شناسهٔ تازه می‌گیرد.
+     * شناسهٔ تکراری داخل یک آزمون (مثلاً ترکیبِ دو نسخه از یک آزمون) هم با شناسهٔ تازه عوض می‌شود.
+     */
+    fun stampIds(exam: Exam, prev: Exam?): Exam {
+        val usedPrev = HashSet<Int>()
+        val seen = HashSet<String>()
+        val qs = exam.questions.mapIndexed { i, q ->
+            var cur = q
+            if (cur.id.isBlank() && prev != null) {
+                val j: Int? = if (exam.isFileExam) {
+                    i.takeIf { it in prev.questions.indices && it !in usedPrev }
+                } else if (cur.q.isBlank()) {
+                    null
+                } else {
+                    prev.questions.indices.firstOrNull { it !in usedPrev && prev.questions[it].q == cur.q }
+                }
+                if (j != null) {
+                    usedPrev.add(j)
+                    val o = prev.questions[j]
+                    cur = cur.copy(id = o.id, points = if (cur.points > 0.0) cur.points else o.points)
+                }
+            }
+            if (cur.id.isBlank() || cur.id in seen) cur = cur.copy(id = newEntityId())
+            seen.add(cur.id)
+            cur
+        }
+        val eid = exam.id.ifBlank { prev?.id?.takeIf { it.isNotBlank() } ?: newEntityId() }
+        return exam.copy(questions = qs, id = eid)
     }
 
     /** آیا در این کتاب آزمونی با همین فصل و نام هست؟ */

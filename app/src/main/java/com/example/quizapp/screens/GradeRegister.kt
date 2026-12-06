@@ -60,11 +60,17 @@ private fun StepLabel(text: String) {
 fun RegisterGradeDialog(
     entries: List<Pair<String, Double>>,
     defaultTitle: String,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** تاریخ پیش‌فرضِ آزمونِ تازه (مثلاً تاریخ ارسال)؛ خالی = امروز */
+    defaultDate: String? = null,
+    /** کلاسِ پیش‌فرض (مثلاً کلاسِ زمان ارسال)؛ اگر دیگر وجود نداشته باشد کلاس فعال می‌ماند */
+    preferredClassId: String? = null
 ) {
     val context = LocalContext.current
     val classList = remember { GradeStore.classes(context) }
-    var classId by remember { mutableStateOf(GradeStore.activeId(context)) }
+    var classId by remember {
+        mutableStateOf(preferredClassId?.takeIf { id -> classList.any { it.id == id } } ?: GradeStore.activeId(context))
+    }
     val data = remember(classId) { GradeStore.setActive(context, classId); GradeStore.load(context) }
     val single = entries.size == 1
     fun key(n: String) = ExamSearch.normalize(n).trim()
@@ -73,7 +79,9 @@ fun RegisterGradeDialog(
     var newSubject by remember { mutableStateOf("") }
     var examId by remember(classId) { mutableStateOf<String?>(null) }   // null = آزمون تازه
     var detailId by remember { mutableStateOf<String?>(null) }
-    var date by remember { mutableStateOf(GradeFmt.showDate(GradeFmt.today())) }
+    var date by remember {
+        mutableStateOf(GradeFmt.showDate(defaultDate?.let { GradeFmt.normalizeDate(it) } ?: GradeFmt.today()))
+    }
     var title by remember { mutableStateOf(defaultTitle.take(20)) }
     var studentId by remember(classId) {
         mutableStateOf<String?>(if (single) data.students.firstOrNull { key(it.name) == key(entries[0].first) }?.id else null)

@@ -34,9 +34,10 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.text.input.KeyboardType
 import com.example.quizapp.Book
-import com.example.quizapp.ExamStore
+import com.example.quizapp.GradeStore
+import com.example.quizapp.SentLogic
+import com.example.quizapp.SentStore
 import com.example.quizapp.ResultLogic
-import com.example.quizapp.SealedPoints
 import com.example.quizapp.SessionLogic
 import com.example.quizapp.Exam
 import com.example.quizapp.ExamFiles
@@ -174,8 +175,9 @@ suspend fun shareLooseFile(context: Context, src: File, baseName: String, title:
  * لینک فقط برای آزمون‌های نوشتاریِ کوتاه کاربرد دارد.
  *
  * «بدون پاسخ»: آزمون تستی، تشریحی یا ترکیبی؛ معلم می‌تواند (اختیاری) نمرهٔ هر سوال را بنویسد.
- * «ترکیب آزمون‌ها»: سوال‌های چند آزمون (حتی از فصل‌های دیگرِ همین کتاب) در یک آزمونِ تازه جمع می‌شود
- * که در کتاب ذخیره می‌شود تا نتیجه‌ها و نمره‌دهی‌اش مثل بقیهٔ آزمون‌ها در «نتایج» باشد.
+ * «ترکیب آزمون‌ها»: سوال‌های چند آزمون (حتی از فصل‌های دیگرِ همین کتاب) در یک آزمونِ تازه جمع می‌شود.
+ * هر ارسالِ فایل یک «آزمون ارسال‌شده» (SentExam) می‌سازد: نسخهٔ ثابتِ آزمون با نمرهٔ سوال‌ها، تاریخ و کلاس؛
+ * نتیجه‌ها و نمره‌دهی به همان رکورد وصل می‌شوند و آزمونِ ترکیبی لازم نیست وارد کتاب شود.
  */
 @Composable
 fun ShareExamDialog(
@@ -191,7 +193,7 @@ fun ShareExamDialog(
 
     // ---- ترکیب چند آزمون ----
     val others: List<Exam> = remember(books, exam) {
-        if (exam.isFileExam || onBooksChange == null) emptyList()
+        if (exam.isFileExam) emptyList()
         else books.firstOrNull { it.name == bookName }?.exams.orEmpty()
             .filter { it.key != exam.key && !it.isFileExam && it.questions.isNotEmpty() }
     }
@@ -209,6 +211,8 @@ fun ShareExamDialog(
             var qs = exam.questions + extra.flatMap { it.questions }
             if (shuffle) qs = qs.shuffled(java.util.Random(seed))
             exam.copy(
+                // آزمونِ ترکیبی آزمونِ تازه‌ای است و شناسهٔ خودش را هنگام ذخیره می‌گیرد
+                id = "",
                 title = mixTitle.trim().ifBlank { "ترکیبی: ${exam.title} + ${picked.size} آزمون" },
                 questions = qs
             )
@@ -283,7 +287,7 @@ fun ShareExamDialog(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text(
-                                "آزمونِ ترکیبی با همین نام در کتاب ذخیره می‌شود تا نتیجه‌ها را در «نتایج» ببینید.",
+                                "آزمونِ ترکیبی وارد کتاب نمی‌شود؛ فقط همین ارسال ثبت می‌شود و نتیجه‌هایش را در «معلم ← 📨 آزمون‌های ارسال‌شده» می‌بینید.",
                                 fontSize = 12.sp, color = Color.Gray, lineHeight = 18.sp
                             )
                         }
@@ -456,13 +460,18 @@ fun ShareExamDialog(
                             try {
                                 val pts = parsedPoints()
                                 var toSend = if (sealed) work.copy(questions = work.questions.mapIndexed { i, q -> q.copy(points = pts[i]) }) else work
-                                // آزمونِ ترکیبی در کتاب ذخیره می‌شود تا نتیجه‌ها و نمره‌دهی‌اش در «نتایج» باشد
-                                if (merged && onBooksChange != null) {
-                                    toSend = ExamStore.withUniqueTitle(books, bookName, toSend)
-                                    onBooksChange(ExamStore.saveExam(books, bookName, null, toSend))
+                                // هر ارسال یک رکورد جدا می‌شود (نسخهٔ ثابتِ سوال‌ها و نمره‌ها، تاریخ و کلاس)؛ نتیجه‌ها به همین رکورد وصل می‌شوند.
+                                // آزمونِ ترکیبی دیگر وارد کتاب نمی‌شود و آزمونِ کتاب هم با نمرهٔ سوال‌ها عوض نمی‌شود.
+                                if (!toSend.isFileExam) {
+                                    val cls = GradeStore.classes(context).let { l -> l.firstOrNull { it.id == GradeStore.activeId(context) } ?: l.first() }
+                                    val sources = if (merged) listOf(exam.title) + others.filter { it.key in picked }.map { it.title } else listOf(exam.title)
+                                    val rec = SentLogic.create(
+                                        bookName, toSend, sealed, sources,
+                                        cls.id, SentLogic.classLabel(cls), System.currentTimeMillis()
+                                    )
+                                    SentStore.add(context, rec)
+                                    toSend = rec.exam
                                 }
-                                // نمرهٔ سوال‌ها کنار اثر انگشتِ آزمون نگه داشته می‌شود تا هنگام نتایج به کار برود
-                                if (sealed) SealedPoints.save(context, SessionLogic.fingerprint(toSend), pts)
                                 val sendExam = toSend
                                 val file = withContext(Dispatchers.IO) {
                                     val dir = File(context.cacheDir, "shared").apply { mkdirs() }

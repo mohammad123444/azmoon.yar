@@ -29,6 +29,7 @@ fun TeacherHubScreen(
     books: List<Book>,
     onOpenGradebook: () -> Unit,
     onOpenResults: () -> Unit,
+    onOpenSent: () -> Unit = {},
     onOpenInService: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -41,6 +42,8 @@ fun TeacherHubScreen(
         ManageHeader(title = "معلم")
         Spacer(Modifier.height(14.dp))
         ActionCard("🎓", "دفتر نمرات", onClick = onOpenGradebook)
+        Spacer(Modifier.height(10.dp))
+        ActionCard("📨", "آزمون‌های ارسال‌شده", onClick = onOpenSent)
         Spacer(Modifier.height(10.dp))
         ActionCard("📊", "نتایج آزمون‌ها", onClick = onOpenResults)
     }
@@ -60,9 +63,10 @@ fun ResultsListScreen(
     val context = LocalContext.current
     var tick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val all = androidx.compose.runtime.remember(tick) { ResultStore.loadAll(context) }
+    val sentList = androidx.compose.runtime.remember(tick) { com.example.quizapp.SentStore.loadAll(context) }
     // فقط آزمون‌هایی که دانش‌آموزان نتیجه‌شان را فرستاده‌اند (نه همهٔ آزمون‌های ثبت‌شده)
     val withTests = books.map { b ->
-        b to b.exams.filter { it.isTest && ResultStore.forExam(all, b.name, it).isNotEmpty() }
+        b to b.exams.filter { !it.isFileExam && ResultStore.forExam(all, b.name, it, sentList).isNotEmpty() }
     }.filter { it.second.isNotEmpty() }
     var pasteText by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var pasteMessage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
@@ -146,7 +150,7 @@ fun ResultsListScreen(
                     color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
                 )
                 tests.forEach { exam ->
-                    val n = ResultStore.forExam(all, book.name, exam).size
+                    val n = ResultStore.forExam(all, book.name, exam, sentList).size
                     ItemCard(
                         icon = "📝",
                         title = exam.title,

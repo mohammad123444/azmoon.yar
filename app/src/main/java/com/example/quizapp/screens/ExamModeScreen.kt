@@ -233,7 +233,11 @@ fun ExamModeScreen(
                 finishedAt = if (finishedAt > 0L) finishedAt else fallbackFinish,
                 reportedCorrect = tally.correct,
                 reportedTotal = total,
-                timeLimitMin = limitMin
+                timeLimitMin = limitMin,
+                // شناسهٔ آزمون و سوال‌ها: نتیجه به همان «ارسال» (و نسخهٔ سوال‌ها) وصل می‌شود
+                examId = exam.id,
+                qids = if (exam.id.isNotBlank() && questions.all { it.id.isNotBlank() }) questions.map { it.id } else emptyList(),
+                qhashes = if (exam.id.isNotBlank() && questions.all { it.id.isNotBlank() }) questions.map { it.contentHash() } else emptyList()
             )
         } else null
         ExamResultView(

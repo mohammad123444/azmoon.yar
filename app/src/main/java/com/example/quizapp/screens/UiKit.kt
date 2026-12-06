@@ -283,18 +283,18 @@ fun ActionCard(icon: String, title: String, desc: String = "", onClick: () -> Un
 
 // ---------- دسته‌بندی آزمون‌ها ----------
 
-fun examKindIcon(e: Exam): String = when {
-    e.isFileExam -> "📎"
-    e.isTest -> "☑️"
-    e.questions.any { it.isTest } -> "🔀"
-    else -> "✍️"
+fun examKindIcon(e: Exam): String = when (e.kind) {
+    com.example.quizapp.ExamKind.FILE -> "📎"
+    com.example.quizapp.ExamKind.TEST -> "☑️"
+    com.example.quizapp.ExamKind.MIXED -> "🔀"
+    com.example.quizapp.ExamKind.ESSAY -> "✍️"
 }
 
-fun examKindName(e: Exam): String = when {
-    e.isFileExam -> "PDF و عکس"
-    e.isTest -> "تستی"
-    e.questions.any { it.isTest } -> "ترکیبی"
-    else -> "تشریحی"
+fun examKindName(e: Exam): String = when (e.kind) {
+    com.example.quizapp.ExamKind.FILE -> "PDF و عکس"
+    com.example.quizapp.ExamKind.TEST -> "تستی"
+    com.example.quizapp.ExamKind.MIXED -> "ترکیبی"
+    com.example.quizapp.ExamKind.ESSAY -> "تشریحی"
 }
 
 /** برچسب‌های کارت آزمون: نوع، تعداد سوال یا فایل، زمان */
@@ -308,10 +308,10 @@ fun examChips(e: Exam): List<String> {
 
 /** آزمون‌ها را دسته‌بندی می‌کند: تستی، ترکیبی، تشریحی، فایل (دسته‌های خالی نمی‌آیند) */
 fun groupExams(exams: List<Exam>): List<Pair<String, List<Exam>>> = listOf(
-    "آزمون‌های تستی" to exams.filter { !it.isFileExam && it.isTest },
-    "آزمون‌های ترکیبی (تستی و تشریحی)" to exams.filter { !it.isFileExam && !it.isTest && it.questions.any { q -> q.isTest } },
-    "آزمون‌های تشریحی" to exams.filter { !it.isFileExam && !it.isTest && it.questions.none { q -> q.isTest } },
-    "آزمون‌های PDF و عکس" to exams.filter { it.isFileExam }
+    "آزمون‌های تستی" to exams.filter { it.kind == com.example.quizapp.ExamKind.TEST },
+    "آزمون‌های ترکیبی (تستی و تشریحی)" to exams.filter { it.kind == com.example.quizapp.ExamKind.MIXED },
+    "آزمون‌های تشریحی" to exams.filter { it.kind == com.example.quizapp.ExamKind.ESSAY },
+    "آزمون‌های PDF و عکس" to exams.filter { it.kind == com.example.quizapp.ExamKind.FILE }
 ).filter { it.second.isNotEmpty() }
 
 

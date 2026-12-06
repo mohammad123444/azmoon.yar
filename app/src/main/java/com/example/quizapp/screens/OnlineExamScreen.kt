@@ -50,6 +50,7 @@ import com.example.quizapp.ExamStore
 import com.example.quizapp.PdfInbox
 import com.example.quizapp.Question
 import com.example.quizapp.WebSearch
+import com.example.quizapp.PdfPages
 import com.example.quizapp.ui.theme.GreenPrimary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -95,7 +96,7 @@ fun OnlineExamScreen(
 
     LaunchedEffect(Unit) {
         val count = withContext(Dispatchers.IO) {
-            try { if (pdf.exists()) WebSearch.pageCount(pdf) else 0 } catch (e: Throwable) { 0 }
+            try { if (pdf.exists()) PdfPages.pageCount(pdf) else 0 } catch (e: Throwable) { 0 }
         }
         pageCount = count
         if (count > 0) {
@@ -111,7 +112,7 @@ fun OnlineExamScreen(
 
     LaunchedEffect(pageCount, previewPage) {
         if (pageCount > 0) {
-            previewBmp = withContext(Dispatchers.IO) { WebSearch.preview(pdf, previewPage, 900) }
+            previewBmp = withContext(Dispatchers.IO) { PdfPages.preview(pdf, previewPage, 900) }
         }
     }
 
@@ -352,8 +353,8 @@ fun OnlineExamScreen(
                             busyText = "در حال ذخیرهٔ صفحه‌ها..."
                             val exam = withContext(Dispatchers.IO) {
                                 try {
-                                    val q = WebSearch.extractPages(context, pdf, qf!!, qt!!)
-                                    val a = if (hasAnswers) WebSearch.extractPages(context, pdf, af!!, at!!) else webAnswerFiles
+                                    val q = PdfPages.extractPages(context, pdf, qf!!, qt!!)
+                                    val a = if (hasAnswers) PdfPages.extractPages(context, pdf, af!!, at!!) else webAnswerFiles
                                     val written = if (hasAnswers || webAnswerFiles.isNotEmpty()) emptyList() else typedAnswers
                                     Exam(name, written, q, a, chapter)
                                 } catch (e: Throwable) {

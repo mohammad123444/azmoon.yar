@@ -26,7 +26,11 @@ data class StudentResult(
     val reportedTotal: Int,
     val timeLimitMin: Int = 0,
     /** پاسخ متنیِ سوال‌های تشریحی (هم‌ترتیب با order)؛ برای آزمون تستی خالی است */
-    val texts: List<String> = emptyList()
+    val texts: List<String> = emptyList(),
+    /** شناسهٔ ثابت آزمون و شناسه + اثر انگشتِ هر سوال (هم‌ترتیب با order): نتیجه حتی بعد از ویرایش آزمون به آن وصل می‌ماند */
+    val examId: String = "",
+    val qids: List<String> = emptyList(),
+    val qhashes: List<String> = emptyList()
 ) {
     fun textAt(i: Int): String = texts.getOrNull(i).orEmpty()
 
@@ -44,25 +48,50 @@ class Evaluation(
     val fromExam: Boolean,
     val earned: Double = correct.toDouble(),
     val max: Double = total.toDouble(),
-    val ungraded: Int = 0
+    val ungraded: Int = 0,
+    /** سوال‌هایی که بعد از ارسال تغییر کرده‌اند و در نمره حساب نشدند */
+    val changed: Int = 0
 ) {
     val percent: Int get() = if (max <= 0.0) 0 else Math.round(earned * 100.0 / max).toInt()
     val score20: Double get() = if (max <= 0.0) 0.0 else Math.round(earned * 20.0 / max * 100.0) / 100.0
 }
 
 object ResultLogic {
-    /** اگر آزمونِ معلم موجود و هم‌اثرانگشت باشد، از روی پاسخ‌ها حساب می‌شود؛ وگرنه عددِ اعلام‌شدهٔ دانش‌آموز */
-    fun evaluate(r: StudentResult, exam: Exam?, qScores: Map<Int, Double> = emptyMap()): Evaluation {
-        if (exam != null && SessionLogic.fingerprint(exam) == r.fingerprint &&
-            r.order.size == r.chosen.size && r.order.isNotEmpty() &&
+    /**
+     * سوالِ هر پاسخ در آزمونِ فعلیِ معلم؛ null = آزمون به این نتیجه وصل نمی‌شود.
+     * ۱) اثر انگشتِ کل آزمون برابر است: همان آزمونِ ارسال‌شده.
+     * ۲) شناسهٔ آزمون برابر است: هر سوال با شناسه پیدا می‌شود و فقط اگر متن و گزینه‌هایش همان بوده باشد حساب می‌شود
+     *    (اصلاحِ پاسخ‌نامه، نمره یا تحلیل بعد از ارسال، نتیجه را خراب نمی‌کند). عنصرِ null یعنی آن سوال تغییر کرده یا حذف شده.
+     */
+    fun resolve(r: StudentResult, exam: Exam?): List<Question?>? {
+        if (exam == null || r.order.size != r.chosen.size || r.order.isEmpty()) return null
+        if (SessionLogic.fingerprint(exam) == r.fingerprint &&
             r.order.all { it in exam.questions.indices } && r.order.toSet().size == r.order.size
         ) {
+            return r.order.map { exam.questions[it] }
+        }
+        if (r.examId.isNotBlank() && exam.id == r.examId &&
+            r.qids.size == r.order.size && r.qhashes.size == r.order.size
+        ) {
+            val byId = HashMap<String, Question>()
+            for (q in exam.questions) if (q.id.isNotBlank() && !byId.containsKey(q.id)) byId[q.id] = q
+            return r.qids.indices.map { i -> byId[r.qids[i]]?.takeIf { it.contentHash() == r.qhashes[i] } }
+        }
+        return null
+    }
+
+    /** اگر آزمونِ معلم موجود و به نتیجه وصل باشد، از روی پاسخ‌ها حساب می‌شود؛ وگرنه عددِ اعلام‌شدهٔ دانش‌آموز */
+    fun evaluate(r: StudentResult, exam: Exam?, qScores: Map<Int, Double> = emptyMap()): Evaluation {
+        val resolved = resolve(r, exam)
+        if (resolved != null) {
             var c = 0
             var earned = 0.0
             var max = 0.0
             var ungraded = 0
+            var changed = 0
             for (i in r.order.indices) {
-                val q = exam.questions[r.order[i]]
+                val q = resolved[i]
+                if (q == null) { changed++; continue }
                 val w = q.weight
                 max += w
                 if (q.isTest) {
@@ -79,7 +108,7 @@ object ResultLogic {
                     }
                 }
             }
-            return Evaluation(c, r.order.size, true, earned, max, ungraded)
+            return Evaluation(c, r.order.size - changed, true, earned, max, ungraded, changed)
         }
         val total = r.reportedTotal.coerceAtLeast(0)
         return Evaluation(r.reportedCorrect.coerceIn(0, total), total, false)
@@ -121,6 +150,11 @@ object ResultCodec {
         .put("rt", r.reportedTotal)
         .put("tl", r.timeLimitMin)
         .apply { if (r.texts.any { it.isNotBlank() }) put("x", JSONArray(r.texts)) }
+        .apply {
+            if (r.examId.isNotBlank() && r.qids.size == r.order.size && r.qhashes.size == r.order.size) {
+                put("ei", r.examId).put("qi", JSONArray(r.qids)).put("qh", JSONArray(r.qhashes))
+            }
+        }
 
     /** null اگر داده ناقص یا ناسازگار باشد */
     fun fromJson(o: JSONObject): StudentResult? = try {
@@ -132,6 +166,10 @@ object ResultCodec {
         for (i in 0 until aa.length()) chosen.add(aa.getInt(i))
         val texts = ArrayList<String>()
         o.optJSONArray("x")?.let { xa -> for (i in 0 until xa.length()) texts.add(xa.optString(i, "").take(5000)) }
+        val qids = ArrayList<String>()
+        val qhs = ArrayList<String>()
+        o.optJSONArray("qi")?.let { qa -> for (i in 0 until qa.length()) qids.add(qa.optString(i, "")) }
+        o.optJSONArray("qh")?.let { qa -> for (i in 0 until qa.length()) qhs.add(qa.optString(i, "")) }
         if (order.size != chosen.size || order.size > 2000) null
         else StudentResult(
             fingerprint = o.getString("fp"),
@@ -146,7 +184,10 @@ object ResultCodec {
             reportedCorrect = o.optLong("rc", 0L).toInt(),
             reportedTotal = o.optLong("rt", 0L).toInt(),
             timeLimitMin = o.optLong("tl", 0L).toInt(),
-            texts = if (texts.size == order.size) texts else emptyList()
+            texts = if (texts.size == order.size) texts else emptyList(),
+            examId = o.optString("ei", ""),
+            qids = if (qids.size == order.size) qids else emptyList(),
+            qhashes = if (qhs.size == order.size) qhs else emptyList()
         )
     } catch (e: Exception) {
         null

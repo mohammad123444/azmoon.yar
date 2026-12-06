@@ -314,7 +314,10 @@ private fun DonePart(
         reportedCorrect = 0,
         reportedTotal = n,
         timeLimitMin = exam.timeLimitMin,
-        texts = if (texts.any { it.isNotBlank() }) texts else emptyList()
+        texts = if (texts.any { it.isNotBlank() }) texts else emptyList(),
+        examId = exam.id,
+        qids = if (exam.id.isNotBlank() && exam.questions.all { it.id.isNotBlank() }) exam.questions.map { it.id } else emptyList(),
+        qhashes = if (exam.id.isNotBlank() && exam.questions.all { it.id.isNotBlank() }) exam.questions.map { it.contentHash() } else emptyList()
     )
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text("✅", fontSize = 48.sp)

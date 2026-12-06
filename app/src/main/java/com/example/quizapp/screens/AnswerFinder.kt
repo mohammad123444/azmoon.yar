@@ -39,6 +39,7 @@ import com.example.quizapp.ExamFiles
 import com.example.quizapp.Question
 import com.example.quizapp.QuestionParser
 import com.example.quizapp.WebSearch
+import com.example.quizapp.PdfPages
 import com.example.quizapp.ui.theme.GreenLight
 import com.example.quizapp.ui.theme.GreenPrimary
 import kotlinx.coroutines.Dispatchers
@@ -109,14 +110,14 @@ fun AnswerFinder(
                 try {
                     val dir = File(context.cacheDir, "shared").apply { mkdirs() }
                     val target = File(dir, "questions.pdf")
-                    val total = WebSearch.pageCount(questionPdf)
+                    val total = PdfPages.pageCount(questionPdf)
                     if (from == 1 && to >= total) {
                         questionPdf.copyTo(target, overwrite = true)
                     } else {
                         val doc = PdfDocument()
                         try {
                             for ((i, p) in (from..minOf(to, total)).withIndex()) {
-                                val bmp = WebSearch.preview(questionPdf, p, 1240) ?: throw IllegalStateException()
+                                val bmp = PdfPages.preview(questionPdf, p, 1240) ?: throw IllegalStateException()
                                 val info = PdfDocument.PageInfo.Builder(bmp.width, bmp.height, i + 1).create()
                                 val page = doc.startPage(info)
                                 page.canvas.drawBitmap(bmp, 0f, 0f, null)
