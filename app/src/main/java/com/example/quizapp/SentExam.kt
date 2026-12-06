@@ -72,6 +72,7 @@ object SentLogic {
 object SentStore {
     private const val PREFS = "sent_exams"
     private const val KEY = "sent_v1"
+    private val COLL = DocDb.Coll("sent", PREFS, KEY) { it.optString("id") }
 
     private fun toJson(s: SentExam): JSONObject = JSONObject()
         .put("id", s.id)
@@ -117,12 +118,12 @@ object SentStore {
     private fun write(context: Context, list: List<SentExam>) {
         val arr = JSONArray()
         list.forEach { arr.put(toJson(it)) }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
+        DocDb.write(context, COLL, arr.toString())
     }
 
     /** همهٔ ارسال‌ها؛ تازه‌ترین اول */
     fun loadAll(context: Context): List<SentExam> =
-        parse(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null))
+        parse(DocDb.read(context, COLL))
             .sortedByDescending { it.sentAt }
 
     fun get(context: Context, id: String): SentExam? = loadAll(context).firstOrNull { it.id == id }

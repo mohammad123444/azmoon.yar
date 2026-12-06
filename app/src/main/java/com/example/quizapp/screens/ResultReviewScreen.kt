@@ -177,6 +177,7 @@ private fun ReviewBody(
     var selId by remember(classId) {
         mutableStateOf<String?>(
             oldRef?.takeIf { it.classId == classId && data.students.any { s -> s.id == it.studentId } }?.studentId
+                ?: r.studentId.takeIf { it.isNotBlank() }?.let { sid -> data.students.firstOrNull { it.id == sid }?.id }
                 ?: InboxLogic.autoPick(data.students, typed)?.id
         )
     }

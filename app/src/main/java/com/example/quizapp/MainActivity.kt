@@ -91,7 +91,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** پیشوندِ ورودی‌هایی که فایل هستند (zip، JSON یا متن)؛ محتوا بعداً در پس‌زمینه خوانده می‌شود */
-private const val FILE_PREFIX = "azmoon-file:"
 
 class MainActivity : ComponentActivity() {
     // لینک یا فایل آزمونی که از بیرون برنامه رسیده است
@@ -111,7 +110,7 @@ class MainActivity : ComponentActivity() {
             else -> null
         }
         if (uri == null) return null
-        return if (uri.scheme == "content" || uri.scheme == "file") FILE_PREFIX + uri.toString() else uri.toString()
+        return if (uri.scheme == "content" || uri.scheme == "file") IncomingLink.FILE_PREFIX + uri.toString() else uri.toString()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -164,125 +163,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-
-/** صفحه‌های اپ */
-sealed interface Screen {
-    object Home : Screen
-    object Settings : Screen
-    data class Import(val prefill: String = "", val book: String = "", val chapter: String = "") : Screen
-    object Teacher : Screen
-    /** منوی «معلم»: نتیجه‌های رسیده و دفتر نمرات */
-    object TeacherHub : Screen
-    /** «نتیجه‌های رسیده»: همهٔ نتیجه‌ها یک‌جا، دسته‌بندی‌شده بر اساس آزمون */
-    object ResultsList : Screen
-    /** بررسی، نمره‌دهی، مشخص‌کردنِ دانش‌آموز و تأییدِ یک نتیجه (شناسهٔ نتیجه) */
-    data class ResultReview(val resultId: String) : Screen
-    /** آزمون ضمن خدمت: ارسال آزمونِ آماده به هوش مصنوعی برای جدا کردن سوال و پاسخ */
-    /** mode 0: سوال و پاسخ در PDF؛ mode 1: سوال تایپی + پاسخ دست‌نویس */
-    data class InService(val mode: Int = 0) : Screen
-    object Online : Screen
-    object Search : Screen
-    object Library : Screen
-    data class LibraryBook(val id: String, val title: String) : Screen
-    data class StudentBook(val bookName: String) : Screen
-    data class StudentChapter(val bookName: String, val chapter: String) : Screen
-    data class Setup(val bookName: String, val exam: Exam) : Screen
-    data class Quiz(val bookName: String, val exam: Exam, val count: Int, val resume: SavedSession? = null) : Screen
-    data class ExamMode(
-        val bookName: String, val exam: Exam, val count: Int,
-        val resume: SavedSession? = null, val studentName: String = ""
-    ) : Screen
-    data class FileExam(val bookName: String, val exam: Exam) : Screen
-    data class TeacherBook(val bookName: String) : Screen
-    data class TeacherChapter(val bookName: String, val chapter: String) : Screen
-    data class ExamEditor(val bookName: String, val chapter: String, val examKey: String?) : Screen
-    data class FileExamEditor(val bookName: String, val chapter: String, val examKey: String?) : Screen
-    data class TestEditor(val bookName: String, val chapter: String, val examKey: String?) : Screen
-    /** دفتر نمرات معلم: فهرست دروس و دانش‌آموزان */
-    object Gradebook : Screen
-    /** جدول نمره‌های یک درس (شناسهٔ درس) */
-    data class Grades(val subjectId: String) : Screen
-    /** «امتحان بدون پاسخ»: صفحهٔ جدا برای دانش‌آموز؛ بدون سرتیتر و تب‌های برنامه، بدون ذخیره در کتاب‌ها */
-    data class Sealed(val shared: SharedExam) : Screen
-}
-
-private const val MAX_SAVED_PREFILL = 20000
-
-/**
- * ذخیرهٔ صفحهٔ فعلی برای زمانی که سیستم برنامه را هنگام باز بودن انتخابگر فایل می‌بندد.
- * صفحه‌های دارای آزمون فقط با نام کتاب/فصل/آزمون ذخیره می‌شوند و هنگام بازگشت از روی فهرست کتاب‌ها ساخته می‌شوند.
- */
-private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayList<String>> = Saver(
-    save = { s ->
-        when (s) {
-            is Screen.Home -> arrayListOf("home")
-            is Screen.Settings -> arrayListOf("settings")
-            is Screen.Teacher -> arrayListOf("teacher")
-            is Screen.TeacherHub -> arrayListOf("thub")
-            is Screen.ResultsList -> arrayListOf("rlist")
-            is Screen.ResultReview -> arrayListOf("rrev", s.resultId)
-            is Screen.InService -> arrayListOf("inservice", s.mode.toString())
-            is Screen.Online -> arrayListOf("online")
-            is Screen.Search -> arrayListOf("search")
-            is Screen.Library -> arrayListOf("library")
-            is Screen.LibraryBook -> arrayListOf("libbook", s.id, s.title)
-            is Screen.Import -> arrayListOf("import", if (s.prefill.length <= MAX_SAVED_PREFILL) s.prefill else "", s.book, s.chapter)
-            is Screen.StudentBook -> arrayListOf("sbook", s.bookName)
-            is Screen.StudentChapter -> arrayListOf("schap", s.bookName, s.chapter)
-            is Screen.Setup -> arrayListOf("setup", s.bookName, s.exam.chapter, s.exam.title)
-            is Screen.Quiz -> arrayListOf("quiz", s.bookName, s.exam.chapter, s.exam.title, s.count.toString())
-            is Screen.ExamMode -> arrayListOf("emode", s.bookName, s.exam.chapter, s.exam.title, s.count.toString())
-            is Screen.FileExam -> arrayListOf("fexam", s.bookName, s.exam.chapter, s.exam.title)
-            is Screen.TeacherBook -> arrayListOf("tbook", s.bookName)
-            is Screen.TeacherChapter -> arrayListOf("tchap", s.bookName, s.chapter)
-            is Screen.ExamEditor ->
-                arrayListOf("ed", s.bookName, s.chapter).also { l -> s.examKey?.let { l.add(it) } }
-            is Screen.FileExamEditor ->
-                arrayListOf("fed", s.bookName, s.chapter).also { l -> s.examKey?.let { l.add(it) } }
-            is Screen.TestEditor ->
-                arrayListOf("ted", s.bookName, s.chapter).also { l -> s.examKey?.let { l.add(it) } }
-            is Screen.Gradebook -> arrayListOf("gbook")
-            is Screen.Grades -> arrayListOf("grades", s.subjectId)
-            is Screen.Sealed -> arrayListOf("home") // بعد از بسته‌شدنِ کاملِ برنامه، آزمون را باید دوباره از فایل باز کرد
-        }
-    },
-    restore = { l ->
-        val books = booksProvider()
-        fun exam(book: String, chapter: String, title: String): Exam? =
-            books.firstOrNull { it.name == book }?.exams?.firstOrNull { it.chapter == chapter && it.title == title }
-        try {
-            when (l[0]) {
-                "settings" -> Screen.Settings
-                "teacher" -> Screen.Teacher
-                "thub" -> Screen.TeacherHub
-                "rlist" -> Screen.ResultsList
-                "rrev" -> Screen.ResultReview(l[1])
-                "inservice" -> Screen.InService(l.getOrNull(1)?.toIntOrNull() ?: 0)
-                "online" -> Screen.Online
-                "search" -> Screen.Search
-                "library" -> Screen.Library
-                "libbook" -> Screen.LibraryBook(l[1], l[2])
-                "import" -> Screen.Import(l.getOrElse(1) { "" }, l.getOrElse(2) { "" }, l.getOrElse(3) { "" })
-                "sbook" -> Screen.StudentBook(l[1])
-                "schap" -> Screen.StudentChapter(l[1], l[2])
-                "setup" -> exam(l[1], l[2], l[3])?.let { Screen.Setup(l[1], it) } ?: Screen.StudentChapter(l[1], l[2])
-                "quiz" -> exam(l[1], l[2], l[3])?.let { Screen.Setup(l[1], it) } ?: Screen.StudentChapter(l[1], l[2])
-                "emode" -> exam(l[1], l[2], l[3])?.let { Screen.Setup(l[1], it) } ?: Screen.StudentChapter(l[1], l[2])
-                "fexam" -> exam(l[1], l[2], l[3])?.let { Screen.FileExam(l[1], it) } ?: Screen.StudentChapter(l[1], l[2])
-                "tbook" -> Screen.TeacherBook(l[1])
-                "tchap" -> Screen.TeacherChapter(l[1], l[2])
-                "ed" -> Screen.ExamEditor(l[1], l[2], l.getOrNull(3))
-                "fed" -> Screen.FileExamEditor(l[1], l[2], l.getOrNull(3))
-                "ted" -> Screen.TestEditor(l[1], l[2], l.getOrNull(3))
-                "gbook" -> Screen.Gradebook
-                "grades" -> Screen.Grades(l[1])
-                else -> Screen.Home
-            }
-        } catch (e: Exception) {
-            Screen.Home
-        }
-    }
-)
 
 @Composable
 private fun AppHeader(title: String, showBack: Boolean, onBack: () -> Unit, onHome: () -> Unit, onSettings: () -> Unit) {
@@ -366,19 +246,6 @@ private fun BottomTabs(screen: Screen, onGo: (Screen) -> Unit) {
             )
         }
     }
-}
-
-/** عنوان پیش‌فرض نوار بالا برای صفحه‌هایی که خودشان عنوان نمی‌گذارند */
-private fun defaultHeaderTitle(s: Screen): String = when (s) {
-    is Screen.Home -> "آزمون‌ها"
-    is Screen.Settings -> "تنظیمات"
-    is Screen.Import -> "آزمون‌ساز"
-    is Screen.Teacher, is Screen.Library -> "مدیریت"
-    is Screen.TeacherHub -> "معلم"
-    is Screen.LibraryBook -> s.title
-    is Screen.Search -> "جست‌وجو"
-    is Screen.FileExamEditor -> "آزمون از فایل"
-    else -> "آزمون‌یار"
 }
 
 @Composable
@@ -467,25 +334,17 @@ fun AppRoot(
     LaunchedEffect(incomingLink) {
         val link = incomingLink
         if (link != null) {
-            if (link.startsWith(FILE_PREFIX)) {
-                val uri = Uri.parse(link.removePrefix(FILE_PREFIX))
-                val incoming = withContext(Dispatchers.IO) {
-                    try {
-                        ExamPackage.readIncomingFromUri(context, uri)
-                    } catch (e: Exception) {
-                        null
-                    }
-                }
-                val shared = incoming?.exam
-                if (incoming?.pdf == true) {
+            when (val action = IncomingLink.classify(context, link)) {
+                is LinkAction.PdfToOnline -> {
                     onlineParent = Screen.Import()
                     screen = Screen.Online
-                } else if (incoming?.backup != null) {
-                    pendingRestore = incoming.backup
+                }
+                is LinkAction.Restore -> {
+                    pendingRestore = action.books
                     screen = Screen.Settings
-                } else if (shared != null) {
-                    requestImport(shared)
-                } else {
+                }
+                is LinkAction.ImportExam -> requestImport(action.shared)
+                is LinkAction.BadFile -> {
                     Toast.makeText(
                         context,
                         "این فایل، فایل آزمون‌یار نیست یا خراب است. آزمون‌های شما بدون تغییر ماندند.",
@@ -493,19 +352,13 @@ fun AppRoot(
                     ).show()
                     screen = Screen.Import()
                 }
-            } else {
-                val shared = ExamText.fromShareText(link)
-                val studentResult = if (shared == null) ResultCodec.fromText(link) else null
-                if (studentResult != null) {
+                is LinkAction.ResultReceived -> {
                     // نتیجهٔ دانش‌آموز (فقط در دستگاه معلم کاربرد دارد): ذخیره و مستقیم برای بررسی و تأیید باز می‌شود
-                    ResultStore.add(context, studentResult)
-                    Toast.makeText(context, "نتیجهٔ ${studentResult.studentName} دریافت شد", Toast.LENGTH_LONG).show()
-                    screen = Screen.ResultReview(studentResult.id)
-                } else if (shared != null) {
-                    requestImport(shared)
-                } else {
-                    screen = Screen.Import(link)
+                    ResultStore.add(context, action.result)
+                    Toast.makeText(context, "نتیجهٔ ${action.result.studentName} دریافت شد", Toast.LENGTH_LONG).show()
+                    screen = Screen.ResultReview(action.result.id)
                 }
+                is LinkAction.PrefillImport -> screen = Screen.Import(action.text)
             }
             onLinkHandled()
         }
@@ -524,47 +377,13 @@ fun AppRoot(
         return if (chapters.size == 1 && book.unsortedExams.isEmpty()) chapters[0] else null
     }
 
-    fun parentOf(s: Screen): Screen = when (s) {
-        is Screen.Home -> Screen.Home
-        is Screen.Settings -> Screen.Home
-        is Screen.Teacher -> Screen.Home
-        is Screen.TeacherHub -> Screen.Home
-        is Screen.ResultsList -> Screen.TeacherHub
-        is Screen.ResultReview -> Screen.ResultsList
-        is Screen.InService -> Screen.Import()
-        is Screen.Import -> Screen.Home
-        is Screen.Online -> onlineParent
-        is Screen.Search -> Screen.Import()
-        is Screen.Library -> Screen.Home
-        is Screen.LibraryBook -> Screen.Library
-        is Screen.StudentBook -> Screen.Home
-        is Screen.StudentChapter ->
-            if (hasChapters(s.bookName) && onlyChapter(s.bookName) == null) Screen.StudentBook(s.bookName) else Screen.Home
-        is Screen.Setup -> Screen.StudentChapter(s.bookName, s.exam.chapter)
-        is Screen.Quiz -> Screen.Setup(s.bookName, s.exam)
-        is Screen.ExamMode -> Screen.StudentChapter(s.bookName, s.exam.chapter)
-        is Screen.FileExam -> Screen.StudentChapter(s.bookName, s.exam.chapter)
-        is Screen.TeacherBook -> Screen.Teacher
-        is Screen.TeacherChapter -> Screen.TeacherBook(s.bookName)
-        is Screen.ExamEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
-        is Screen.FileExamEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
-        is Screen.TestEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
-        is Screen.Gradebook -> Screen.TeacherHub
-        is Screen.Grades -> Screen.Gradebook
-        is Screen.Sealed -> Screen.Home
-    }
-
-    // صفحهٔ اصلیِ تبی که الان در آن هستیم (دکمهٔ «خانه» به همین‌جا برمی‌گردد)
-    fun tabRootOf(s: Screen): Screen = when (s) {
-        is Screen.Library, is Screen.LibraryBook -> Screen.Library
-        is Screen.Import, is Screen.Search, is Screen.Online -> Screen.Import()
-        is Screen.InService -> Screen.Import()
-        is Screen.TeacherHub, is Screen.ResultsList, is Screen.ResultReview,
-        is Screen.Gradebook, is Screen.Grades -> Screen.TeacherHub
-        is Screen.Teacher, is Screen.TeacherBook, is Screen.TeacherChapter,
-        is Screen.ExamEditor, is Screen.FileExamEditor, is Screen.TestEditor -> Screen.Teacher
-        else -> Screen.Home
-    }
+    val navEnv = NavEnv(
+        hasChapters = { hasChapters(it) },
+        onlyChapter = { onlyChapter(it) },
+        onlineParent = { onlineParent }
+    )
+    fun parentOf(s: Screen): Screen = NavRules.parentOf(s, navEnv)
+    fun tabRootOf(s: Screen): Screen = NavRules.tabRootOf(s)
 
     BackHandler(enabled = screen !is Screen.Home && screen !is Screen.Sealed) {
         screen = parentOf(screen)
@@ -585,7 +404,7 @@ fun AppRoot(
         Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
             // دکمهٔ «خانه» کنار «تنظیمات» در همهٔ صفحه‌هاست تا بدون چند بار «برگشت» به صفحهٔ اول برگردیم
             if (screen !is Screen.Sealed) AppHeader(
-                title = headerTitle ?: defaultHeaderTitle(screen),
+                title = headerTitle ?: NavRules.defaultHeaderTitle(screen),
                 showBack = screen !is Screen.Home,
                 // مثل دکمهٔ بازگشتِ خودِ گوشی؛ اگر صفحه جزئیاتِ داخلی باز دارد اول همان بسته می‌شود
                 onBack = { backDispatcher?.onBackPressed() },

@@ -12,6 +12,7 @@ import org.json.JSONObject
 object SessionStore {
     private const val PREFS = "exam_sessions"
     private const val KEY = "sessions_v1"
+    private val COLL = DocDb.Coll("sessions", PREFS, KEY) { it.optString("book") + "|" + it.optString("ch") + "|" + it.optString("title") }
     private const val MAX_SESSIONS = 10
 
     fun encode(s: SavedSession): JSONObject {
@@ -82,8 +83,7 @@ object SessionStore {
     }
 
     fun loadAll(context: Context): List<SavedSession> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
-            ?: return emptyList()
+        val raw = DocDb.read(context, COLL) ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
             val list = ArrayList<SavedSession>()
@@ -100,7 +100,7 @@ object SessionStore {
     private fun writeAll(context: Context, list: List<SavedSession>) {
         val arr = JSONArray()
         for (s in list) arr.put(encode(s))
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
+        DocDb.write(context, COLL, arr.toString())
     }
 
     /** وضعیت را (به‌جای رکورد قبلیِ همان آزمون) ذخیره می‌کند */

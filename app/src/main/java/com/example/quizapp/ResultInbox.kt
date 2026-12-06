@@ -71,7 +71,7 @@ object InboxLogic {
                 src.bookName.takeIf { it.isNotBlank() }
             ).joinToString(" · ")
             val items = list.map { it.first }.sortedWith(
-                compareBy<StoredResult> { it.reg != null }.thenBy { ExamSearch.normalize(it.result.studentName) }
+                compareBy<StoredResult> { it.reg != null }.then(Comparator<StoredResult> { a, b -> PersianSort.compare(a.result.studentName, b.result.studentName) })
             )
             out.add(Group(k, first.examTitle, info, src, items))
         }
@@ -157,13 +157,13 @@ object InboxLogic {
         val q = tokens(query)
         if (q.isEmpty()) {
             return students.sortedWith(
-                compareByDescending<GStudent> { similarity(typed, it.name) }.thenBy { GradeStore.nameKey(it.name) }
+                compareByDescending<GStudent> { similarity(typed, it.name) }.then(Comparator<GStudent> { a, b -> PersianSort.compare(a.name, b.name) })
             )
         }
         return students.filter { st ->
             val n = GradeStore.nameKey(st.name)
             q.all { n.contains(it) }
-        }.sortedBy { GradeStore.nameKey(it.name) }
+        }.sortedWith { a, b -> PersianSort.compare(a.name, b.name) }
     }
 
     /** دانش‌آموزی که با اطمینان همان است (نامِ دقیق یا فقط یک نامزدِ قوی)؛ وگرنه null */

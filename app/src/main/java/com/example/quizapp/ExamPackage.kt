@@ -27,13 +27,7 @@ object ExamPackage {
     fun applyPendingExtras(context: Context) {
         val raw = pendingExtras ?: return
         pendingExtras = null
-        try {
-            val o = JSONObject(raw)
-            o.optString("notes").takeIf { it.isNotBlank() }?.let { NotesStore.importAll(context, it) }
-            o.optString("wrong").takeIf { it.isNotBlank() }?.let { WrongStore.importRaw(context, it) }
-            o.optString("grades").takeIf { it.isNotBlank() }?.let { GradeStore.importRaw(context, it) }
-            o.optString("sent").takeIf { it.isNotBlank() }?.let { SentStore.importRaw(context, it) }
-        } catch (e: Exception) { }
+        BackupSections.importAll(context, raw)
     }
     private const val FILES = "files/"
     private val allowedExt = setOf("pdf", "png", "jpg", "jpeg", "webp")
@@ -48,28 +42,8 @@ object ExamPackage {
         zip.closeEntry()
     }
 
-    private fun examJson(bookName: String, exam: Exam): String {
-        val qArr = JSONArray()
-        for (q in exam.questions) {
-            val qo = JSONObject().put("q", q.q).put("a", q.a).put("d", q.addedAt).put("x", q.analysis)
-            ExamStore.putTestFields(qo, q)
-            qArr.put(qo)
-        }
-        return JSONObject()
-            .put("app", "azmoonsaz")
-            .put("v", 2)
-            .put("b", bookName)
-            .put("t", exam.title)
-            .put("q", qArr)
-            .put("qf", JSONArray(exam.questionFiles))
-            .put("af", JSONArray(exam.answerFiles))
-            .put("c", exam.chapter)
-            .apply {
-                if (exam.timeLimitMin > 0) put("tl", exam.timeLimitMin)
-                if (exam.id.isNotBlank()) put("eid", exam.id)
-            }
-            .toString()
-    }
+    private fun examJson(bookName: String, exam: Exam): String =
+        ExamCodec.toWire(bookName, exam, ExamCodec.WIRE_ZIP, withFiles = true).toString()
 
     fun writeExam(context: Context, bookName: String, exam: Exam, out: OutputStream) {
         ZipOutputStream(BufferedOutputStream(out)).use { zip ->
@@ -87,14 +61,9 @@ object ExamPackage {
             zip.putNextEntry(ZipEntry(BACKUP_ENTRY))
             zip.write(ExamStore.toBackupJson(books).toByteArray(Charsets.UTF_8))
             zip.closeEntry()
-            // مرور درس‌ها و «اشتباهات من» (جدا از آزمون‌ها روی گوشی نگه داشته می‌شوند)
+            // همهٔ بخش‌های ثبت‌شده در BackupSections (مرور درس‌ها، اشتباهات، دفتر نمرات، ارسال‌ها، نتیجه‌ها)
             zip.putNextEntry(ZipEntry(EXTRAS_ENTRY))
-            zip.write(
-                JSONObject().put("notes", NotesStore.exportAll(context)).put("wrong", WrongStore.exportRaw(context))
-                    .put("grades", GradeStore.exportRaw(context))
-                    .put("sent", SentStore.exportRaw(context))
-                    .toString().toByteArray(Charsets.UTF_8)
-            )
+            zip.write(BackupSections.exportAll(context).toString().toByteArray(Charsets.UTF_8))
             zip.closeEntry()
             ExamFiles.referenced(books).forEach { addFile(context, zip, it) }
         }
@@ -157,27 +126,8 @@ object ExamPackage {
     fun readExam(context: Context, input: InputStream): SharedExam? {
         val content = readZip(context, input, EXAM_ENTRY) ?: return null
         val result: SharedExam? = try {
-            val obj = JSONObject(content.json)
-            val qArr = obj.optJSONArray("q") ?: JSONArray()
-            val now = System.currentTimeMillis()
-            val questions = mutableListOf<Question>()
-            for (i in 0 until qArr.length()) {
-                val o = qArr.getJSONObject(i)
-                val d = o.optLong("d", 0L)
-                val (opts, k) = ExamStore.readOptions(o)
-                questions.add(
-                    Question(o.getString("q"), o.getString("a"), if (d > 0L) d else now, o.optString("x", ""), opts, k, ExamStore.readPoints(o), o.optString("id", ""))
-                )
-            }
-            val qf = strings(obj.optJSONArray("qf")).mapNotNull { content.nameMap[it] }
-            val af = strings(obj.optJSONArray("af")).mapNotNull { content.nameMap[it] }
-            if (questions.isEmpty() && qf.isEmpty()) {
-                null
-            } else {
-                val book = obj.optString("b", "").trim().ifEmpty { "کتاب دریافتی" }
-                val title = obj.optString("t", "").trim().ifEmpty { "آزمون دریافتی" }
-                SharedExam(book, Exam(title, questions, qf, af, obj.optString("c", "").trim(), obj.optLong("tl", 0L).toInt().coerceIn(0, 600), obj.optString("eid", "")))
-            }
+            ExamCodec.fromWire(JSONObject(content.json), allowSealed = false) { content.nameMap[it] }
+                ?.let { SharedExam(it.book, it.exam) }
         } catch (e: Exception) {
             null
         }

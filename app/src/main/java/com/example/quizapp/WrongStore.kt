@@ -12,13 +12,14 @@ import org.json.JSONObject
 object WrongStore {
     private const val PREFS = "wrong_questions"
     private const val KEY = "list"
+    private val COLL = DocDb.Coll("wrong", PREFS, KEY) { it.optString("b") + "\u0001" + it.optString("c") + "\u0001" + it.optString("q").trim() }
 
     private class Item(val book: String, val chapter: String, val q: Question)
 
     private fun id(book: String, chapter: String, q: Question) = book + "\u0001" + chapter + "\u0001" + q.q.trim()
 
     private fun load(context: Context): MutableList<Item> =
-        parse(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null))
+        parse(DocDb.read(context, COLL))
 
     private fun parse(raw: String?): MutableList<Item> {
         if (raw == null) return mutableListOf()
@@ -56,7 +57,7 @@ object WrongStore {
             o.put("o", opts)
             arr.put(o)
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
+        DocDb.write(context, COLL, arr.toString())
     }
 
     /**
@@ -86,7 +87,7 @@ object WrongStore {
 
     /** فهرست اشتباهات برای فایل پشتیبان */
     fun exportRaw(context: Context): String =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: "[]"
+        DocDb.read(context, COLL) ?: "[]"
 
     /** اشتباهاتِ فایل پشتیبان با فهرست فعلی ادغام می‌شود (سوال تکراری یک بار می‌ماند) */
     fun importRaw(context: Context, raw: String) {

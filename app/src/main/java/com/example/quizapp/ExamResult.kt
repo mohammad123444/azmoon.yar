@@ -30,7 +30,9 @@ data class StudentResult(
     /** شناسهٔ ثابت آزمون و شناسه + اثر انگشتِ هر سوال (هم‌ترتیب با order): نتیجه حتی بعد از ویرایش آزمون به آن وصل می‌ماند */
     val examId: String = "",
     val qids: List<String> = emptyList(),
-    val qhashes: List<String> = emptyList()
+    val qhashes: List<String> = emptyList(),
+    /** شناسهٔ دانش‌آموز در دفتر معلم (فقط وقتی نام را از فهرستِ فایل انتخاب کرده)؛ خالی = نام تایپ‌شده */
+    val studentId: String = ""
 ) {
     fun textAt(i: Int): String = texts.getOrNull(i).orEmpty()
 
@@ -142,6 +144,7 @@ object ResultCodec {
         .put("c", r.chapter)
         .put("t", r.examTitle)
         .put("n", r.studentName)
+        .apply { if (r.studentId.isNotBlank()) put("sid", r.studentId) }
         .put("o", JSONArray(r.order))
         .put("a", JSONArray(r.chosen))
         .put("du", r.durationSec)
@@ -187,7 +190,8 @@ object ResultCodec {
             texts = if (texts.size == order.size) texts else emptyList(),
             examId = o.optString("ei", ""),
             qids = if (qids.size == order.size) qids else emptyList(),
-            qhashes = if (qhs.size == order.size) qhs else emptyList()
+            qhashes = if (qhs.size == order.size) qhs else emptyList(),
+            studentId = o.optString("sid", "").take(64)
         )
     } catch (e: Exception) {
         null

@@ -105,8 +105,13 @@ object GradeStore {
             }
             subjects.add(GSubject(x.optString("i").ifBlank { newId() }, name, exams))
         }
-        return GradeData(students, subjects)
+        return GradeData(sortedStudents(students), subjects)
     }
+
+    /** دانش‌آموزان همیشه به ترتیب حروف الفبای فارسی */
+    fun sortedStudents(list: List<GStudent>): List<GStudent> = list.sortedWith { a, b -> PersianSort.compare(a.name, b.name) }
+
+    fun sorted(d: GradeData): GradeData = d.copy(students = sortedStudents(d.students))
 
     // ---------- کلاس‌ها (سال، مدرسه، پایه و شعبه؛ همه اختیاری) ----------
     // هر کلاس یک دفتر جدا (دانش‌آموزان و دروس خودش) دارد. load/save همیشه روی «کلاس فعال» کار می‌کنند
@@ -116,6 +121,7 @@ object GradeStore {
     private const val ACTIVE = "active"
     private const val RETURNING = "returning"
     private const val DEFAULT_ID = "default"
+    private val CLASSES_COLL = DocDb.Coll("classes", PREFS, CLASSES) { it.optString("i") }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -133,7 +139,7 @@ object GradeStore {
     /** همهٔ کلاس‌ها؛ دفتر قدیمیِ بدون کلاس، یک کلاس بدون دسته‌بندی می‌شود */
     fun classes(context: Context): List<GClass> {
         val p = prefs(context)
-        val raw = p.getString(CLASSES, null)
+        val raw = DocDb.read(context, CLASSES_COLL)
         if (raw != null) {
             try {
                 val arr = JSONArray(raw)
@@ -150,8 +156,8 @@ object GradeStore {
 
     private fun writeClasses(context: Context, list: List<GClass>) {
         val arr = JSONArray()
-        list.forEach { arr.put(classToJson(it)) }
-        prefs(context).edit().putString(CLASSES, arr.toString()).apply()
+        list.forEach { arr.put(classToJson(it.copy(data = sorted(it.data)))) }
+        DocDb.write(context, CLASSES_COLL, arr.toString())
     }
 
     fun activeId(context: Context): String {
@@ -195,12 +201,12 @@ object GradeStore {
 
     fun load(context: Context): GradeData {
         val id = activeId(context)
-        return classes(context).first { it.id == id }.data
+        return sorted(classes(context).first { it.id == id }.data)
     }
 
     fun save(context: Context, d: GradeData) {
         val id = activeId(context)
-        writeClasses(context, classes(context).map { if (it.id == id) it.copy(data = d) else it })
+        writeClasses(context, classes(context).map { if (it.id == id) it.copy(data = sorted(d)) else it })
     }
 
     // ---------- پشتیبان ----------
@@ -212,7 +218,7 @@ object GradeStore {
     }
 
     private fun mergeData(cur: GradeData, incoming: GradeData): GradeData {
-        val students = cur.students + incoming.students.filter { n -> cur.students.none { it.id == n.id } }
+        val students = sortedStudents(cur.students + incoming.students.filter { n -> cur.students.none { it.id == n.id } })
         val subjects = ArrayList<GSubject>(cur.subjects)
         incoming.subjects.forEach { ns ->
             val idx = subjects.indexOfFirst { it.id == ns.id }

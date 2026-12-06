@@ -114,39 +114,18 @@ data class Book(val name: String, val exams: List<Exam>, val chapters: List<Stri
 object ExamStore {
     private const val PREFS = "exam_store"
     private const val KEY = "books_v2"
+    private val COLL = DocDb.Coll("books", PREFS, KEY) { it.optString("name") }
 
     class ParseState { var missingDate = false; var missingId = false }
 
     /** گزینه‌ها و گزینهٔ درست (فقط برای سوال تستی نوشته می‌شود؛ قالب قدیمی بدون تغییر می‌ماند) */
-    fun putTestFields(o: JSONObject, q: Question) {
-        if (q.points > 0.0) o.put("p", q.points)
-        if (q.id.isNotBlank()) o.put("id", q.id)
-        if (q.isTest) {
-            o.put("o", JSONArray(q.options))
-            o.put("k", q.correct)
-        }
-    }
+    fun putTestFields(o: JSONObject, q: Question) = ExamCodec.putTestFields(o, q)
 
-    fun readOptions(o: JSONObject): Pair<List<String>, Int> {
-        val arr = o.optJSONArray("o") ?: return Pair(emptyList(), -1)
-        val list = mutableListOf<String>()
-        for (i in 0 until arr.length()) list.add(arr.getString(i))
-        val k = try { o.getInt("k") } catch (e: Exception) { -1 }
-        return if (list.size >= 2 && k in list.indices) Pair(list, k) else Pair(emptyList(), -1)
-    }
+    fun readOptions(o: JSONObject): Pair<List<String>, Int> = ExamCodec.readOptions(o)
 
-    /** نمرهٔ سوال (۰ یعنی تعیین نشده) */
-    fun readPoints(o: JSONObject): Double {
-        val v = o.optDouble("p", 0.0)
-        return if (v.isNaN() || v < 0.0 || v > 100.0) 0.0 else v
-    }
+    fun readPoints(o: JSONObject): Double = ExamCodec.readPoints(o)
 
-    private fun readStrings(arr: JSONArray?): List<String> {
-        if (arr == null) return emptyList()
-        val list = mutableListOf<String>()
-        for (i in 0 until arr.length()) list.add(arr.getString(i))
-        return list
-    }
+    private fun readStrings(arr: JSONArray?): List<String> = ExamCodec.readStrings(arr)
 
     /** یک آزمون ← JSON (همان قالبِ ذخیرهٔ کتاب؛ برای «آزمون ارسال‌شده» هم استفاده می‌شود) */
     fun examToJson(exam: Exam): JSONObject {
@@ -194,14 +173,9 @@ object ExamStore {
             val qObj = qArr.getJSONObject(k)
             val t = qObj.optLong("t", 0L)
             if (t <= 0L) state.missingDate = true
-            val (opts, correct) = readOptions(qObj)
-            questions.add(
-                Question(
-                    qObj.getString("q"), qObj.getString("a"), if (t > 0L) t else now, qObj.optString("x", ""), opts, correct,
-                    readPoints(qObj),
-                    qObj.optString("id", "").also { if (it.isBlank()) state.missingId = true }
-                )
-            )
+            val q = ExamCodec.readQuestion(qObj, "t", now)
+            if (q.id.isBlank()) state.missingId = true
+            questions.add(q)
         }
         return Exam(
             eObj.getString("title"),
@@ -227,8 +201,7 @@ object ExamStore {
     }
 
     fun load(context: Context): List<Book> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY, null) ?: return emptyList()
+        val raw = DocDb.read(context, COLL) ?: return emptyList()
         return try {
             val state = ParseState()
             val books = booksFromArray(JSONArray(raw), System.currentTimeMillis(), state)
@@ -245,8 +218,7 @@ object ExamStore {
     }
 
     fun save(context: Context, books: List<Book>) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY, booksToArray(books).toString()).apply()
+        DocDb.write(context, COLL, booksToArray(books).toString())
     }
 
     // ---- پشتیبان‌گیری ----

@@ -20,32 +20,51 @@ data class StoredResult(
 object ResultStore {
     private const val PREFS = "exam_results"
     private const val KEY = "results_v1"
+    private val COLL = DocDb.Coll("results", PREFS, KEY) { it.optString("fp") + "|" + it.optString("n").trim() + "|" + it.optLong("fa") }
+
+    private fun fromJson(o: JSONObject): StoredResult? {
+        val r = ResultCodec.fromJson(o) ?: return null
+        val ov = if (o.has("ov")) o.optString("ov", "").toDoubleOrNull() else null
+        val qs = HashMap<Int, Double>()
+        o.optJSONObject("qs")?.let { qo ->
+            qo.keys().forEach { key ->
+                val idx = key.toIntOrNull()
+                val v = qo.optDouble(key, Double.NaN)
+                if (idx != null && !v.isNaN()) qs[idx] = v
+            }
+        }
+        val ref = o.optJSONObject("reg")?.let { g ->
+            GradeStore.GradeRef(
+                g.optString("c"), g.optString("s"), g.optString("e"), g.optString("i"),
+                g.optString("n"), g.optDouble("v", 0.0), g.optLong("t", 0L)
+            )
+        }
+        return StoredResult(r, o.optLong("rt_at", 0L), ov, qs, ref)
+    }
+
+    private fun toJson(s: StoredResult): JSONObject {
+        val o = ResultCodec.toJson(s.result).put("rt_at", s.receivedAt)
+        if (s.scoreOverride != null) o.put("ov", s.scoreOverride.toString())
+        if (s.qScores.isNotEmpty()) {
+            val qo = JSONObject()
+            s.qScores.forEach { (k, v) -> qo.put(k.toString(), v) }
+            o.put("qs", qo)
+        }
+        s.reg?.let { g ->
+            o.put("reg", JSONObject().put("c", g.classId).put("s", g.subjectId).put("e", g.examId)
+                .put("i", g.studentId).put("n", g.studentName).put("v", g.score20).put("t", g.at))
+        }
+        return o
+    }
 
     fun loadAll(context: Context): List<StoredResult> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
-            ?: return emptyList()
+        val raw = DocDb.read(context, COLL) ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
             val list = ArrayList<StoredResult>()
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
-                val r = ResultCodec.fromJson(o) ?: continue
-                val ov = if (o.has("ov")) o.optString("ov", "").toDoubleOrNull() else null
-                val qs = HashMap<Int, Double>()
-                o.optJSONObject("qs")?.let { qo ->
-                    qo.keys().forEach { key ->
-                        val idx = key.toIntOrNull()
-                        val v = qo.optDouble(key, Double.NaN)
-                        if (idx != null && !v.isNaN()) qs[idx] = v
-                    }
-                }
-                val ref = o.optJSONObject("reg")?.let { g ->
-                    GradeStore.GradeRef(
-                        g.optString("c"), g.optString("s"), g.optString("e"), g.optString("i"),
-                        g.optString("n"), g.optDouble("v", 0.0), g.optLong("t", 0L)
-                    )
-                }
-                list.add(StoredResult(r, o.optLong("rt_at", 0L), ov, qs, ref))
+                fromJson(o)?.let { list.add(it) }
             }
             list
         } catch (e: Exception) {
@@ -55,21 +74,8 @@ object ResultStore {
 
     private fun writeAll(context: Context, list: List<StoredResult>) {
         val arr = JSONArray()
-        for (s in list) {
-            val o = ResultCodec.toJson(s.result).put("rt_at", s.receivedAt)
-            if (s.scoreOverride != null) o.put("ov", s.scoreOverride.toString())
-            if (s.qScores.isNotEmpty()) {
-                val qo = JSONObject()
-                s.qScores.forEach { (k, v) -> qo.put(k.toString(), v) }
-                o.put("qs", qo)
-            }
-            s.reg?.let { g ->
-                o.put("reg", JSONObject().put("c", g.classId).put("s", g.subjectId).put("e", g.examId)
-                    .put("i", g.studentId).put("n", g.studentName).put("v", g.score20).put("t", g.at))
-            }
-            arr.put(o)
-        }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
+        for (s in list) arr.put(toJson(s))
+        DocDb.write(context, COLL, arr.toString())
     }
 
     /** نتیجه را ذخیره می‌کند. اگر همین نتیجه قبلاً بوده، تکراری نمی‌سازد و نمرهٔ دستیِ معلم را نگه می‌دارد. true = تازه بود */
@@ -109,6 +115,26 @@ object ResultStore {
         val all = loadAll(context)
         val left = all.filter { it.result.id !in ids }
         if (left.size != all.size) writeAll(context, left)
+    }
+
+    // ---- پشتیبان ----
+
+    fun exportRaw(context: Context): String {
+        val arr = JSONArray()
+        loadAll(context).forEach { arr.put(toJson(it)) }
+        return arr.toString()
+    }
+
+    /** ادغام پشتیبان: نتیجه‌ای که شناسه‌اش نیست اضافه می‌شود؛ نتیجه‌ها و نمره‌های فعلی دست نمی‌خورد */
+    fun importRaw(context: Context, raw: String) {
+        val arr = try { JSONArray(raw) } catch (e: Exception) { return }
+        val cur = loadAll(context)
+        val add = ArrayList<StoredResult>()
+        for (i in 0 until arr.length()) {
+            val n = arr.optJSONObject(i)?.let { fromJson(it) } ?: continue
+            if (cur.none { it.result.id == n.result.id } && add.none { it.result.id == n.result.id }) add.add(n)
+        }
+        if (add.isNotEmpty()) writeAll(context, cur + add)
     }
 
     /**

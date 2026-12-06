@@ -371,7 +371,9 @@ private fun DonePart(
         texts = if (texts.any { it.isNotBlank() }) texts else emptyList(),
         examId = exam.id,
         qids = if (exam.id.isNotBlank() && exam.questions.all { it.id.isNotBlank() }) exam.questions.map { it.id } else emptyList(),
-        qhashes = if (exam.id.isNotBlank() && exam.questions.all { it.id.isNotBlank() }) exam.questions.map { it.contentHash() } else emptyList()
+        qhashes = if (exam.id.isNotBlank() && exam.questions.all { it.id.isNotBlank() }) exam.questions.map { it.contentHash() } else emptyList(),
+        // نام از فهرست انتخاب شده؟ شناسهٔ همان دانش‌آموز در دفتر معلم همراه نتیجه می‌رود
+        studentId = shared.roster.indexOf(name).takeIf { it >= 0 }?.let { shared.rosterIds.getOrNull(it) }.orEmpty()
     )
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text("✅", fontSize = 48.sp)

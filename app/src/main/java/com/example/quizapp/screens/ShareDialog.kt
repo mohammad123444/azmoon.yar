@@ -35,7 +35,9 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.text.input.KeyboardType
 import com.example.quizapp.Book
+import com.example.quizapp.GradeFmt
 import com.example.quizapp.GradeStore
+import com.example.quizapp.PersianSort
 import com.example.quizapp.SentLogic
 import com.example.quizapp.SentStore
 import com.example.quizapp.ResultLogic
@@ -249,7 +251,12 @@ fun ShareExamDialog(
     var rosterOn by remember { mutableStateOf(true) }
     var rosterClassId by remember { mutableStateOf(GradeStore.activeId(context)) }
     val rosterClass = allClasses.firstOrNull { it.id == rosterClassId } ?: allClasses.first()
-    val rosterNames = remember(rosterClass) { rosterClass.data.students.map { it.name.trim() }.filter { it.isNotEmpty() }.distinct() }
+    val rosterPairs = remember(rosterClass) {
+        rosterClass.data.students.map { it.name.trim() to it.id }.filter { it.first.isNotEmpty() }
+            .distinctBy { it.first }.sortedWith { a, b -> PersianSort.compare(a.first, b.first) }
+    }
+    val rosterNames = rosterPairs.map { it.first }
+    val rosterIds = rosterPairs.map { it.second }
     val total = work.questions.size
     val testTotal = work.questions.count { it.isTest }
     val essayTotal = total - testTotal
@@ -435,20 +442,32 @@ fun ShareExamDialog(
                             }
                         }
                     }
+                    // انتخاب کلاس: همیشه دیده می‌شود (حتی اگر کلاسِ فعالِ دفتر دانش‌آموزی نداشته باشد)؛ نام دانش‌آموزانِ همین کلاس داخل فایل می‌رود
+                    Spacer(Modifier.height(6.dp))
+                    Text("👥 کلاس این آزمون", fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    allClasses.forEach { c ->
+                        val cnt = c.data.students.map { it.name.trim() }.filter { it.isNotEmpty() }.distinct().size
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { rosterClassId = c.id },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            androidx.compose.material3.RadioButton(selected = c.id == rosterClass.id, onClick = { rosterClassId = c.id })
+                            Text(
+                                SentLogic.classLabel(c) + " (" + GradeFmt.fa(cnt.toString()) + " نفر)",
+                                fontSize = 13.sp, modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                     if (rosterNames.isNotEmpty()) {
                         Row(
                             modifier = Modifier.fillMaxWidth().clickable { rosterOn = !rosterOn },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(checked = rosterOn, onCheckedChange = { rosterOn = it })
-                            Text("👥 دانش‌آموز نامش را از فهرست کلاس انتخاب کند (${rosterNames.size} نفر)", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            Text("دانش‌آموز نامش را از فهرست همین کلاس انتخاب کند (${rosterNames.size} نفر)؛ نام‌ها داخل فایل می‌رود", fontSize = 13.sp, modifier = Modifier.weight(1f))
                         }
-                        if (rosterOn && allClasses.size > 1) {
-                            TextButton(onClick = {
-                                val i = allClasses.indexOfFirst { it.id == rosterClass.id }
-                                rosterClassId = allClasses[(i + 1) % allClasses.size].id
-                            }) { Text("کلاس: ${SentLogic.classLabel(rosterClass)} • تغییر کلاس", fontSize = 13.sp) }
-                        }
+                    } else {
+                        Text("این کلاس هنوز دانش‌آموزی ندارد؛ در «دفتر نمرات» اضافه کنید یا کلاس دیگری را انتخاب کنید. تا آن موقع دانش‌آموز نامش را تایپ می‌کند.", fontSize = 12.sp, color = Color.Red, lineHeight = 18.sp)
                     }
                     TextButton(onClick = { pointsOpen = !pointsOpen }) {
                         Text((if (pointsOpen) "▲ " else "▼ ") + "🎯 نمرهٔ هر سوال (اختیاری)" +
@@ -595,7 +614,7 @@ fun ShareExamDialog(
                                 // هر ارسال یک رکورد جدا می‌شود (نسخهٔ ثابتِ سوال‌ها و نمره‌ها، تاریخ و کلاس)؛ نتیجه‌ها به همین رکورد وصل می‌شوند.
                                 // آزمونِ ترکیبی دیگر وارد کتاب نمی‌شود و آزمونِ کتاب هم با نمرهٔ سوال‌ها عوض نمی‌شود.
                                 if (!toSend.isFileExam) {
-                                    val cls = if (sealed && rosterOn && rosterNames.isNotEmpty()) rosterClass
+                                    val cls = if (sealed) rosterClass
                                         else GradeStore.classes(context).let { l -> l.firstOrNull { it.id == GradeStore.activeId(context) } ?: l.first() }
                                     val sources = if (merged) listOf(exam.title) + others.filter { it.key in picked }.map { it.title } else listOf(exam.title)
                                     val rec = SentLogic.create(
@@ -617,7 +636,7 @@ fun ShareExamDialog(
                                         }
                                     } else {
                                         File(dir, "$name.json").also { f ->
-                                            f.writeText(ExamText.toShareFileJson(bookName, sendExam, sealed, if (sealed && rosterOn) rosterNames else emptyList()), Charsets.UTF_8)
+                                            f.writeText(ExamText.toShareFileJson(bookName, sendExam, sealed, if (sealed && rosterOn) rosterNames else emptyList(), if (sealed && rosterOn) rosterIds else emptyList()), Charsets.UTF_8)
                                         }
                                     }
                                 }

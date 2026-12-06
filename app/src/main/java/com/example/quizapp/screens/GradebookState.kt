@@ -59,7 +59,7 @@ import com.example.quizapp.ui.theme.GreenPrimary
 internal class GradeHolder(val context: android.content.Context, initial: GradeData) {
     var data by mutableStateOf(initial)
     fun update(d: GradeData) {
-        data = d
+        data = GradeStore.sorted(d)
         GradeStore.save(context, d)
     }
 }
