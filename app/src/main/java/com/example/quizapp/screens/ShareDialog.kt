@@ -568,6 +568,30 @@ fun ShareExamDialog(
                         }
                     }
                 ) { Text(if (canPublish) "📎 ارسال به‌صورت فایل" else "📤 ارسال") }
+                // برای «آزمون بدون پاسخ»، گزینهٔ جداگانهٔ PDF استاندارد A4 برای دانش‌آموز
+                if (sealed && !work.isFileExam) {
+                    TextButton(
+                        enabled = !busy,
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                try {
+                                    val pts = parsedPoints()
+                                    val pdfExam = work.copy(questions = selectedIdx.map { i -> work.questions[i].copy(points = pts[i]) })
+                                    val pdf = withContext(Dispatchers.IO) {
+                                        com.example.quizapp.ExamPrint.render(context, bookName, pdfExam, com.example.quizapp.ExamPrint.Mode.QUESTIONS)
+                                    }
+                                    shareFile(context, pdf, "application/pdf", "ارسال آزمون PDF", "برگهٔ آزمون «${pdfExam.title}» — بدون پاسخ‌نامه")
+                                    busy = false
+                                    onDismiss()
+                                } catch (e: Exception) {
+                                    busy = false
+                                    Toast.makeText(context, "ساخت PDF آزمون ناموفق بود", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    ) { Text("📄 تبدیل به PDF استاندارد A4 و ارسال به دانش‌آموز") }
+                }
             }
         },
         dismissButton = {
