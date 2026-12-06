@@ -50,8 +50,6 @@ fun main(args: Array<String>) {
     val list = SentStore.loadAll(c)
     check("owner by id", SentLogic.owner(r1.result, list)?.id == s1.id && SentLogic.owner(r2.result, list)?.id == s2.id)
     check("owner legacy by fingerprint", SentLogic.owner(rNo.result, list)?.id == s2.id)
-    check("resultsFor", SentLogic.resultsFor(s2, listOf(r1, r2, rNo), list).map { it.result.studentName }.toSet() == setOf("رضا", "مینا"))
-    check("counts", SentLogic.counts(listOf(r1, r2, rNo), list).let { it[s1.id] == 1 && it[s2.id] == 2 })
 
     // دو ارسال از یک آزمون: نتیجهٔ بدون شناسه به آخرین ارسالِ قبل از پایان می‌رود
     val s3 = SentLogic.create("کتاب", a, false, listOf("آزمون الف"), "c2", "پایه ۸", 3000L)

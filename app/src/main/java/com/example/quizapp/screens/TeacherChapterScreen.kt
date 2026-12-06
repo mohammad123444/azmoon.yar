@@ -51,7 +51,6 @@ fun TeacherChapterScreen(
     onEdit: (String?) -> Unit,
     onEditFile: (String?) -> Unit,
     onEditTest: (String?) -> Unit,
-    onResults: (String) -> Unit,
     onCreateHere: () -> Unit,
     onBookRenamed: (String) -> Unit,
     onChapterRenamed: (String) -> Unit,

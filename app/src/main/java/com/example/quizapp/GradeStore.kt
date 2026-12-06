@@ -292,60 +292,90 @@ object GradeStore {
 
     fun round2(v: Double): Double = Math.round(v * 100.0) / 100.0
 
-    // ---------- ثبت نمره از «نتایج آزمون» ----------
+    // ---------- ثبت نمره از «نتیجه‌های رسیده» ----------
 
-    /** یک نمره برای ثبت: اگر studentId خالی باشد دانش‌آموز با همین نام پیدا یا ساخته می‌شود. score20 از ۲۰ است. */
-    data class RegEntry(val studentId: String?, val name: String, val score20: Double)
+    /**
+     * جایی که یک نتیجه در دفتر ثبت شده: کلاس، درس، آزمونِ دفتر و دانش‌آموز. نتیجه این را نگه می‌دارد
+     * تا دانست «ثبت شده» است، نمرهٔ دوم در ستون دیگری نیفتد و بعداً بشود تغییر یا حذفِ آن را در دفتر فهمید.
+     */
+    data class GradeRef(
+        val classId: String, val subjectId: String, val examId: String,
+        val studentId: String, val studentName: String, val score20: Double, val at: Long
+    )
 
     private fun key(n: String): String = ExamSearch.normalize(n).trim().replace(Regex("\\s+"), " ")
 
+    /** همان نامِ نرمال‌شده (برای مقایسهٔ نام‌ها در بیرون از این شیء) */
+    fun nameKey(n: String): String = key(n)
+
     /**
-     * نمره‌ها را در دفتر ثبت می‌کند. درس: subjectId یا (اگر خالی بود) درسِ تازه با نام newSubjectName.
-     * آزمون: examId یا (اگر خالی بود) آزمونِ تازه با تاریخ و عنوان (سقف ۲۰). نمرهٔ قبلیِ همان دانش‌آموز در همان آزمون جایگزین می‌شود.
-     * خروجی: تعداد نمره‌های ثبت‌شده؛ ۰ یعنی نشد.
+     * یک نمره را در دفتر ثبت می‌کند (کلاس classId).
+     * دانش‌آموز: studentId، وگرنه هم‌نامی در دفتر، وگرنه دانش‌آموزِ تازه.
+     * درس: subjectId، وگرنه درسِ تازه با نام newSubjectName.
+     * آزمونِ دفتر: examId، وگرنه آزمونِ تازه با تاریخ و عنوان. نمرهٔ قبلیِ همان دانش‌آموز در همان آزمون جایگزین می‌شود.
+     * خروجی null یعنی ثبت نشد (مثلاً نام درس خالی است).
      */
-    fun register(
-        context: Context, subjectId: String?, newSubjectName: String,
-        examId: String?, date: String, title: String, entries: List<RegEntry>
-    ): Int {
-        if (entries.isEmpty()) return 0
-        val cur = load(context)
+    fun registerOne(
+        context: Context, classId: String, studentId: String?, studentName: String,
+        subjectId: String?, newSubjectName: String,
+        examId: String?, date: String, title: String, score20: Double
+    ): GradeRef? {
+        if (studentName.isBlank() && studentId == null) return null
+        val list = classes(context)
+        val cIdx = list.indexOfFirst { it.id == classId }
+        if (cIdx < 0) return null
+        val cur = list[cIdx].data
         val students = ArrayList<GStudent>(cur.students)
-        val ids = ArrayList<Pair<String, Double>>()
-        for (en in entries) {
-            val id = en.studentId?.takeIf { sid -> students.any { it.id == sid } }
-                ?: students.firstOrNull { key(it.name) == key(en.name) }?.id
-                ?: run {
-                    val ns = GStudent(newId(), en.name.trim())
-                    students.add(ns)
-                    ns.id
-                }
-            ids.add(id to en.score20.coerceIn(0.0, 20.0))
-        }
+        val sid = studentId?.takeIf { id -> students.any { it.id == id } }
+            ?: students.firstOrNull { key(it.name) == key(studentName) }?.id
+            ?: run {
+                val ns = GStudent(newId(), studentName.trim())
+                students.add(ns)
+                ns.id
+            }
         val subjects = ArrayList<GSubject>(cur.subjects)
         var sIdx = subjects.indexOfFirst { it.id == subjectId }
         if (sIdx < 0) {
             val nm = newSubjectName.trim()
-            if (nm.isEmpty()) return 0
+            if (nm.isEmpty()) return null
             sIdx = subjects.indexOfFirst { key(it.name) == key(nm) }
             if (sIdx < 0) { subjects.add(GSubject(newId(), nm, emptyList())); sIdx = subjects.lastIndex }
         }
-        var subj = subjects[sIdx]
-        var eIdx = subj.exams.indexOfFirst { it.id == examId }
+        val subj = subjects[sIdx]
         var exams = subj.exams
+        var eIdx = exams.indexOfFirst { it.id == examId }
         if (eIdx < 0) {
             val d = GradeFmt.normalizeDate(date) ?: GradeFmt.today()
             exams = exams + GExam(newId(), d, title.trim(), 20.0, emptyMap())
             eIdx = exams.lastIndex
         }
         val ex = exams[eIdx]
-        val sc = HashMap<String, Double>(ex.scores)
-        ids.forEach { (sid, v) -> sc[sid] = round2(v) }
-        val newExams = exams.mapIndexed { i, e -> if (i == eIdx) ex.copy(scores = sc) else e }
-        subj = subj.copy(exams = newExams)
-        subjects[sIdx] = subj
-        save(context, GradeData(students, subjects))
-        return ids.size
+        val v = round2(score20.coerceIn(0.0, 20.0))
+        val newExams = exams.mapIndexed { i, e -> if (i == eIdx) ex.copy(scores = ex.scores + (sid to v)) else e }
+        subjects[sIdx] = subj.copy(exams = newExams)
+        val student = students.first { it.id == sid }
+        writeClasses(context, list.mapIndexed { i, c -> if (i == cIdx) c.copy(data = GradeData(students, subjects)) else c })
+        return GradeRef(classId, subj.id, ex.id, sid, student.name, v, System.currentTimeMillis())
+    }
+
+    /** نمرهٔ ثبت‌شده را از دفتر برمی‌دارد (برای وقتی که نتیجه به جای دیگری منتقل می‌شود). آزمونِ خالی‌شده می‌ماند. */
+    fun unregister(context: Context, ref: GradeRef) {
+        val list = classes(context)
+        val cIdx = list.indexOfFirst { it.id == ref.classId }
+        if (cIdx < 0) return
+        val d = list[cIdx].data
+        val subjects = d.subjects.map { s ->
+            if (s.id != ref.subjectId) s
+            else s.copy(exams = s.exams.map { e -> if (e.id == ref.examId) e.copy(scores = e.scores - ref.studentId) else e })
+        }
+        writeClasses(context, list.mapIndexed { i, c -> if (i == cIdx) c.copy(data = GradeData(d.students, subjects)) else c })
+    }
+
+    /** نمرهٔ فعلیِ این ثبت در دفتر؛ null = دیگر در دفتر نیست (آزمون، درس یا دانش‌آموز حذف شده) */
+    fun currentScore(context: Context, ref: GradeRef): Double? {
+        val c = classes(context).firstOrNull { it.id == ref.classId } ?: return null
+        val e = c.data.subjects.firstOrNull { it.id == ref.subjectId }?.exams?.firstOrNull { it.id == ref.examId } ?: return null
+        return e.scores[ref.studentId]
     }
 }
 

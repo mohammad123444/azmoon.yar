@@ -212,7 +212,7 @@ object ResultCodec {
         "📨 نتیجهٔ آزمون «${r.examTitle}»\n" +
             "👤 ${r.studentName}\n" +
             "✅ ${r.reportedCorrect} از ${r.reportedTotal} • ⏱ ${ResultLogic.durationText(r.durationSec)}\n\n" +
-            "معلم: این پیام را کپی کنید و در آزمون‌یار، «معلم ← فصل ← 📊 نتایج» وارد کنید.\n\n" +
+            "معلم: این پیام را کپی کنید و در آزمون‌یار، «معلم ← 📥 نتیجه‌های رسیده» وارد کنید (یا خودِ لینک را باز کنید).\n\n" +
             toCode(r) + "\n"
 
     /** پیامی که دانش‌آموزِ «امتحان بدون پاسخ» برای معلم می‌فرستد (نمره را معلم از روی پاسخ‌ها حساب می‌کند) */
@@ -220,7 +220,7 @@ object ResultCodec {
         "📨 پاسخ‌های آزمون «${r.examTitle}»\n" +
             "👤 ${r.studentName}\n" +
             "📝 $answered از ${r.order.size} سوال پاسخ داده شد • ⏱ ${ResultLogic.durationText(r.durationSec)}\n\n" +
-            "معلم: این پیام را کپی کنید و در آزمون‌یار، «معلم ← فصل ← 📊 نتایج» وارد کنید.\n\n" +
+            "معلم: این پیام را کپی کنید و در آزمون‌یار، «معلم ← 📥 نتیجه‌های رسیده» وارد کنید (یا خودِ لینک را باز کنید).\n\n" +
             toCode(r) + "\n"
 
     fun fromText(text: String): StudentResult? {

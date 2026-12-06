@@ -38,14 +38,6 @@ object SentLogic {
             c.title()
         ).joinToString(" · ")
 
-    /** خلاصهٔ یک خط‌یِ ارسال: تاریخ، کلاس، با/بدون پاسخ و ترکیبی بودن */
-    fun infoLine(s: SentExam): String = listOfNotNull(
-        "📅 " + PersianDate.format(s.sentAt),
-        s.classLabel.takeIf { it.isNotBlank() }?.let { "🏫 $it" },
-        if (s.sealed) "🔒 بدون پاسخ" else "✅ با پاسخ",
-        if (s.isMerged) "🔀 ترکیبی از ${GradeFmt.fa(s.sources.size.toString())} آزمون" else null
-    ).joinToString(" • ")
-
     /**
      * رکوردِ تازه. exam نسخهٔ نهاییِ فرستاده‌شده است (نمرهٔ هر سوال را دارد).
      * سوالی که شناسه ندارد یا شناسه‌اش در آزمونِ ترکیبی تکراری است، شناسهٔ تازه می‌گیرد؛ بقیه همان شناسه را نگه می‌دارند.
@@ -73,17 +65,7 @@ object SentLogic {
         return (before.ifEmpty { same }).maxByOrNull { it.sentAt }
     }
 
-    fun resultsFor(target: SentExam, all: List<StoredResult>, sent: List<SentExam>): List<StoredResult> =
-        all.filter { owner(it.result, sent)?.id == target.id }
-
     fun ownedBySent(r: StudentResult, sent: List<SentExam>): Boolean = owner(r, sent) != null
-
-    /** تعداد نتیجهٔ هر ارسال (یک‌بار پیمایش) */
-    fun counts(all: List<StoredResult>, sent: List<SentExam>): Map<String, Int> {
-        val m = HashMap<String, Int>()
-        for (s in all) owner(s.result, sent)?.let { m[it.id] = (m[it.id] ?: 0) + 1 }
-        return m
-    }
 }
 
 /** ذخیرهٔ آفلاین آزمون‌های ارسال‌شده روی گوشی معلم */

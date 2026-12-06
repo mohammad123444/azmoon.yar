@@ -11,7 +11,9 @@ data class StoredResult(
     /** نمرهٔ دستیِ معلم از ۲۰؛ اگر خالی باشد نمرهٔ خودکار نشان داده می‌شود */
     val scoreOverride: Double? = null,
     /** نمرهٔ هر سوال تشریحی که معلم داده: شمارهٔ سوال در پاسخ‌ها (نه در آزمون) ← نمره */
-    val qScores: Map<Int, Double> = emptyMap()
+    val qScores: Map<Int, Double> = emptyMap(),
+    /** جایی که معلم این نتیجه را در دفتر نمرات تأیید و ثبت کرده؛ null = هنوز در انتظار تأیید */
+    val reg: GradeStore.GradeRef? = null
 )
 
 /** ذخیرهٔ آفلاین نتیجه‌ها روی گوشی معلم. هر نتیجه فقط یک رکورد دارد (بر اساس شناسه). */
@@ -37,7 +39,13 @@ object ResultStore {
                         if (idx != null && !v.isNaN()) qs[idx] = v
                     }
                 }
-                list.add(StoredResult(r, o.optLong("rt_at", 0L), ov, qs))
+                val ref = o.optJSONObject("reg")?.let { g ->
+                    GradeStore.GradeRef(
+                        g.optString("c"), g.optString("s"), g.optString("e"), g.optString("i"),
+                        g.optString("n"), g.optDouble("v", 0.0), g.optLong("t", 0L)
+                    )
+                }
+                list.add(StoredResult(r, o.optLong("rt_at", 0L), ov, qs, ref))
             }
             list
         } catch (e: Exception) {
@@ -55,6 +63,10 @@ object ResultStore {
                 s.qScores.forEach { (k, v) -> qo.put(k.toString(), v) }
                 o.put("qs", qo)
             }
+            s.reg?.let { g ->
+                o.put("reg", JSONObject().put("c", g.classId).put("s", g.subjectId).put("e", g.examId)
+                    .put("i", g.studentId).put("n", g.studentName).put("v", g.score20).put("t", g.at))
+            }
             arr.put(o)
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
@@ -65,7 +77,7 @@ object ResultStore {
         val all = loadAll(context)
         val existing = all.firstOrNull { it.result.id == r.id }
         val kept = all.filter { it.result.id != r.id }
-        writeAll(context, kept + StoredResult(r, existing?.receivedAt ?: System.currentTimeMillis(), existing?.scoreOverride, existing?.qScores ?: emptyMap()))
+        writeAll(context, kept + StoredResult(r, existing?.receivedAt ?: System.currentTimeMillis(), existing?.scoreOverride, existing?.qScores ?: emptyMap(), existing?.reg))
         return existing == null
     }
 
@@ -76,6 +88,13 @@ object ResultStore {
     /** نمرهٔ سوال‌های تشریحی را ذخیره می‌کند؛ نمرهٔ دستیِ کلِ قبلی کنار می‌رود تا نمرهٔ تازه محاسبه شود */
     fun setQScores(context: Context, id: String, scores: Map<Int, Double>) {
         writeAll(context, loadAll(context).map { if (it.result.id == id) it.copy(qScores = scores, scoreOverride = null) else it })
+    }
+
+    fun get(context: Context, id: String): StoredResult? = loadAll(context).firstOrNull { it.result.id == id }
+
+    /** نتیجه تأیید و در دفتر ثبت شد (ref) یا تأییدش برداشته شد (null) */
+    fun setReg(context: Context, id: String, ref: GradeStore.GradeRef?) {
+        writeAll(context, loadAll(context).map { if (it.result.id == id) it.copy(reg = ref) else it })
     }
 
     fun remove(context: Context, id: String) {
@@ -95,7 +114,7 @@ object ResultStore {
     /**
      * نتیجه‌های یک آزمونِ کتاب: هم‌شناسه (حتی بعد از ویرایش و تغییر نام)، یا هم‌نام و هم‌محتوا (حتی اگر به فصل دیگر منتقل شده)،
      * یا هم‌نام در همان کتاب و فصل (اگر بعد از ارسال ویرایش شده).
-     * sent: «آزمون‌های ارسال‌شده»؛ نتیجه‌ای که به یکی از آن‌ها تعلق دارد در صفحهٔ همان ارسال دیده می‌شود، نه اینجا.
+     * sent: «آزمون‌های ارسال‌شده»؛ نتیجه‌ای که به یکی از آن‌ها تعلق دارد با نسخهٔ همان ارسال سنجیده می‌شود، نه آزمونِ کتاب.
      */
     fun forExam(all: List<StoredResult>, bookName: String, exam: Exam, sent: List<SentExam> = emptyList()): List<StoredResult> {
         val fp = SessionLogic.fingerprint(exam)

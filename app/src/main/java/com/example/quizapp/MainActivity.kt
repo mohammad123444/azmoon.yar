@@ -65,7 +65,6 @@ import androidx.core.view.WindowCompat
 import com.example.quizapp.screens.ExamEditorScreen
 import com.example.quizapp.screens.ExamModeScreen
 import com.example.quizapp.screens.ExamTestEditorScreen
-import com.example.quizapp.screens.TeacherResultsScreen
 import com.example.quizapp.screens.FileExamEditorScreen
 import com.example.quizapp.screens.FileExamScreen
 import com.example.quizapp.screens.HomeScreen
@@ -172,14 +171,12 @@ sealed interface Screen {
     object Settings : Screen
     data class Import(val prefill: String = "", val book: String = "", val chapter: String = "") : Screen
     object Teacher : Screen
-    /** منوی «معلم»: دفتر نمرات و نتایج */
+    /** منوی «معلم»: نتیجه‌های رسیده و دفتر نمرات */
     object TeacherHub : Screen
-    /** فهرست «آزمون‌های ارسال‌شده» (هر ارسال یک رکورد) */
-    object SentList : Screen
-    /** نتیجه‌ها و نمره‌دهیِ یک آزمون ارسال‌شده */
-    data class SentResults(val sentId: String) : Screen
-    /** فهرست آزمون‌های تستی برای دیدن نتایج */
+    /** «نتیجه‌های رسیده»: همهٔ نتیجه‌ها یک‌جا، دسته‌بندی‌شده بر اساس آزمون */
     object ResultsList : Screen
+    /** بررسی، نمره‌دهی، مشخص‌کردنِ دانش‌آموز و تأییدِ یک نتیجه (شناسهٔ نتیجه) */
+    data class ResultReview(val resultId: String) : Screen
     /** آزمون ضمن خدمت: ارسال آزمونِ آماده به هوش مصنوعی برای جدا کردن سوال و پاسخ */
     /** mode 0: سوال و پاسخ در PDF؛ mode 1: سوال تایپی + پاسخ دست‌نویس */
     data class InService(val mode: Int = 0) : Screen
@@ -201,7 +198,6 @@ sealed interface Screen {
     data class ExamEditor(val bookName: String, val chapter: String, val examKey: String?) : Screen
     data class FileExamEditor(val bookName: String, val chapter: String, val examKey: String?) : Screen
     data class TestEditor(val bookName: String, val chapter: String, val examKey: String?) : Screen
-    data class TeacherResults(val bookName: String, val chapter: String, val examKey: String) : Screen
     /** دفتر نمرات معلم: فهرست دروس و دانش‌آموزان */
     object Gradebook : Screen
     /** جدول نمره‌های یک درس (شناسهٔ درس) */
@@ -224,8 +220,7 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
             is Screen.Teacher -> arrayListOf("teacher")
             is Screen.TeacherHub -> arrayListOf("thub")
             is Screen.ResultsList -> arrayListOf("rlist")
-            is Screen.SentList -> arrayListOf("sentlist")
-            is Screen.SentResults -> arrayListOf("sres", s.sentId)
+            is Screen.ResultReview -> arrayListOf("rrev", s.resultId)
             is Screen.InService -> arrayListOf("inservice", s.mode.toString())
             is Screen.Online -> arrayListOf("online")
             is Screen.Search -> arrayListOf("search")
@@ -246,7 +241,6 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
                 arrayListOf("fed", s.bookName, s.chapter).also { l -> s.examKey?.let { l.add(it) } }
             is Screen.TestEditor ->
                 arrayListOf("ted", s.bookName, s.chapter).also { l -> s.examKey?.let { l.add(it) } }
-            is Screen.TeacherResults -> arrayListOf("tres", s.bookName, s.chapter, s.examKey)
             is Screen.Gradebook -> arrayListOf("gbook")
             is Screen.Grades -> arrayListOf("grades", s.subjectId)
             is Screen.Sealed -> arrayListOf("home") // بعد از بسته‌شدنِ کاملِ برنامه، آزمون را باید دوباره از فایل باز کرد
@@ -262,8 +256,7 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
                 "teacher" -> Screen.Teacher
                 "thub" -> Screen.TeacherHub
                 "rlist" -> Screen.ResultsList
-                "sentlist" -> Screen.SentList
-                "sres" -> Screen.SentResults(l[1])
+                "rrev" -> Screen.ResultReview(l[1])
                 "inservice" -> Screen.InService(l.getOrNull(1)?.toIntOrNull() ?: 0)
                 "online" -> Screen.Online
                 "search" -> Screen.Search
@@ -281,7 +274,6 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
                 "ed" -> Screen.ExamEditor(l[1], l[2], l.getOrNull(3))
                 "fed" -> Screen.FileExamEditor(l[1], l[2], l.getOrNull(3))
                 "ted" -> Screen.TestEditor(l[1], l[2], l.getOrNull(3))
-                "tres" -> Screen.TeacherResults(l[1], l[2], l[3])
                 "gbook" -> Screen.Gradebook
                 "grades" -> Screen.Grades(l[1])
                 else -> Screen.Home
@@ -505,26 +497,10 @@ fun AppRoot(
                 val shared = ExamText.fromShareText(link)
                 val studentResult = if (shared == null) ResultCodec.fromText(link) else null
                 if (studentResult != null) {
-                    // نتیجهٔ دانش‌آموز (فقط در دستگاه معلم کاربرد دارد): ذخیره و نمایش در صفحهٔ نتایج
+                    // نتیجهٔ دانش‌آموز (فقط در دستگاه معلم کاربرد دارد): ذخیره و مستقیم برای بررسی و تأیید باز می‌شود
                     ResultStore.add(context, studentResult)
-                    // اول ارسالی که این نتیجه به آن تعلق دارد؛ بعد آزمون‌های کتاب
-                    val sentList = SentStore.loadAll(context)
-                    var target: Screen? = SentLogic.owner(studentResult, sentList)?.let { Screen.SentResults(it.id) }
-                    for (b in books) for (e in b.exams) {
-                        if (target == null && ResultStore.forExam(listOf(StoredResult(studentResult, 0L)), b.name, e, sentList).isNotEmpty()) {
-                            target = Screen.TeacherResults(b.name, e.chapter, e.key)
-                        }
-                    }
-                    if (target != null) {
-                        Toast.makeText(context, "نتیجهٔ ${studentResult.studentName} ذخیره شد", Toast.LENGTH_LONG).show()
-                        screen = target
-                    } else {
-                        Toast.makeText(
-                            context,
-                            "این نتیجه مربوط به آزمونی است که در این دستگاه نیست. آزمون را بسازید یا وارد کنید و نتیجه را دوباره باز کنید.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
+                    Toast.makeText(context, "نتیجهٔ ${studentResult.studentName} دریافت شد", Toast.LENGTH_LONG).show()
+                    screen = Screen.ResultReview(studentResult.id)
                 } else if (shared != null) {
                     requestImport(shared)
                 } else {
@@ -554,8 +530,7 @@ fun AppRoot(
         is Screen.Teacher -> Screen.Home
         is Screen.TeacherHub -> Screen.Home
         is Screen.ResultsList -> Screen.TeacherHub
-        is Screen.SentList -> Screen.TeacherHub
-        is Screen.SentResults -> Screen.SentList
+        is Screen.ResultReview -> Screen.ResultsList
         is Screen.InService -> Screen.Import()
         is Screen.Import -> Screen.Home
         is Screen.Online -> onlineParent
@@ -574,7 +549,6 @@ fun AppRoot(
         is Screen.ExamEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
         is Screen.FileExamEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
         is Screen.TestEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
-        is Screen.TeacherResults -> Screen.ResultsList
         is Screen.Gradebook -> Screen.TeacherHub
         is Screen.Grades -> Screen.Gradebook
         is Screen.Sealed -> Screen.Home
@@ -585,8 +559,8 @@ fun AppRoot(
         is Screen.Library, is Screen.LibraryBook -> Screen.Library
         is Screen.Import, is Screen.Search, is Screen.Online -> Screen.Import()
         is Screen.InService -> Screen.Import()
-        is Screen.TeacherHub, is Screen.ResultsList, is Screen.SentList, is Screen.SentResults,
-        is Screen.TeacherResults, is Screen.Gradebook, is Screen.Grades -> Screen.TeacherHub
+        is Screen.TeacherHub, is Screen.ResultsList, is Screen.ResultReview,
+        is Screen.Gradebook, is Screen.Grades -> Screen.TeacherHub
         is Screen.Teacher, is Screen.TeacherBook, is Screen.TeacherChapter,
         is Screen.ExamEditor, is Screen.FileExamEditor, is Screen.TestEditor -> Screen.Teacher
         else -> Screen.Home
@@ -702,19 +676,14 @@ fun AppRoot(
                         )
                     }
                     is Screen.TeacherHub -> com.example.quizapp.screens.TeacherHubScreen(
-                        books = books,
                         onOpenGradebook = { screen = Screen.Gradebook },
-                        onOpenResults = { screen = Screen.ResultsList },
-                        onOpenSent = { screen = Screen.SentList }
+                        onOpenResults = { screen = Screen.ResultsList }
                     )
-                    is Screen.SentList -> com.example.quizapp.screens.SentListScreen(
-                        onBack = { screen = Screen.TeacherHub },
-                        onOpen = { screen = Screen.SentResults(it) }
-                    )
-                    is Screen.SentResults -> com.example.quizapp.screens.SentResultsScreen(
-                        sentId = s.sentId,
-                        onBack = { screen = Screen.SentList },
-                        onDeleted = { screen = Screen.SentList }
+                    is Screen.ResultReview -> com.example.quizapp.screens.ResultReviewScreen(
+                        books = books,
+                        resultId = s.resultId,
+                        onBack = { screen = Screen.ResultsList },
+                        onNext = { next -> screen = if (next != null) Screen.ResultReview(next) else Screen.ResultsList }
                     )
                     is Screen.InService -> com.example.quizapp.screens.InServiceScreen(
                         books = books,
@@ -725,7 +694,7 @@ fun AppRoot(
                     is Screen.ResultsList -> com.example.quizapp.screens.ResultsListScreen(
                         books = books,
                         onBack = { screen = Screen.TeacherHub },
-                        onOpen = { b, c, k -> screen = Screen.TeacherResults(b, c, k) }
+                        onOpen = { screen = Screen.ResultReview(it) }
                     )
                     is Screen.Gradebook -> com.example.quizapp.screens.GradebookScreen(
                         onBack = { screen = Screen.TeacherHub },
@@ -855,7 +824,6 @@ fun AppRoot(
                         onEdit = { key -> screen = Screen.ExamEditor(s.bookName, s.chapter, key) },
                         onEditFile = { key -> screen = Screen.FileExamEditor(s.bookName, s.chapter, key) },
                         onEditTest = { key -> screen = Screen.TestEditor(s.bookName, s.chapter, key) },
-                        onResults = { key -> screen = Screen.TeacherResults(s.bookName, s.chapter, key) },
                         onCreateHere = { screen = Screen.Import("", s.bookName, s.chapter) },
                         onBookRenamed = { screen = Screen.TeacherChapter(it, s.chapter) },
                         onChapterRenamed = { screen = Screen.TeacherChapter(s.bookName, it) },
@@ -878,12 +846,6 @@ fun AppRoot(
                         onBooksChange = { updateBooks(it) },
                         onDone = { screen = Screen.TeacherChapter(s.bookName, s.chapter) },
                         onBack = { screen = Screen.TeacherChapter(s.bookName, s.chapter) }
-                    )
-                    is Screen.TeacherResults -> TeacherResultsScreen(
-                        books = books,
-                        bookName = s.bookName,
-                        examKey = s.examKey,
-                        onBack = { screen = Screen.ResultsList }
                     )
                     is Screen.FileExamEditor -> FileExamEditorScreen(
                         books = books,

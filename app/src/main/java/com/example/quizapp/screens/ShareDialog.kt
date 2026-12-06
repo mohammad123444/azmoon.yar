@@ -235,7 +235,21 @@ fun ShareExamDialog(
             val t = pointTexts.getOrNull(i).orEmpty()
             if (t.isBlank()) 0.0 else (ResultLogic.parseScore(t) ?: 0.0)
         }
-    val pointsSum = parsedPoints().sum()
+
+    // چند سوال ارسال شود (فقط «بدون پاسخ»؛ خالی = همه)
+    var countText by remember(picked) { mutableStateOf("") }
+    var randomPick by remember { mutableStateOf(false) }
+    var pickSeed by remember { mutableStateOf(System.nanoTime()) }
+    val total = work.questions.size
+    val sendN = (ResultLogic.parseScore(countText)?.toInt() ?: total).coerceIn(1, maxOf(total, 1))
+    val selectedIdx: List<Int> = when {
+        !sealed || sendN >= total -> work.questions.indices.toList()
+        randomPick -> work.questions.indices.shuffled(java.util.Random(pickSeed)).take(sendN).sorted()
+        else -> (0 until sendN).toList()
+    }
+    val pointsSum = parsedPoints().let { pts -> selectedIdx.sumOf { pts[it] } }
+    // جمع نمرهٔ سوال‌های یک آزمون نباید از ۲۰ بیشتر شود
+    val overLimit = sealed && pointsSum > 20.0 + 1e-9
 
     // آزمون تستی + اتصال آنلاین + حساب معلم ← لینک خیلی کوتاه با کد (فقط «با پاسخ»، و نه برای آزمونِ ترکیبی)
     val canPublishBase = remember(work) { work.isTest && OnlineApi.configured && OnlineApi.account(context) != null }
@@ -287,7 +301,7 @@ fun ShareExamDialog(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text(
-                                "آزمونِ ترکیبی وارد کتاب نمی‌شود؛ فقط همین ارسال ثبت می‌شود و نتیجه‌هایش را در «معلم ← 📨 آزمون‌های ارسال‌شده» می‌بینید.",
+                                "آزمونِ ترکیبی وارد کتاب نمی‌شود؛ فقط همین ارسال ثبت می‌شود و نتیجه‌هایش را در «معلم ← 📥 نتیجه‌های رسیده» می‌بینید.",
                                 fontSize = 12.sp, color = Color.Gray, lineHeight = 18.sp
                             )
                         }
@@ -317,7 +331,7 @@ fun ShareExamDialog(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (sealed) "دانش‌آموز فایل را با آزمون‌یار باز می‌کند و یک صفحهٔ جدا می‌بیند (بدون ورود به برنامه): نام را می‌نویسد، پاسخ می‌دهد (تستی: انتخاب گزینه، تشریحی: نوشتن) و در پایان فقط دکمهٔ «ارسال» دارد. شما پاسخ‌ها را در «معلم ← فصل ← 📊 نتایج» وارد می‌کنید؛ نمرهٔ تستی خودکار است و نمرهٔ تشریحی را شما می‌دهید."
+                        if (sealed) "دانش‌آموز فایل را با آزمون‌یار باز می‌کند و یک صفحهٔ جدا می‌بیند (بدون ورود به برنامه): نام را می‌نویسد، پاسخ می‌دهد (تستی: انتخاب گزینه، تشریحی: نوشتن) و در پایان فقط دکمهٔ «ارسال» دارد. پاسخ‌ها در «معلم ← 📥 نتیجه‌های رسیده» برای شما باز می‌شود؛ نمرهٔ تستی خودکار است و نمرهٔ تشریحی را شما می‌دهید، بعد دانش‌آموز را مشخص و تأیید می‌کنید."
                         else "دانش‌آموز آزمون را در برنامه ذخیره می‌کند و با «تمرین» یا «امتحان تمرینی» (پاسخ در پایان) کار می‌کند.",
                         fontSize = 12.sp, color = Color.Gray, lineHeight = 18.sp
                     )
@@ -325,6 +339,23 @@ fun ShareExamDialog(
 
                 // ---- نمرهٔ هر سوال (اختیاری) ----
                 if (sealed) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = countText,
+                        onValueChange = { countText = it.filter { c -> c.isDigit() }.take(3) },
+                        label = { Text("چند سوال از ${total} سوال ارسال شود؟") },
+                        placeholder = { Text("همه") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (sendN < total) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = randomPick, onCheckedChange = { randomPick = it; pickSeed = System.nanoTime() })
+                            Text("انتخابِ تصادفی (وگرنه ${sendN} سوالِ اول)", fontSize = 14.sp, modifier = Modifier.weight(1f))
+                            if (randomPick) TextButton(onClick = { pickSeed = System.nanoTime() }) { Text("🎲 دوباره") }
+                        }
+                    }
                     TextButton(onClick = { pointsOpen = !pointsOpen }) {
                         Text((if (pointsOpen) "▲ " else "▼ ") + "🎯 نمرهٔ هر سوال (اختیاری)" +
                             if (pointsSum > 0.0) " • جمع ${ResultLogic.scoreText(Math.round(pointsSum * 100.0) / 100.0)}" else "")
@@ -344,7 +375,8 @@ fun ShareExamDialog(
                                 if (v != null) pointTexts = work.questions.map { ResultLogic.scoreText(v) }
                             }) { Text("اعمال") }
                         }
-                        work.questions.forEachIndexed { i, q ->
+                        selectedIdx.forEach { i ->
+                            val q = work.questions[i]
                             Spacer(Modifier.height(4.dp))
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                                 Text(
@@ -367,8 +399,14 @@ fun ShareExamDialog(
                             }
                         }
                         Text(
-                            "اگر نمره ننویسید، هر سوال یک نمره حساب می‌شود. نمرهٔ نهایی از ۲۰ محاسبه می‌شود.",
+                            "اگر نمره ننویسید، هر سوال یک نمره حساب می‌شود. جمع نمرهٔ سوال‌ها حداکثر ۲۰ است.",
                             fontSize = 12.sp, color = Color.Gray, lineHeight = 18.sp
+                        )
+                    }
+                    if (overLimit) {
+                        Text(
+                            "⚠️ جمع نمرهٔ سوال‌ها ${ResultLogic.scoreText(Math.round(pointsSum * 100.0) / 100.0)} شده؛ نباید از ۲۰ بیشتر باشد. نمره‌ها را کم کنید.",
+                            fontSize = 13.sp, color = com.example.quizapp.ui.theme.Danger, lineHeight = 19.sp
                         )
                     }
                 }
@@ -453,13 +491,13 @@ fun ShareExamDialog(
                 }
                 // ۲) ارسال به‌صورت فایل (برای هر اندازه)
                 TextButton(
-                    enabled = !busy,
+                    enabled = !busy && !overLimit,
                     onClick = {
                         scope.launch {
                             busy = true
                             try {
                                 val pts = parsedPoints()
-                                var toSend = if (sealed) work.copy(questions = work.questions.mapIndexed { i, q -> q.copy(points = pts[i]) }) else work
+                                var toSend = if (sealed) work.copy(questions = selectedIdx.map { i -> work.questions[i].copy(points = pts[i]) }) else work
                                 // هر ارسال یک رکورد جدا می‌شود (نسخهٔ ثابتِ سوال‌ها و نمره‌ها، تاریخ و کلاس)؛ نتیجه‌ها به همین رکورد وصل می‌شوند.
                                 // آزمونِ ترکیبی دیگر وارد کتاب نمی‌شود و آزمونِ کتاب هم با نمرهٔ سوال‌ها عوض نمی‌شود.
                                 if (!toSend.isFileExam) {
