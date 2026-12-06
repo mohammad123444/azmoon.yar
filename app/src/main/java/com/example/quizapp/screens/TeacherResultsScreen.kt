@@ -73,6 +73,7 @@ fun TeacherResultsScreen(
 ) {
     val context = LocalContext.current
     val exam = books.firstOrNull { it.name == bookName }?.exams?.firstOrNull { it.key == examKey }
+        ?.let { com.example.quizapp.SealedPoints.apply(context, it) }
     var tick by remember { mutableIntStateOf(0) }
     var pasteText by remember { mutableStateOf("") }
     var pasteMessage by remember { mutableStateOf<String?>(null) }
@@ -96,7 +97,7 @@ fun TeacherResultsScreen(
     }
 
     fun effective(s: StoredResult): Double =
-        s.scoreOverride ?: ResultLogic.evaluate(s.result, exam).score20
+        s.scoreOverride ?: ResultLogic.evaluate(s.result, exam, s.qScores).score20
 
     Column(
         modifier = Modifier
@@ -237,7 +238,11 @@ fun TeacherResultsScreen(
                     tick++
                 },
                 onDelete = { deleteTarget = s },
-                onRegister = { v -> regEntries = listOf(s.result.studentName to v) }
+                onRegister = { v -> regEntries = listOf(s.result.studentName to v) },
+                onQScores = { m ->
+                    ResultStore.setQScores(context, s.result.id, m)
+                    tick++
+                }
             )
             Spacer(Modifier.height(10.dp))
         }
@@ -269,11 +274,12 @@ private fun ResultCard(
     exam: Exam,
     onScore: (Double?) -> Unit,
     onDelete: () -> Unit,
-    onRegister: (Double) -> Unit
+    onRegister: (Double) -> Unit,
+    onQScores: (Map<Int, Double>) -> Unit
 ) {
     val context = LocalContext.current
     val r = stored.result
-    val ev = ResultLogic.evaluate(r, exam)
+    val ev = ResultLogic.evaluate(r, exam, stored.qScores)
     val auto = ev.score20
     val shown = stored.scoreOverride ?: auto
     var scoreText by remember(r.id, stored.scoreOverride, auto) { mutableStateOf(ResultLogic.scoreText(shown)) }
@@ -286,12 +292,21 @@ private fun ResultCard(
         Column(modifier = Modifier.padding(14.dp)) {
             Text(r.studentName, color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             Text(
-                "درست: ${ev.correct} از ${ev.total} (${ev.percent}٪) • زمان: ${ResultLogic.durationText(r.durationSec)}" +
+                (if (exam.questions.any { !it.isTest } || exam.questions.any { it.points > 0.0 })
+                    "نمره: ${ResultLogic.scoreText(Math.round(ev.earned * 100.0) / 100.0)} از ${ResultLogic.scoreText(Math.round(ev.max * 100.0) / 100.0)} (${ev.percent}٪)"
+                else "درست: ${ev.correct} از ${ev.total} (${ev.percent}٪)") +
+                    " • زمان: ${ResultLogic.durationText(r.durationSec)}" +
                     (if (r.timeLimitMin > 0) " از ${r.timeLimitMin} دقیقه" else ""),
                 color = Color.Black,
                 fontSize = 14.sp,
                 lineHeight = 21.sp
             )
+            if (ev.ungraded > 0) {
+                Text(
+                    "✍️ ${ev.ungraded} سوال تشریحی هنوز نمره ندارد؛ «دیدن پاسخ‌ها» را بزنید.",
+                    color = ResRed, fontSize = 13.sp, lineHeight = 19.sp
+                )
+            }
             if (!ev.fromExam) {
                 Text(
                     "⚠️ آزمون بعد از ارسال تغییر کرده؛ عددِ اعلام‌شدهٔ دانش‌آموز نشان داده می‌شود و جزئیات پاسخ‌ها در دسترس نیست.",
@@ -341,25 +356,89 @@ private fun ResultCard(
             }
 
             if (expanded && ev.fromExam) {
+                // نمرهٔ سوال‌های تشریحی: تغییرها همین‌جا نگه داشته می‌شود و با «ذخیرهٔ نمرهٔ سوال‌ها» اعمال می‌شود
+                var draft by remember(r.id, stored.qScores) { mutableStateOf(stored.qScores) }
+                var dirty by remember(r.id, stored.qScores) { mutableStateOf(false) }
                 for (i in r.order.indices) {
                     val q = exam.questions[r.order[i]]
-                    val chosen = r.chosen[i]
-                    val ok = chosen == q.correct
-                    val given = if (chosen in q.options.indices) "${chosen + 1}) ${q.options[chosen]}" else "بی‌پاسخ"
-                    Text(
-                        (if (ok) "✅ " else "❌ ") + "${i + 1}. " + q.q,
-                        color = Color.Black,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 20.sp
-                    )
-                    Text(
-                        "پاسخ دانش‌آموز: $given" + if (ok) "" else "  |  درست: ${q.answerText}",
-                        color = Color.DarkGray,
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp
-                    )
-                    Spacer(Modifier.height(6.dp))
+                    val w = q.weight
+                    if (q.isTest) {
+                        val chosen = r.chosen[i]
+                        val ok = chosen == q.correct
+                        val given = if (chosen in q.options.indices) "${chosen + 1}) ${q.options[chosen]}" else "بی‌پاسخ"
+                        Text(
+                            (if (ok) "✅ " else "❌ ") + "${i + 1}. " + q.q,
+                            color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp
+                        )
+                        Text(
+                            "پاسخ دانش‌آموز: $given" + if (ok) "" else "  |  درست: ${q.answerText}",
+                            color = Color.DarkGray, fontSize = 12.sp, lineHeight = 18.sp
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    } else {
+                        val answer = r.textAt(i)
+                        val cur = draft[i]
+                        var fieldText by remember(r.id, i, stored.qScores) {
+                            mutableStateOf(stored.qScores[i]?.let { ResultLogic.scoreText(it) } ?: "")
+                        }
+                        Text(
+                            "✍️ ${i + 1}. " + q.q + "  (${ResultLogic.scoreText(w)} نمره)",
+                            color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp
+                        )
+                        Text(
+                            "پاسخ دانش‌آموز: " + answer.ifBlank { "بی‌پاسخ" },
+                            color = Color.DarkGray, fontSize = 12.sp, lineHeight = 18.sp
+                        )
+                        if (q.a.isNotBlank()) {
+                            Text("پاسخ شما: ${q.a}", color = GreenDark, fontSize = 12.sp, lineHeight = 18.sp)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedTextField(
+                                value = fieldText,
+                                onValueChange = { t ->
+                                    fieldText = t.take(6)
+                                    val v = ResultLogic.parseScore(t)
+                                    draft = if (v == null) draft - i else draft + (i to v.coerceAtMost(w))
+                                    dirty = true
+                                },
+                                label = { Text("نمره از ${ResultLogic.scoreText(w)}") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = {
+                                fieldText = ResultLogic.scoreText(w); draft = draft + (i to w); dirty = true
+                            }) { Text("✔ تأیید") }
+                            TextButton(onClick = {
+                                val half = Math.round(w / 2.0 * 100.0) / 100.0
+                                fieldText = ResultLogic.scoreText(half); draft = draft + (i to half); dirty = true
+                            }) { Text("½") }
+                            TextButton(onClick = {
+                                fieldText = "0"; draft = draft + (i to 0.0); dirty = true
+                            }) { Text("۰") }
+                        }
+                        if (cur != null && cur > w) {
+                            Text("بیشتر از نمرهٔ سوال است؛ برابر نمرهٔ سوال حساب می‌شود.", color = ResRed, fontSize = 12.sp)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                    }
+                }
+                if (exam.questions.any { !it.isTest }) {
+                    Button(
+                        onClick = {
+                            // سوال تشریحیِ بدون پاسخ و بدون نمره، صفر حساب می‌شود
+                            val full = draft.toMutableMap()
+                            for (i in r.order.indices) {
+                                val q = exam.questions[r.order[i]]
+                                if (!q.isTest && full[i] == null && r.textAt(i).isBlank()) full[i] = 0.0
+                            }
+                            onQScores(full)
+                            dirty = false
+                        },
+                        enabled = dirty,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                    ) { Text("ذخیرهٔ نمرهٔ سوال‌ها و محاسبهٔ نمرهٔ کل") }
                 }
             }
         }

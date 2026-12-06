@@ -104,19 +104,8 @@ fun ManageHeader(
     action: (@Composable () -> Unit)? = null
 ) {
     HeaderTitleEffect(title)
-    if (crumb == null && onBack == null && action == null) return
+    if (crumb == null && action == null) return
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable { onBack() },
-                contentAlignment = Alignment.Center
-            ) { Text("→", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GreenDark) }
-            Spacer(Modifier.width(12.dp))
-        }
         Text(
             crumb.orEmpty(),
             fontSize = 12.sp,

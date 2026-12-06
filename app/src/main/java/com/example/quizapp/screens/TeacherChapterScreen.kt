@@ -175,7 +175,11 @@ fun TeacherChapterScreen(
 
     val sharing = shareTarget
     if (sharing != null) {
-        ShareExamDialog(bookName = bookName, exam = sharing, onDismiss = { shareTarget = null })
+        ShareExamDialog(
+            bookName = bookName, exam = sharing,
+            books = books, onBooksChange = onBooksChange,
+            onDismiss = { shareTarget = null }
+        )
     }
 
     val deleting = deleteTarget

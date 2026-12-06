@@ -67,17 +67,183 @@ private class GradeHolder(val context: android.content.Context, initial: GradeDa
 @Composable
 private fun rememberGrades(): GradeHolder {
     val context = LocalContext.current
-    return remember { GradeHolder(context, GradeStore.load(context)) }
+    return remember(GradeStore.activeId(context)) { GradeHolder(context, GradeStore.load(context)) }
 }
 
 private fun faInt(n: Int): String = GradeFmt.fa(n.toString())
+
+// ======================================================================================
+// دفتر نمرات: اول فهرست کلاس‌ها (سال › مدرسه › پایه و شعبه؛ همه اختیاری)، بعد دفتر همان کلاس
+// ======================================================================================
+
+@Composable
+fun GradebookScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit) {
+    val context = LocalContext.current
+    // برگشت از صفحهٔ یک درس: همان کلاس باز می‌ماند؛ ورود تازه از منوی معلم: فهرست کلاس‌ها
+    var openId by remember { mutableStateOf<String?>(if (GradeStore.takeReturning(context)) GradeStore.activeId(context) else null) }
+    val id = openId
+    if (id == null) {
+        ClassListPane(onBack = onBack, onOpen = { GradeStore.setActive(context, it); openId = it })
+    } else {
+        androidx.activity.compose.BackHandler { openId = null }
+        val title = GradeStore.classes(context).firstOrNull { it.id == id }?.title() ?: "دفتر نمرات من"
+        GradebookLedger(
+            classTitle = title,
+            onBack = { openId = null },
+            onOpenSubject = { GradeStore.setReturning(context, true); onOpenSubject(it) }
+        )
+    }
+}
+
+@Composable
+private fun ClassListPane(onBack: () -> Unit, onOpen: (String) -> Unit) {
+    val context = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    val classes = remember(tick) { GradeStore.classes(context) }
+    var addOpen by remember { mutableStateOf(false) }
+    var editFor by remember { mutableStateOf<com.example.quizapp.GClass?>(null) }
+    var deleteFor by remember { mutableStateOf<com.example.quizapp.GClass?>(null) }
+    val years = classes.map { it.year }.distinct().let { l -> l.filter { it.isNotBlank() }.sortedDescending() + l.filter { it.isBlank() } }
+
+    Column(modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        ManageHeader(
+            icon = "🎓",
+            title = "دفتر نمرات",
+            subtitle = "${faInt(classes.size)} کلاس",
+            onBack = onBack,
+            action = { HeaderActionButton("➕ کلاس") { addOpen = true } }
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "هر کلاس دفتر جدا دارد. سال، مدرسه، پایه و شعبه اختیاری‌اند؛ اگر لازم ندارید همان «دفتر نمرات من» را باز کنید.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 19.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        years.forEach { y ->
+            val inYear = classes.filter { it.year == y }
+            FoldCard(
+                icon = "📅",
+                title = if (y.isBlank()) "بدون سال تحصیلی" else "سال تحصیلی ${GradeFmt.fa(y)}",
+                startOpen = true
+            ) {
+                // مدرسه‌ها زیر هم؛ کلاس‌های بدون مدرسه آخر
+                val schools = inYear.map { it.school }.distinct().let { l -> l.filter { it.isNotBlank() } + l.filter { it.isBlank() } }
+                schools.forEach { sc ->
+                    if (schools.size > 1 || sc.isNotBlank()) {
+                        Text(
+                            if (sc.isBlank()) "بدون مدرسه" else "🏫 $sc",
+                            fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
+                        )
+                    }
+                    inYear.filter { it.school == sc }.forEach { c ->
+                        ItemCard(
+                            icon = "🏷️",
+                            title = c.title(),
+                            subtitle = "${faInt(c.data.students.size)} دانش‌آموز · ${faInt(c.data.subjects.size)} درس",
+                            showSubtitle = true,
+                            onClick = { onOpen(c.id) },
+                            trailing = {
+                                RowMenu(
+                                    listOf(
+                                        MenuAction("ویرایش مشخصات", "✏️") { editFor = c },
+                                        MenuAction("ساخت کلاس سال بعد (با همین دانش‌آموزان)", "📋") {
+                                            val ny = GradeFmt.normalizeDate(c.year + "/01/01")
+                                                ?.let { (it.substring(0, 4).toInt() + 1).toString() } ?: ""
+                                            val copy = c.data.copy(
+                                                students = c.data.students.map { it.copy(id = GradeStore.newId()) },
+                                                subjects = c.data.subjects.map { GSubject(GradeStore.newId(), it.name, emptyList()) }
+                                            )
+                                            GradeStore.addClass(context, ny, c.school, c.grade, c.branch, copy)
+                                            tick++
+                                            Toast.makeText(context, "کلاس تازه ساخته شد", Toast.LENGTH_SHORT).show()
+                                        },
+                                        MenuAction("حذف کلاس", "🗑", danger = true) { deleteFor = c }
+                                    )
+                                )
+                            }
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+    }
+
+    if (addOpen) ClassInfoDialog(initial = null, onSave = { y, sc, g, b ->
+        GradeStore.addClass(context, y, sc, g, b); tick++; addOpen = false
+    }, onDismiss = { addOpen = false })
+    editFor?.let { c ->
+        ClassInfoDialog(initial = c, onSave = { y, sc, g, b ->
+            GradeStore.updateClassInfo(context, c.id, y, sc, g, b); tick++; editFor = null
+        }, onDismiss = { editFor = null })
+    }
+    deleteFor?.let { c ->
+        ConfirmDeleteDialog(
+            title = "آیا مطمئن هستید؟",
+            message = "«${c.title()}» با ${faInt(c.data.students.size)} دانش‌آموز و همهٔ نمره‌هایش پاک می‌شود.",
+            onConfirm = { GradeStore.deleteClass(context, c.id); tick++; deleteFor = null },
+            onDismiss = { deleteFor = null }
+        )
+    }
+}
+
+/** مشخصات کلاس: همه اختیاری */
+@Composable
+private fun ClassInfoDialog(
+    initial: com.example.quizapp.GClass?,
+    onSave: (year: String, school: String, grade: String, branch: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var year by remember { mutableStateOf(initial?.year ?: "") }
+    var school by remember { mutableStateOf(initial?.school ?: "") }
+    var grade by remember { mutableStateOf(initial?.grade ?: "") }
+    var branch by remember { mutableStateOf(initial?.branch ?: "") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial == null) "کلاس تازه" else "ویرایش مشخصات کلاس") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text("همهٔ این موارد اختیاری است.", fontSize = 12.sp, color = Color.Gray)
+                OutlinedTextField(
+                    value = year, onValueChange = { year = it.take(9) },
+                    label = { Text("سال تحصیلی (مثل ۱۴۰۵)", fontSize = 12.sp) }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = school, onValueChange = { school = it.take(60) },
+                    label = { Text("مدرسه", fontSize = 12.sp) }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = grade, onValueChange = { grade = it.take(40) },
+                    label = { Text("پایه / کلاس (مثل هفتم)", fontSize = 12.sp) }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = branch, onValueChange = { branch = it.take(20) },
+                    label = { Text("شعبه (مثل ۲ یا ب)", fontSize = 12.sp) }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(ExamSearchNormalize(year), school, grade, branch) }) { Text("ذخیره") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
+}
+
+private fun ExamSearchNormalize(t: String): String = com.example.quizapp.ExamSearch.normalize(t).trim()
 
 // ======================================================================================
 // صفحهٔ اصلی دفتر نمرات: دروس و دانش‌آموزان
 // ======================================================================================
 
 @Composable
-fun GradebookScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit) {
+private fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubject: (String) -> Unit) {
     val context = LocalContext.current
     val h = rememberGrades()
     val data = h.data
@@ -97,7 +263,7 @@ fun GradebookScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit) {
         ManageHeader(
             icon = "🎓",
             title = "دفتر نمرات",
-            subtitle = "${faInt(data.students.size)} دانش‌آموز · ${faInt(data.subjects.size)} درس",
+            crumb = "$classTitle · ${faInt(data.students.size)} دانش‌آموز · ${faInt(data.subjects.size)} درس",
             onBack = onBack
         )
         Spacer(Modifier.height(12.dp))
@@ -332,7 +498,9 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
     var examDialog by remember { mutableStateOf<GExam?>(null) }   // ویرایش (تاریخ/عنوان/سقف)
     var newExamOpen by remember { mutableStateOf(false) }
     var pdfOpen by remember { mutableStateOf(false) }
-    var optionsFor by remember { mutableStateOf<GExam?>(null) }   // منوی یک آزمون
+    var detailId by rememberSaveable { mutableStateOf<String?>(null) } // صفحهٔ جزئیات یک آزمون
+    val detailExam = subject.exams.firstOrNull { it.id == detailId }
+    androidx.activity.compose.BackHandler(enabled = detailExam != null) { detailId = null }
     var bulkFor by remember { mutableStateOf<GExam?>(null) }      // ثبت نمرهٔ همه
     var cell by remember { mutableStateOf<Pair<GExam, GStudent>?>(null) }
     var deleteExam by remember { mutableStateOf<GExam?>(null) }
@@ -340,7 +508,15 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
 
     fun updateSubject(s: GSubject) = h.update(data.copy(subjects = data.subjects.map { if (it.id == s.id) s else it }))
 
-    Column(modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    if (detailExam != null) ExamDetailPage(
+        subjectName = subject.name,
+        exam = detailExam,
+        students = data.students,
+        onBack = { detailId = null },
+        onRegister = { bulkFor = detailExam },
+        onEdit = { examDialog = detailExam },
+        onDelete = { deleteExam = detailExam }
+    ) else Column(modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
         ManageHeader(
             icon = "📘",
             title = subject.name,
@@ -374,19 +550,12 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
                                 .width(EXAM_W)
                                 .padding(1.dp)
                                 .background(GreenLight, MaterialTheme.shapes.small)
-                                .clickable { optionsFor = e }
-                                .padding(vertical = 6.dp, horizontal = 2.dp),
+                                .clickable { detailId = e.id }
+                                .padding(vertical = 14.dp, horizontal = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(GradeFmt.showDate(e.date), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = GreenDark)
-                            if (e.title.isNotBlank()) Text(e.title, fontSize = 11.sp, color = GreenDark, maxLines = 1)
-                            val hi = GradeStore.high(e)
-                            val lo = GradeStore.low(e)
-                            Text(
-                                if (hi != null && lo != null) "↑${GradeFmt.score(hi)}  ↓${GradeFmt.score(lo)}" else "—",
-                                fontSize = 11.sp, color = Color(0xFF455A64)
-                            )
-                            if (e.max != 20.0) Text("از ${GradeFmt.score(e.max)} ← ۲۰", fontSize = 10.sp, color = Color.Gray)
+                            // فقط تاریخ؛ با لمس آن، صفحهٔ جزئیات آزمون باز می‌شود
+                            Text(GradeFmt.showDate(e.date), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = GreenDark, maxLines = 1)
                         }
                     }
                 }
@@ -449,35 +618,11 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
         )
     }
 
-    // ---- منوی یک آزمون ----
-    optionsFor?.let { e ->
-        AlertDialog(
-            onDismissRequest = { optionsFor = null },
-            title = { Text("آزمون ${GradeFmt.showDate(e.date)}" + if (e.title.isNotBlank()) " — ${e.title}" else "") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { bulkFor = e; optionsFor = null },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                    ) { Text("📝 ثبت نمرهٔ همهٔ دانش‌آموزان") }
-                    OutlinedButton(onClick = { examDialog = e; optionsFor = null }, modifier = Modifier.fillMaxWidth()) {
-                        Text("✏️ ویرایش تاریخ، عنوان و سقف نمره")
-                    }
-                    OutlinedButton(onClick = { deleteExam = e; optionsFor = null }, modifier = Modifier.fillMaxWidth()) {
-                        Text("🗑 حذف این آزمون", color = com.example.quizapp.ui.theme.Danger)
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { optionsFor = null }) { Text("بستن") } }
-        )
-    }
     deleteExam?.let { e ->
         ConfirmDeleteDialog(
             title = "آیا مطمئن هستید؟",
             message = "آزمون ${GradeFmt.showDate(e.date)} و نمره‌هایش پاک می‌شود.",
-            onConfirm = { updateSubject(subject.copy(exams = subject.exams.filter { it.id != e.id })); deleteExam = null },
+            onConfirm = { updateSubject(subject.copy(exams = subject.exams.filter { it.id != e.id })); deleteExam = null; detailId = null },
             onDismiss = { deleteExam = null }
         )
     }
@@ -577,6 +722,98 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { cell = null }) { Text("انصراف") } }
         )
+    }
+}
+
+// ---- صفحهٔ جزئیات یک آزمون ----
+
+@Composable
+private fun StatRow(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** تاریخ، نام، نمره از، کمترین/بیشترین/میانگین و فهرست نمرهٔ دانش‌آموزان یک آزمون */
+@Composable
+private fun ExamDetailPage(
+    subjectName: String,
+    exam: GExam,
+    students: List<GStudent>,
+    onBack: () -> Unit,
+    onRegister: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val scored = students.mapNotNull { st -> exam.scores[st.id]?.let { st to it } }.sortedByDescending { it.second }
+    val missing = students.size - scored.size
+    val hi = scored.firstOrNull()
+    val lo = scored.lastOrNull()
+    val avg = GradeStore.examAverage(exam)
+    val pass = scored.count { it.second >= 10.0 }
+    Column(modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        ManageHeader(
+            icon = "📝",
+            title = "جزئیات آزمون",
+            crumb = subjectName,
+            subtitle = GradeFmt.showDate(exam.date),
+            onBack = onBack
+        )
+        Spacer(Modifier.height(10.dp))
+        androidx.compose.material3.Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                StatRow("تاریخ آزمون", GradeFmt.showDate(exam.date))
+                StatRow("نام آزمون", exam.title.ifBlank { "—" })
+                StatRow("نمره از", GradeFmt.score(exam.max))
+                StatRow("دانش‌آموزان دارای نمره", "${faInt(scored.size)} از ${faInt(students.size)}")
+                if (missing > 0) StatRow("بدون نمره", faInt(missing))
+                Spacer(Modifier.height(4.dp))
+                StatRow("بیشترین نمره", if (hi != null) "${GradeFmt.score(hi.second)}  (${hi.first.name})" else "—")
+                StatRow("کمترین نمره", if (lo != null) "${GradeFmt.score(lo.second)}  (${lo.first.name})" else "—")
+                StatRow("میانگین نمره", GradeFmt.score(avg))
+                if (scored.isNotEmpty()) {
+                    StatRow("نمرهٔ ۱۰ و بالاتر", "${faInt(pass)} نفر")
+                    StatRow("زیر ۱۰", "${faInt(scored.size - pass)} نفر")
+                }
+                Text(
+                    "همهٔ نمره‌ها روی مبنای ۲۰ حساب شده‌اند" + (if (exam.max != 20.0) " (آزمون از ${GradeFmt.score(exam.max)} بوده است)." else "."),
+                    fontSize = 12.sp, color = Color.Gray, modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = onRegister,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+        ) { Text("📝 ثبت نمرهٔ همهٔ دانش‌آموزان") }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+            Text("✏️ ویرایش تاریخ، عنوان و سقف نمره")
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onDelete, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+            Text("🗑 حذف این آزمون", color = com.example.quizapp.ui.theme.Danger)
+        }
+        if (scored.isNotEmpty()) {
+            SectionLabel("نمرهٔ دانش‌آموزان", scored.size)
+            scored.forEach { (st, v) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(st.name, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                    Text(GradeFmt.score(v), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
+            }
+        }
     }
 }
 

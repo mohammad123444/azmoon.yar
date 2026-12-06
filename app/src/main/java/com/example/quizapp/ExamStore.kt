@@ -13,8 +13,13 @@ data class Question(
     val analysis: String = "",
     /** سوال تستی: گزینه‌ها (۲ تا ۶ مورد) و شمارهٔ گزینهٔ درست (از صفر). برای سوال تشریحی خالی است */
     val options: List<String> = emptyList(),
-    val correct: Int = -1
+    val correct: Int = -1,
+    /** نمرهٔ این سوال (اختیاری، برای ارسال «بدون پاسخ»)؛ صفر یعنی تعیین نشده */
+    val points: Double = 0.0
 ) {
+    /** نمرهٔ مؤثر: اگر تعیین نشده باشد ۱ */
+    val weight: Double get() = if (points > 0.0) points else 1.0
+
     val isTest: Boolean get() = options.size >= 2 && correct in options.indices
 
     /** متن سوال همراه با گزینه‌ها برای نمایش */
@@ -75,6 +80,7 @@ object ExamStore {
 
     /** گزینه‌ها و گزینهٔ درست (فقط برای سوال تستی نوشته می‌شود؛ قالب قدیمی بدون تغییر می‌ماند) */
     fun putTestFields(o: JSONObject, q: Question) {
+        if (q.points > 0.0) o.put("p", q.points)
         if (q.isTest) {
             o.put("o", JSONArray(q.options))
             o.put("k", q.correct)
@@ -87,6 +93,12 @@ object ExamStore {
         for (i in 0 until arr.length()) list.add(arr.getString(i))
         val k = try { o.getInt("k") } catch (e: Exception) { -1 }
         return if (list.size >= 2 && k in list.indices) Pair(list, k) else Pair(emptyList(), -1)
+    }
+
+    /** نمرهٔ سوال (۰ یعنی تعیین نشده) */
+    fun readPoints(o: JSONObject): Double {
+        val v = o.optDouble("p", 0.0)
+        return if (v.isNaN() || v < 0.0 || v > 100.0) 0.0 else v
     }
 
     private fun readStrings(arr: JSONArray?): List<String> {
@@ -146,7 +158,7 @@ object ExamStore {
                     if (t <= 0L) state.missingDate = true
                     val (opts, k) = readOptions(qObj)
                     questions.add(
-                        Question(qObj.getString("q"), qObj.getString("a"), if (t > 0L) t else now, qObj.optString("x", ""), opts, k)
+                        Question(qObj.getString("q"), qObj.getString("a"), if (t > 0L) t else now, qObj.optString("x", ""), opts, k, readPoints(qObj))
                     )
                 }
                 exams.add(

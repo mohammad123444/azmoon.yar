@@ -9,7 +9,9 @@ data class StoredResult(
     val result: StudentResult,
     val receivedAt: Long,
     /** نمرهٔ دستیِ معلم از ۲۰؛ اگر خالی باشد نمرهٔ خودکار نشان داده می‌شود */
-    val scoreOverride: Double? = null
+    val scoreOverride: Double? = null,
+    /** نمرهٔ هر سوال تشریحی که معلم داده: شمارهٔ سوال در پاسخ‌ها (نه در آزمون) ← نمره */
+    val qScores: Map<Int, Double> = emptyMap()
 )
 
 /** ذخیرهٔ آفلاین نتیجه‌ها روی گوشی معلم. هر نتیجه فقط یک رکورد دارد (بر اساس شناسه). */
@@ -27,7 +29,15 @@ object ResultStore {
                 val o = arr.optJSONObject(i) ?: continue
                 val r = ResultCodec.fromJson(o) ?: continue
                 val ov = if (o.has("ov")) o.optString("ov", "").toDoubleOrNull() else null
-                list.add(StoredResult(r, o.optLong("rt_at", 0L), ov))
+                val qs = HashMap<Int, Double>()
+                o.optJSONObject("qs")?.let { qo ->
+                    qo.keys().forEach { key ->
+                        val idx = key.toIntOrNull()
+                        val v = qo.optDouble(key, Double.NaN)
+                        if (idx != null && !v.isNaN()) qs[idx] = v
+                    }
+                }
+                list.add(StoredResult(r, o.optLong("rt_at", 0L), ov, qs))
             }
             list
         } catch (e: Exception) {
@@ -40,6 +50,11 @@ object ResultStore {
         for (s in list) {
             val o = ResultCodec.toJson(s.result).put("rt_at", s.receivedAt)
             if (s.scoreOverride != null) o.put("ov", s.scoreOverride.toString())
+            if (s.qScores.isNotEmpty()) {
+                val qo = JSONObject()
+                s.qScores.forEach { (k, v) -> qo.put(k.toString(), v) }
+                o.put("qs", qo)
+            }
             arr.put(o)
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
@@ -50,12 +65,17 @@ object ResultStore {
         val all = loadAll(context)
         val existing = all.firstOrNull { it.result.id == r.id }
         val kept = all.filter { it.result.id != r.id }
-        writeAll(context, kept + StoredResult(r, existing?.receivedAt ?: System.currentTimeMillis(), existing?.scoreOverride))
+        writeAll(context, kept + StoredResult(r, existing?.receivedAt ?: System.currentTimeMillis(), existing?.scoreOverride, existing?.qScores ?: emptyMap()))
         return existing == null
     }
 
     fun setScore(context: Context, id: String, score: Double?) {
         writeAll(context, loadAll(context).map { if (it.result.id == id) it.copy(scoreOverride = score) else it })
+    }
+
+    /** نمرهٔ سوال‌های تشریحی را ذخیره می‌کند؛ نمرهٔ دستیِ کلِ قبلی کنار می‌رود تا نمرهٔ تازه محاسبه شود */
+    fun setQScores(context: Context, id: String, scores: Map<Int, Double>) {
+        writeAll(context, loadAll(context).map { if (it.result.id == id) it.copy(qScores = scores, scoreOverride = null) else it })
     }
 
     fun remove(context: Context, id: String) {

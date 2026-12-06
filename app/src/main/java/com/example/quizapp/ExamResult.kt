@@ -24,31 +24,62 @@ data class StudentResult(
     val finishedAt: Long,
     val reportedCorrect: Int,
     val reportedTotal: Int,
-    val timeLimitMin: Int = 0
+    val timeLimitMin: Int = 0,
+    /** پاسخ متنیِ سوال‌های تشریحی (هم‌ترتیب با order)؛ برای آزمون تستی خالی است */
+    val texts: List<String> = emptyList()
 ) {
+    fun textAt(i: Int): String = texts.getOrNull(i).orEmpty()
+
     /** هر نتیجه یک شناسه دارد تا دو بار وارد کردنِ یک کد، نتیجهٔ تکراری نسازد */
     val id: String get() = fingerprint + "|" + studentName.trim() + "|" + finishedAt
 }
 
-/** نتیجهٔ حساب‌شده: درست، کل و نمره از ۲۰ */
-class Evaluation(val correct: Int, val total: Int, val fromExam: Boolean) {
-    val percent: Int get() = if (total == 0) 0 else Math.round(correct * 100.0 / total).toInt()
-    val score20: Double get() = if (total == 0) 0.0 else Math.round(correct * 20.0 / total * 100.0) / 100.0
+/**
+ * نتیجهٔ حساب‌شده. earned/max: مجموع نمرهٔ گرفته‌شده و نمرهٔ کل (بر اساس نمرهٔ هر سوال؛ اگر تعیین نشده باشد هر سوال ۱).
+ * ungraded: تعداد سوال‌های تشریحیِ پاسخ‌داده‌شده که معلم هنوز نمره نداده است.
+ */
+class Evaluation(
+    val correct: Int,
+    val total: Int,
+    val fromExam: Boolean,
+    val earned: Double = correct.toDouble(),
+    val max: Double = total.toDouble(),
+    val ungraded: Int = 0
+) {
+    val percent: Int get() = if (max <= 0.0) 0 else Math.round(earned * 100.0 / max).toInt()
+    val score20: Double get() = if (max <= 0.0) 0.0 else Math.round(earned * 20.0 / max * 100.0) / 100.0
 }
 
 object ResultLogic {
     /** اگر آزمونِ معلم موجود و هم‌اثرانگشت باشد، از روی پاسخ‌ها حساب می‌شود؛ وگرنه عددِ اعلام‌شدهٔ دانش‌آموز */
-    fun evaluate(r: StudentResult, exam: Exam?): Evaluation {
+    fun evaluate(r: StudentResult, exam: Exam?, qScores: Map<Int, Double> = emptyMap()): Evaluation {
         if (exam != null && SessionLogic.fingerprint(exam) == r.fingerprint &&
             r.order.size == r.chosen.size && r.order.isNotEmpty() &&
             r.order.all { it in exam.questions.indices } && r.order.toSet().size == r.order.size
         ) {
             var c = 0
+            var earned = 0.0
+            var max = 0.0
+            var ungraded = 0
             for (i in r.order.indices) {
                 val q = exam.questions[r.order[i]]
-                if (q.isTest && r.chosen[i] == q.correct) c++
+                val w = q.weight
+                max += w
+                if (q.isTest) {
+                    if (r.chosen[i] == q.correct) { c++; earned += w }
+                } else {
+                    // سوال تشریحی: نمره را معلم می‌دهد (بدون پاسخ = صفر)
+                    val given = qScores[i]
+                    if (given != null) {
+                        val v = given.coerceIn(0.0, w)
+                        earned += v
+                        if (v >= w) c++
+                    } else if (r.textAt(i).isNotBlank()) {
+                        ungraded++
+                    }
+                }
             }
-            return Evaluation(c, r.order.size, true)
+            return Evaluation(c, r.order.size, true, earned, max, ungraded)
         }
         val total = r.reportedTotal.coerceAtLeast(0)
         return Evaluation(r.reportedCorrect.coerceIn(0, total), total, false)
@@ -89,6 +120,7 @@ object ResultCodec {
         .put("rc", r.reportedCorrect)
         .put("rt", r.reportedTotal)
         .put("tl", r.timeLimitMin)
+        .apply { if (r.texts.any { it.isNotBlank() }) put("x", JSONArray(r.texts)) }
 
     /** null اگر داده ناقص یا ناسازگار باشد */
     fun fromJson(o: JSONObject): StudentResult? = try {
@@ -98,6 +130,8 @@ object ResultCodec {
         val chosen = ArrayList<Int>()
         for (i in 0 until oa.length()) order.add(oa.getInt(i))
         for (i in 0 until aa.length()) chosen.add(aa.getInt(i))
+        val texts = ArrayList<String>()
+        o.optJSONArray("x")?.let { xa -> for (i in 0 until xa.length()) texts.add(xa.optString(i, "").take(5000)) }
         if (order.size != chosen.size || order.size > 2000) null
         else StudentResult(
             fingerprint = o.getString("fp"),
@@ -111,7 +145,8 @@ object ResultCodec {
             finishedAt = o.optLong("fa", 0L),
             reportedCorrect = o.optLong("rc", 0L).toInt(),
             reportedTotal = o.optLong("rt", 0L).toInt(),
-            timeLimitMin = o.optLong("tl", 0L).toInt()
+            timeLimitMin = o.optLong("tl", 0L).toInt(),
+            texts = if (texts.size == order.size) texts else emptyList()
         )
     } catch (e: Exception) {
         null

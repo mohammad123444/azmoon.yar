@@ -285,7 +285,7 @@ private fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayLis
 )
 
 @Composable
-private fun AppHeader(title: String, onHome: () -> Unit, onSettings: () -> Unit) {
+private fun AppHeader(title: String, showBack: Boolean, onBack: () -> Unit, onHome: () -> Unit, onSettings: () -> Unit) {
     // نام برنامه در یک گوشه؛ دکمهٔ «خانه» و «تنظیمات» کنار هم در گوشهٔ مقابل (در همهٔ صفحه‌ها)
     Row(
         modifier = Modifier
@@ -307,6 +307,18 @@ private fun AppHeader(title: String, onHome: () -> Unit, onSettings: () -> Unit)
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
+        // «بازگشت» کنار «خانه» (در همهٔ صفحه‌هایی که صفحهٔ اصلی نیستند)
+        if (showBack) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { onBack() },
+                contentAlignment = Alignment.Center
+            ) { Text("→", fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+            Spacer(Modifier.width(8.dp))
+        }
         Box(
             modifier = Modifier
                 .size(40.dp)
@@ -392,6 +404,7 @@ fun AppRoot(
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
     var screen by rememberSaveable(stateSaver = screenSaver { books }) { mutableStateOf<Screen>(Screen.Home) }
+    val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     // عبارت جستجو و نتیجه‌ها اینجا نگه داشته می‌شود تا با رفتن به صفحهٔ دیگر و برگشتن پاک نشود
     val searchState = remember { PdfSearchState() }
     val librarySearch = remember { LibrarySearchState() }
@@ -587,6 +600,9 @@ fun AppRoot(
             // دکمهٔ «خانه» کنار «تنظیمات» در همهٔ صفحه‌هاست تا بدون چند بار «برگشت» به صفحهٔ اول برگردیم
             if (screen !is Screen.Sealed) AppHeader(
                 title = headerTitle ?: defaultHeaderTitle(screen),
+                showBack = screen !is Screen.Home,
+                // مثل دکمهٔ بازگشتِ خودِ گوشی؛ اگر صفحه جزئیاتِ داخلی باز دارد اول همان بسته می‌شود
+                onBack = { backDispatcher?.onBackPressed() },
                 onHome = {
                     // تحت هر شرایطی (جستجو، پیش‌نمایش، در حال دانلود/ذخیره، کیبورد باز) به صفحهٔ اصلی همان منو برمی‌گردد
                     val root = tabRootOf(screen)

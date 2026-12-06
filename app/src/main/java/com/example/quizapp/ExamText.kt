@@ -95,13 +95,14 @@ object ExamText {
             val qObj = qArr.getJSONObject(i)
             val d = qObj.optLong("d", 0L)
             val (opts, k) = ExamStore.readOptions(qObj)
-            questions.add(Question(qObj.getString("q"), qObj.getString("a"), if (d > 0L) d else now, qObj.optString("x", ""), opts, k))
+            questions.add(Question(qObj.getString("q"), qObj.getString("a"), if (d > 0L) d else now, qObj.optString("x", ""), opts, k, ExamStore.readPoints(qObj)))
         }
         if (questions.isEmpty()) return null
         val book = obj.optString("b", "").trim().ifEmpty { "کتاب دریافتی" }
         val title = obj.optString("t", "").trim().ifEmpty { "آزمون دریافتی" }
         val limit = obj.optLong("tl", 0L).toInt().coerceIn(0, 600)
-        val sealed = obj.optInt("sealed", 0) == 1 && questions.all { it.isTest }
+        // «بدون پاسخ»: سوال‌ها تستی یا تشریحی (یا ترکیبی از هر دو)
+        val sealed = obj.optInt("sealed", 0) == 1
         return SharedExam(
             book, Exam(title, questions, chapter = obj.optString("c", "").trim(), timeLimitMin = limit),
             sealed = sealed, fingerprint = if (sealed) obj.optString("fp", "") else ""
@@ -137,10 +138,13 @@ object ExamText {
 
     /** سوالِ «بدون پاسخ»: گزینه‌ها هست ولی نه پاسخ، نه گزینهٔ درست و نه تحلیل (k فقط برای خواندنِ فایل است) */
     private fun sealedQuestionJson(q: Question): JSONObject =
-        JSONObject().put("q", q.q).put("a", "").put("d", q.addedAt)
-            .put("o", JSONArray(q.options)).put("k", 0)
+        JSONObject().put("q", q.q).put("a", "").put("d", q.addedAt).apply {
+            if (q.points > 0.0) put("p", q.points)
+            // سوال تشریحی گزینه ندارد؛ دانش‌آموز پاسخ را تایپ می‌کند
+            if (q.isTest) put("o", JSONArray(q.options)).put("k", 0)
+        }
 
-    /** محتوای فایل آزمون (JSON ساده، UTF-8). sealed=true: بدون پاسخ (فقط آزمون تستی) */
+    /** محتوای فایل آزمون (JSON ساده، UTF-8). sealed=true: بدون پاسخ (تستی، تشریحی یا ترکیبی) */
     fun toShareFileJson(bookName: String, exam: Exam, sealed: Boolean = false): String {
         val qArr = JSONArray()
         for (q in exam.questions) {

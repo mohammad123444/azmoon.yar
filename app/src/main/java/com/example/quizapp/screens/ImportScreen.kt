@@ -235,8 +235,7 @@ fun ImportScreen(
             )
 
             Spacer(Modifier.height(8.dp))
-            GroupHeader("🤖", "ارسال به هوش مصنوعی", "فایل را بفرستید؛ سوال و پاسخ آماده می‌شود")
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            GroupFold("🤖", "ارسال به هوش مصنوعی", "فایل را بفرستید؛ سوال و پاسخ آماده می‌شود") {
                 ChoiceCard(
                     "📖", "متن کتاب (از بخش کتاب‌ها)",
                     "صفحه‌های کتاب را بفرستید؛ هوش مصنوعی از روی آن‌ها آزمون می‌سازد (تستی، تشریحی، با پاسخ و تحلیل)",
@@ -342,6 +341,16 @@ private fun GroupHeader(icon: String, title: String, hint: String) {
         Spacer(Modifier.height(6.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
     }
+}
+
+/** یک دستهٔ تاشو: شکلک، نام، یک خط توضیح و گزینه‌ها زیر هم */
+@Composable
+private fun GroupFold(icon: String, title: String, hint: String, content: @Composable () -> Unit) {
+    FoldCard(icon = icon, title = title) {
+        Text(hint, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    }
+    Spacer(Modifier.height(10.dp))
 }
 
 /** گزینهٔ یکدستِ آزمون‌ساز: شکلک، عنوان و یک توضیح کوتاه (غیرفعال = کم‌رنگ و با پیام) */
@@ -468,8 +477,7 @@ private fun CreateExamCard(
     }
 
     // ۲) مرور درس
-    GroupHeader("📝", "مرور درس", "خلاصهٔ نکته‌های مهم درس برای مرور شب امتحان")
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    GroupFold("📝", "مرور درس", "خلاصهٔ نکته‌های مهم درس برای مرور شب امتحان") {
         ChoiceCard(
             "✍️", "نوشتن یا چسباندن مرور درس",
             "خلاصه را خودتان بنویسید یا جواب هوش مصنوعی را بچسبانید",
@@ -506,8 +514,7 @@ private fun CreateExamCard(
     }
 
     // ۳) آزمون با دست
-    GroupHeader("☑️", "آزمون", "سوال، پاسخ و پاسخ تحلیلی؛ هم تستی هم تشریحی")
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    GroupFold("☑️", "ساخت آزمون", "سوال، پاسخ و پاسخ تحلیلی؛ هم تستی هم تشریحی") {
         ChoiceCard(
             "📝", "سوال، پاسخ و پاسخ تحلیلی",
             "سوال‌ها، پاسخ‌ها و تحلیل‌ها را در سه کادر بنویسید یا بچسبانید؛ پاسخ‌ها هم تستی باشد هم تشریحی",

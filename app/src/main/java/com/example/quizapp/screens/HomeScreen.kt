@@ -169,7 +169,7 @@ private fun ColumnScope.HomeContent(
                     ResumeCard(session = resume.first, exam = resume.second, onResume = { onResume(resume.first, resume.second) })
                 }
             }
-            item { SectionLabel("کتاب‌های من", visibleBooks.size) }
+            item { SectionLabel("آزمون‌های من", visibleBooks.size) }
             items(visibleBooks) { book ->
                 ItemCard(
                     icon = "📚",

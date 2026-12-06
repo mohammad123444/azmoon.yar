@@ -63,17 +63,19 @@ fun RegisterGradeDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val data = remember { GradeStore.load(context) }
+    val classList = remember { GradeStore.classes(context) }
+    var classId by remember { mutableStateOf(GradeStore.activeId(context)) }
+    val data = remember(classId) { GradeStore.setActive(context, classId); GradeStore.load(context) }
     val single = entries.size == 1
     fun key(n: String) = ExamSearch.normalize(n).trim()
 
-    var subjectId by remember { mutableStateOf<String?>(data.subjects.firstOrNull()?.id) }
+    var subjectId by remember(classId) { mutableStateOf<String?>(data.subjects.firstOrNull()?.id) }
     var newSubject by remember { mutableStateOf("") }
-    var examId by remember { mutableStateOf<String?>(null) }   // null = آزمون تازه
+    var examId by remember(classId) { mutableStateOf<String?>(null) }   // null = آزمون تازه
     var detailId by remember { mutableStateOf<String?>(null) }
     var date by remember { mutableStateOf(GradeFmt.showDate(GradeFmt.today())) }
     var title by remember { mutableStateOf(defaultTitle.take(20)) }
-    var studentId by remember {
+    var studentId by remember(classId) {
         mutableStateOf<String?>(if (single) data.students.firstOrNull { key(it.name) == key(entries[0].first) }?.id else null)
     }
     val subject = data.subjects.firstOrNull { it.id == subjectId }
@@ -93,6 +95,14 @@ fun RegisterGradeDialog(
                     Text("${GradeFmt.fa(entries.size.toString())} نمره (همه از ۲۰). دانش‌آموزان با نام تطبیق داده می‌شوند و نامِ تازه به دفتر اضافه می‌شود.", fontSize = 13.sp, color = Color.Gray, lineHeight = 19.sp)
                 }
 
+                if (classList.size > 1) {
+                    StepLabel("کلاس")
+                    classList.forEach { c ->
+                        ChoiceRow(classId == c.id, listOfNotNull(c.year.takeIf { it.isNotBlank() }?.let { GradeFmt.fa(it) }, c.school.takeIf { it.isNotBlank() }, c.title()).joinToString(" · ")) {
+                            classId = c.id
+                        }
+                    }
+                }
                 StepLabel("۱) درس")
                 data.subjects.forEach { s ->
                     ChoiceRow(subjectId == s.id, s.name) { subjectId = s.id; examId = null }

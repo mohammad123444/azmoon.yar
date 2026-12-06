@@ -84,19 +84,8 @@ fun PageHeader(
     trailing: (@Composable () -> Unit)? = null
 ) {
     HeaderTitleEffect(title)
-    if (crumb == null && onBack == null && onEdit == null && trailing == null) return
+    if (crumb == null && onEdit == null && trailing == null) return
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable { onBack() },
-                contentAlignment = Alignment.Center
-            ) { Text("→", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
-            Spacer(Modifier.width(12.dp))
-        }
         Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             if (crumb != null) {
                 Text(

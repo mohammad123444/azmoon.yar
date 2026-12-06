@@ -24,6 +24,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.KeyboardType
+import com.example.quizapp.Book
+import com.example.quizapp.ExamStore
+import com.example.quizapp.ResultLogic
+import com.example.quizapp.SealedPoints
+import com.example.quizapp.SessionLogic
 import com.example.quizapp.Exam
 import com.example.quizapp.ExamFiles
 import com.example.quizapp.ExamPackage
@@ -158,32 +172,124 @@ suspend fun shareLooseFile(context: Context, src: File, baseName: String, title:
  *  - آزمون نوشتاری: فایل JSON
  *  - آزمون فایل‌دار (PDF/عکس): یک فایل zip شامل همهٔ فایل‌ها
  * لینک فقط برای آزمون‌های نوشتاریِ کوتاه کاربرد دارد.
+ *
+ * «بدون پاسخ»: آزمون تستی، تشریحی یا ترکیبی؛ معلم می‌تواند (اختیاری) نمرهٔ هر سوال را بنویسد.
+ * «ترکیب آزمون‌ها»: سوال‌های چند آزمون (حتی از فصل‌های دیگرِ همین کتاب) در یک آزمونِ تازه جمع می‌شود
+ * که در کتاب ذخیره می‌شود تا نتیجه‌ها و نمره‌دهی‌اش مثل بقیهٔ آزمون‌ها در «نتایج» باشد.
  */
 @Composable
-fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
+fun ShareExamDialog(
+    bookName: String,
+    exam: Exam,
+    books: List<Book> = emptyList(),
+    onBooksChange: ((List<Book>) -> Unit)? = null,
+    onDismiss: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
 
+    // ---- ترکیب چند آزمون ----
+    val others: List<Exam> = remember(books, exam) {
+        if (exam.isFileExam || onBooksChange == null) emptyList()
+        else books.firstOrNull { it.name == bookName }?.exams.orEmpty()
+            .filter { it.key != exam.key && !it.isFileExam && it.questions.isNotEmpty() }
+    }
+    var mixOpen by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(setOf<String>()) }
+    var shuffle by remember { mutableStateOf(false) }
+    var seed by remember { mutableStateOf(1L) }
+    var mixTitle by remember { mutableStateOf("") }
+    val merged = picked.isNotEmpty()
+    val work: Exam = remember(picked, shuffle, seed, mixTitle, exam) {
+        if (picked.isEmpty()) {
+            exam
+        } else {
+            val extra = others.filter { it.key in picked }
+            var qs = exam.questions + extra.flatMap { it.questions }
+            if (shuffle) qs = qs.shuffled(java.util.Random(seed))
+            exam.copy(
+                title = mixTitle.trim().ifBlank { "ترکیبی: ${exam.title} + ${picked.size} آزمون" },
+                questions = qs
+            )
+        }
+    }
+
     // «با پاسخ» (تمرین و امتحان تمرینی در برنامهٔ دانش‌آموز) یا «بدون پاسخ» (امتحان رسمی؛ دانش‌آموز فقط پاسخ می‌دهد و برای معلم می‌فرستد)
-    val canSeal = exam.isTest && !exam.isFileExam
+    val canSeal = !work.isFileExam && work.questions.isNotEmpty()
     var withAnswers by remember { mutableStateOf(true) }
     val sealed = canSeal && !withAnswers
 
-    // آزمون تستی + اتصال آنلاین + حساب معلم ← لینک خیلی کوتاه با کد (فقط «با پاسخ»)
-    val canPublishBase = remember(exam) { exam.isTest && OnlineApi.configured && OnlineApi.account(context) != null }
-    val canPublish = canPublishBase && !sealed
+    // نمرهٔ هر سوال (اختیاری؛ فقط «بدون پاسخ»). با تغییر ترکیب، از نو ساخته می‌شود
+    var pointsOpen by remember { mutableStateOf(false) }
+    var allPoints by remember { mutableStateOf("") }
+    var pointTexts by remember(picked, shuffle, seed) {
+        mutableStateOf(work.questions.map { if (it.points > 0.0) ResultLogic.scoreText(it.points) else "" })
+    }
+    fun parsedPoints(): List<Double> =
+        work.questions.indices.map { i ->
+            val t = pointTexts.getOrNull(i).orEmpty()
+            if (t.isBlank()) 0.0 else (ResultLogic.parseScore(t) ?: 0.0)
+        }
+    val pointsSum = parsedPoints().sum()
+
+    // آزمون تستی + اتصال آنلاین + حساب معلم ← لینک خیلی کوتاه با کد (فقط «با پاسخ»، و نه برای آزمونِ ترکیبی)
+    val canPublishBase = remember(work) { work.isTest && OnlineApi.configured && OnlineApi.account(context) != null }
+    val canPublish = canPublishBase && !sealed && !merged
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text("ارسال آزمون") },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    if (exam.isFileExam) "«${exam.title}» — آزمون فایل‌دار (PDF / عکس)"
-                    else "«${exam.title}» — ${exam.questions.size} سوال",
+                    if (work.isFileExam) "«${work.title}» — آزمون فایل‌دار (PDF / عکس)"
+                    else "«${work.title}» — ${work.questions.size} سوال",
                     fontSize = 15.sp
                 )
+
+                // ---- ترکیب آزمون‌ها ----
+                if (others.isNotEmpty()) {
+                    TextButton(onClick = { mixOpen = !mixOpen }) {
+                        Text((if (mixOpen) "▲ " else "▼ ") + "🔀 ترکیب با آزمون‌های دیگر" + if (merged) " (${picked.size})" else "")
+                    }
+                    if (mixOpen) {
+                        others.forEach { o ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = o.key in picked,
+                                    onCheckedChange = { on -> picked = if (on) picked + o.key else picked - o.key }
+                                )
+                                Text(
+                                    o.title + (if (o.chapter.isNotBlank()) " ‹ ${o.chapter}" else "") + " (${o.questions.size})",
+                                    fontSize = 14.sp
+                                )
+                            }
+                        }
+                        if (merged) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = shuffle, onCheckedChange = { shuffle = it; seed = System.nanoTime() })
+                                Text("سوال‌ها درهم شوند", fontSize = 14.sp)
+                            }
+                            OutlinedTextField(
+                                value = mixTitle,
+                                onValueChange = { mixTitle = it.take(80) },
+                                label = { Text("نام آزمونِ ترکیبی") },
+                                placeholder = { Text(work.title) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                "آزمونِ ترکیبی با همین نام در کتاب ذخیره می‌شود تا نتیجه‌ها را در «نتایج» ببینید.",
+                                fontSize = 12.sp, color = Color.Gray, lineHeight = 18.sp
+                            )
+                        }
+                    }
+                }
+
                 if (canSeal) {
                     Spacer(Modifier.height(10.dp))
                     Text("آزمون با پاسخ ارسال شود یا بدون پاسخ؟", fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
@@ -207,14 +313,65 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (sealed) "دانش‌آموز فایل را با آزمون‌یار باز می‌کند و یک صفحهٔ جدا می‌بیند (بدون ورود به برنامه): نام را می‌نویسد، پاسخ می‌دهد و در پایان فقط دکمهٔ «ارسال» دارد. شما پاسخ‌ها را در «معلم ← فصل ← 📊 نتایج» وارد می‌کنید و نمره را می‌بینید."
+                        if (sealed) "دانش‌آموز فایل را با آزمون‌یار باز می‌کند و یک صفحهٔ جدا می‌بیند (بدون ورود به برنامه): نام را می‌نویسد، پاسخ می‌دهد (تستی: انتخاب گزینه، تشریحی: نوشتن) و در پایان فقط دکمهٔ «ارسال» دارد. شما پاسخ‌ها را در «معلم ← فصل ← 📊 نتایج» وارد می‌کنید؛ نمرهٔ تستی خودکار است و نمرهٔ تشریحی را شما می‌دهید."
                         else "دانش‌آموز آزمون را در برنامه ذخیره می‌کند و با «تمرین» یا «امتحان تمرینی» (پاسخ در پایان) کار می‌کند.",
                         fontSize = 12.sp, color = Color.Gray, lineHeight = 18.sp
                     )
                 }
+
+                // ---- نمرهٔ هر سوال (اختیاری) ----
+                if (sealed) {
+                    TextButton(onClick = { pointsOpen = !pointsOpen }) {
+                        Text((if (pointsOpen) "▲ " else "▼ ") + "🎯 نمرهٔ هر سوال (اختیاری)" +
+                            if (pointsSum > 0.0) " • جمع ${ResultLogic.scoreText(Math.round(pointsSum * 100.0) / 100.0)}" else "")
+                    }
+                    if (pointsOpen) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = allPoints,
+                                onValueChange = { allPoints = it.take(6) },
+                                label = { Text("نمرهٔ همهٔ سوال‌ها") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = {
+                                val v = ResultLogic.parseScore(allPoints)
+                                if (v != null) pointTexts = work.questions.map { ResultLogic.scoreText(v) }
+                            }) { Text("اعمال") }
+                        }
+                        work.questions.forEachIndexed { i, q ->
+                            Spacer(Modifier.height(4.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "${i + 1}. " + (if (q.isTest) "🔘 " else "✍️ ") + q.q.replace("\n", " ").take(40),
+                                    fontSize = 13.sp, maxLines = 2, modifier = Modifier.weight(1f)
+                                )
+                                OutlinedTextField(
+                                    value = pointTexts.getOrNull(i).orEmpty(),
+                                    onValueChange = { t ->
+                                        val l = pointTexts.toMutableList()
+                                        while (l.size <= i) l.add("")
+                                        l[i] = t.take(6)
+                                        pointTexts = l
+                                    },
+                                    label = { Text("نمره") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    modifier = Modifier.width(96.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            "اگر نمره ننویسید، هر سوال یک نمره حساب می‌شود. نمرهٔ نهایی از ۲۰ محاسبه می‌شود.",
+                            fontSize = 12.sp, color = Color.Gray, lineHeight = 18.sp
+                        )
+                    }
+                }
+
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    if (exam.isFileExam) {
+                    if (work.isFileExam) {
                         "فایل‌های سوال و پاسخ داخل یک zip می‌روند و ممکن است حجیم باشد.\n" +
                             "دانش‌آموز فایل را باز می‌کند و «باز کردن با آزمون‌یار» را می‌زند؛ یا در برنامه: «آزمون‌ساز ← فایل آزمون»."
                     } else {
@@ -231,22 +388,22 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
                     color = Color.Gray,
                     lineHeight = 20.sp
                 )
-                if (exam.isFileExam) {
+                if (work.isFileExam) {
                     Spacer(Modifier.height(8.dp))
                     TextButton(
                         enabled = !busy,
                         onClick = {
                             scope.launch {
-                                shareExamFiles(context, exam.questionFiles, exam.title + " - سوال", "ارسال فایل سوال‌ها")
+                                shareExamFiles(context, work.questionFiles, work.title + " - سوال", "ارسال فایل سوال‌ها")
                             }
                         }
                     ) { Text("📄 ارسال فقط PDF / عکس سوال‌ها") }
-                    if (exam.answerFiles.isNotEmpty()) {
+                    if (work.answerFiles.isNotEmpty()) {
                         TextButton(
                             enabled = !busy,
                             onClick = {
                                 scope.launch {
-                                    shareExamFiles(context, exam.answerFiles, exam.title + " - پاسخ", "ارسال فایل پاسخ‌ها")
+                                    shareExamFiles(context, work.answerFiles, work.title + " - پاسخ", "ارسال فایل پاسخ‌ها")
                                 }
                             }
                         ) { Text("📄 ارسال فقط PDF / عکس پاسخ‌ها") }
@@ -270,7 +427,7 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
                                 var code: String? = null
                                 if (canPublish) {
                                     try {
-                                        code = withContext(Dispatchers.IO) { OnlineApi.publish(context, bookName, exam) }
+                                        code = withContext(Dispatchers.IO) { OnlineApi.publish(context, bookName, work) }
                                     } catch (e: OnlineException) {
                                         Toast.makeText(context, e.userMessage, Toast.LENGTH_LONG).show()
                                     } catch (e: Exception) {
@@ -279,7 +436,7 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
                                 }
                                 busy = false
                                 val msg = code?.let {
-                                    OnlineApi.shareMessage(exam.title, exam.questions.size, exam.timeLimitMin, OnlineApi.linkFor(it), it)
+                                    OnlineApi.shareMessage(work.title, work.questions.size, work.timeLimitMin, OnlineApi.linkFor(it), it)
                                 }
                                 if (msg != null) {
                                     shareTextMessage(context, msg, "ارسال آزمون")
@@ -297,25 +454,35 @@ fun ShareExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit) {
                         scope.launch {
                             busy = true
                             try {
+                                val pts = parsedPoints()
+                                var toSend = if (sealed) work.copy(questions = work.questions.mapIndexed { i, q -> q.copy(points = pts[i]) }) else work
+                                // آزمونِ ترکیبی در کتاب ذخیره می‌شود تا نتیجه‌ها و نمره‌دهی‌اش در «نتایج» باشد
+                                if (merged && onBooksChange != null) {
+                                    toSend = ExamStore.withUniqueTitle(books, bookName, toSend)
+                                    onBooksChange(ExamStore.saveExam(books, bookName, null, toSend))
+                                }
+                                // نمرهٔ سوال‌ها کنار اثر انگشتِ آزمون نگه داشته می‌شود تا هنگام نتایج به کار برود
+                                if (sealed) SealedPoints.save(context, SessionLogic.fingerprint(toSend), pts)
+                                val sendExam = toSend
                                 val file = withContext(Dispatchers.IO) {
                                     val dir = File(context.cacheDir, "shared").apply { mkdirs() }
                                     // فایل‌های ارسالیِ قبلی پاک می‌شوند
                                     dir.listFiles()?.forEach { it.delete() }
-                                    val name = safeFileName(exam.title) + (if (sealed) "-بدون-پاسخ" else "")
-                                    if (exam.isFileExam) {
+                                    val name = safeFileName(sendExam.title) + (if (sealed) "-بدون-پاسخ" else "")
+                                    if (sendExam.isFileExam) {
                                         File(dir, "$name.zip").also { f ->
-                                            f.outputStream().use { out -> ExamPackage.writeExam(context, bookName, exam, out) }
+                                            f.outputStream().use { out -> ExamPackage.writeExam(context, bookName, sendExam, out) }
                                         }
                                     } else {
                                         File(dir, "$name.json").also { f ->
-                                            f.writeText(ExamText.toShareFileJson(bookName, exam, sealed), Charsets.UTF_8)
+                                            f.writeText(ExamText.toShareFileJson(bookName, sendExam, sealed), Charsets.UTF_8)
                                         }
                                     }
                                 }
                                 launchShare(
                                     context, file,
-                                    if (exam.isFileExam) "application/zip" else "application/json",
-                                    bookName, exam, sealed
+                                    if (sendExam.isFileExam) "application/zip" else "application/json",
+                                    bookName, sendExam, sealed
                                 )
                                 busy = false
                                 onDismiss()

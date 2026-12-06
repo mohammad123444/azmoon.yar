@@ -49,6 +49,7 @@ import com.example.quizapp.ResultLogic
 import com.example.quizapp.SessionLogic
 import com.example.quizapp.SharedExam
 import com.example.quizapp.StudentResult
+import org.json.JSONArray
 import com.example.quizapp.ui.theme.GreenDark
 import com.example.quizapp.ui.theme.GreenLight
 import com.example.quizapp.ui.theme.GreenPrimary
@@ -75,6 +76,8 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
     }
     // گزینهٔ انتخابیِ هر سوال (از ۰؛ ۱- یعنی بی‌پاسخ) به‌صورت متن ذخیره می‌شود تا با چرخش صفحه از دست نرود
     var chosenText by rememberSaveable { mutableStateOf(List(n) { -1 }.joinToString(",")) }
+    // پاسخ متنیِ سوال‌های تشریحی (JSON، تا با چرخش صفحه از دست نرود)
+    var textsJson by rememberSaveable { mutableStateOf(JSONArray(List(n) { "" }).toString()) }
     var startedAt by remember { mutableLongStateOf(0L) }
     var finishedAt by remember { mutableLongStateOf(0L) }
     var confirmFinish by rememberSaveable { mutableStateOf(false) }
@@ -85,7 +88,15 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
         val l = chosenText.split(",").map { it.toIntOrNull() ?: -1 }
         if (l.size == n) l else List(n) { -1 }
     }
-    val answered = chosen.count { it >= 0 }
+    val texts: List<String> = remember(textsJson) {
+        try {
+            val a = JSONArray(textsJson)
+            if (a.length() == n) List(n) { a.optString(it, "") } else List(n) { "" }
+        } catch (e: Exception) { List(n) { "" } }
+    }
+    val answered = exam.questions.indices.count { i ->
+        if (exam.questions[i].isTest) chosen[i] >= 0 else texts[i].isNotBlank()
+    }
 
     fun finish() {
         if (phase == 1) {
@@ -155,7 +166,23 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                                         RichText(text = q.q, color = Color.Black, fontSize = 17.sp, lineHeight = 26.sp)
                                     }
                                 }
+                                if (q.points > 0.0) {
+                                    Text("(${ResultLogic.scoreText(q.points)} نمره)", color = Color.Gray, fontSize = 12.sp)
+                                }
                                 Spacer(Modifier.height(8.dp))
+                                if (!q.isTest) {
+                                    OutlinedTextField(
+                                        value = texts[qi],
+                                        onValueChange = { v ->
+                                            val l = texts.toMutableList()
+                                            l[qi] = v.take(5000)
+                                            textsJson = JSONArray(l).toString()
+                                        },
+                                        label = { Text("پاسخ شما") },
+                                        minLines = 3,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
                                 q.options.forEachIndexed { oi, opt ->
                                     val sel = chosen[qi] == oi
                                     val set = {
@@ -189,7 +216,7 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                 ) { Text("پایان آزمون", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
             }
 
-            else -> DonePart(shared, name.trim().ifBlank { "دانش‌آموز" }, chosen, startedAt, finishedAt, onExit)
+            else -> DonePart(shared, name.trim().ifBlank { "دانش‌آموز" }, chosen, texts, answered, startedAt, finishedAt, onExit)
         }
     }
 
@@ -265,6 +292,8 @@ private fun DonePart(
     shared: SharedExam,
     name: String,
     chosen: List<Int>,
+    texts: List<String>,
+    answered: Int,
     startedAt: Long,
     finishedAt: Long,
     onExit: () -> Unit
@@ -272,7 +301,6 @@ private fun DonePart(
     val context = LocalContext.current
     val exam = shared.exam
     val n = exam.questions.size
-    val answered = chosen.count { it >= 0 }
     val result = StudentResult(
         fingerprint = shared.fingerprint.ifBlank { SessionLogic.fingerprint(exam) },
         bookName = shared.book,
@@ -285,7 +313,8 @@ private fun DonePart(
         finishedAt = finishedAt,
         reportedCorrect = 0,
         reportedTotal = n,
-        timeLimitMin = exam.timeLimitMin
+        timeLimitMin = exam.timeLimitMin,
+        texts = if (texts.any { it.isNotBlank() }) texts else emptyList()
     )
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text("✅", fontSize = 48.sp)

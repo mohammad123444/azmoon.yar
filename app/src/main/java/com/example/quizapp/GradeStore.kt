@@ -21,6 +21,21 @@ data class GSubject(val id: String, val name: String, val exams: List<GExam>)
 
 data class GradeData(val students: List<GStudent>, val subjects: List<GSubject>)
 
+/** یک کلاس: سال تحصیلی، مدرسه، پایه و شعبه (همه اختیاری) و دفتر نمرات خودش */
+data class GClass(
+    val id: String, val year: String, val school: String, val grade: String, val branch: String,
+    val data: GradeData
+) {
+    /** نامِ کوتاه: پایه و شعبه؛ اگر خالی بود «دفتر نمرات من» */
+    fun title(): String {
+        val parts = listOfNotNull(
+            grade.takeIf { it.isNotBlank() },
+            branch.takeIf { it.isNotBlank() }?.let { "شعبهٔ $it" }
+        )
+        return if (parts.isEmpty()) "دفتر نمرات من" else parts.joinToString(" · ")
+    }
+}
+
 /**
  * دفتر نمرات معلم: دانش‌آموزان، دروس و نمرهٔ هر آزمون (برای هر درس هر تعداد آزمون).
  * فقط روی همین گوشی نگه داشته می‌شود و در فایل پشتیبان هم می‌آید.
@@ -93,25 +108,110 @@ object GradeStore {
         return GradeData(students, subjects)
     }
 
+    // ---------- کلاس‌ها (سال، مدرسه، پایه و شعبه؛ همه اختیاری) ----------
+    // هر کلاس یک دفتر جدا (دانش‌آموزان و دروس خودش) دارد. load/save همیشه روی «کلاس فعال» کار می‌کنند
+    // تا بقیهٔ برنامه (ثبت نمره از نتایج، جدول درس، پشتیبان) بدون تغییر درست بماند.
+
+    private const val CLASSES = "classes"
+    private const val ACTIVE = "active"
+    private const val RETURNING = "returning"
+    private const val DEFAULT_ID = "default"
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun classToJson(c: GClass): JSONObject =
+        JSONObject().put("i", c.id).put("y", c.year).put("s", c.school).put("g", c.grade).put("b", c.branch).put("d", toJson(c.data))
+
+    private fun classFromJson(o: JSONObject): GClass? {
+        val d = o.optJSONObject("d") ?: return null
+        return GClass(
+            o.optString("i").ifBlank { newId() }, o.optString("y"), o.optString("s"),
+            o.optString("g"), o.optString("b"), fromJson(d)
+        )
+    }
+
+    /** همهٔ کلاس‌ها؛ دفتر قدیمیِ بدون کلاس، یک کلاس بدون دسته‌بندی می‌شود */
+    fun classes(context: Context): List<GClass> {
+        val p = prefs(context)
+        val raw = p.getString(CLASSES, null)
+        if (raw != null) {
+            try {
+                val arr = JSONArray(raw)
+                val out = ArrayList<GClass>()
+                for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { classFromJson(it) }?.let { out.add(it) }
+                if (out.isNotEmpty()) return out
+            } catch (e: Exception) { /* به دادهٔ قدیمی برمی‌گردیم */ }
+        }
+        val old = p.getString(KEY, null)
+        val data = try { if (old == null) GradeData(emptyList(), emptyList()) else fromJson(JSONObject(old)) }
+        catch (e: Exception) { GradeData(emptyList(), emptyList()) }
+        return listOf(GClass(DEFAULT_ID, "", "", "", "", data))
+    }
+
+    private fun writeClasses(context: Context, list: List<GClass>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(classToJson(it)) }
+        prefs(context).edit().putString(CLASSES, arr.toString()).apply()
+    }
+
+    fun activeId(context: Context): String {
+        val list = classes(context)
+        val a = prefs(context).getString(ACTIVE, null)
+        return list.firstOrNull { it.id == a }?.id ?: list.first().id
+    }
+
+    fun setActive(context: Context, id: String) {
+        prefs(context).edit().putString(ACTIVE, id).apply()
+    }
+
+    /** وقتی از صفحهٔ یک درس به دفتر برمی‌گردیم، همان کلاس باز بماند */
+    fun setReturning(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(RETURNING, value).apply()
+    }
+
+    fun takeReturning(context: Context): Boolean {
+        val v = prefs(context).getBoolean(RETURNING, false)
+        if (v) setReturning(context, false)
+        return v
+    }
+
+    fun addClass(context: Context, year: String, school: String, grade: String, branch: String, data: GradeData = GradeData(emptyList(), emptyList())): String {
+        val list = classes(context)
+        val c = GClass(newId(), year.trim(), school.trim(), grade.trim(), branch.trim(), data)
+        writeClasses(context, list + c)
+        return c.id
+    }
+
+    fun updateClassInfo(context: Context, id: String, year: String, school: String, grade: String, branch: String) {
+        writeClasses(context, classes(context).map {
+            if (it.id == id) it.copy(year = year.trim(), school = school.trim(), grade = grade.trim(), branch = branch.trim()) else it
+        })
+    }
+
+    fun deleteClass(context: Context, id: String) {
+        val left = classes(context).filter { it.id != id }
+        writeClasses(context, if (left.isEmpty()) listOf(GClass(DEFAULT_ID, "", "", "", "", GradeData(emptyList(), emptyList()))) else left)
+    }
+
     fun load(context: Context): GradeData {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
-            ?: return GradeData(emptyList(), emptyList())
-        return try { fromJson(JSONObject(raw)) } catch (e: Exception) { GradeData(emptyList(), emptyList()) }
+        val id = activeId(context)
+        return classes(context).first { it.id == id }.data
     }
 
     fun save(context: Context, d: GradeData) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, toJson(d).toString()).apply()
+        val id = activeId(context)
+        writeClasses(context, classes(context).map { if (it.id == id) it.copy(data = d) else it })
     }
 
     // ---------- پشتیبان ----------
 
-    fun exportRaw(context: Context): String = toJson(load(context)).toString()
+    fun exportRaw(context: Context): String {
+        val arr = JSONArray()
+        classes(context).forEach { arr.put(classToJson(it)) }
+        return JSONObject().put("ver", 3).put("classes", arr).toString()
+    }
 
-    /** دفتر نمرات پشتیبان با دفتر فعلی ادغام می‌شود (هر چیز که شناسه‌اش نیست اضافه می‌شود؛ چیزی پاک نمی‌شود) */
-    fun importRaw(context: Context, raw: String) {
-        val incoming = try { fromJson(JSONObject(raw)) } catch (e: Exception) { return }
-        if (incoming.students.isEmpty() && incoming.subjects.isEmpty()) return
-        val cur = load(context)
+    private fun mergeData(cur: GradeData, incoming: GradeData): GradeData {
         val students = cur.students + incoming.students.filter { n -> cur.students.none { it.id == n.id } }
         val subjects = ArrayList<GSubject>(cur.subjects)
         incoming.subjects.forEach { ns ->
@@ -122,7 +222,38 @@ object GradeStore {
                 subjects[idx] = old.copy(exams = old.exams + ns.exams.filter { ne -> old.exams.none { it.id == ne.id } })
             }
         }
-        save(context, GradeData(students, subjects))
+        return GradeData(students, subjects)
+    }
+
+    /** دفتر نمرات پشتیبان با دفتر فعلی ادغام می‌شود (هر چیز که شناسه‌اش نیست اضافه می‌شود؛ چیزی پاک نمی‌شود) */
+    fun importRaw(context: Context, raw: String) {
+        val o = try { JSONObject(raw) } catch (e: Exception) { return }
+        val ca = o.optJSONArray("classes")
+        if (ca != null) {
+            val incoming = ArrayList<GClass>()
+            for (i in 0 until ca.length()) ca.optJSONObject(i)?.let { classFromJson(it) }?.let { incoming.add(it) }
+            if (incoming.isEmpty()) return
+            val list = ArrayList<GClass>(classes(context))
+            incoming.forEach { n ->
+                val idx = list.indexOfFirst { it.id == n.id }
+                if (idx < 0) {
+                    // کلاس پیش‌فرضِ خالی با کلاس پیش‌فرضِ پشتیبان یکی حساب می‌شود؛ بقیه اضافه می‌شوند
+                    list.add(n)
+                } else {
+                    val old = list[idx]
+                    list[idx] = old.copy(
+                        year = old.year.ifBlank { n.year }, school = old.school.ifBlank { n.school },
+                        grade = old.grade.ifBlank { n.grade }, branch = old.branch.ifBlank { n.branch },
+                        data = mergeData(old.data, n.data)
+                    )
+                }
+            }
+            writeClasses(context, list)
+            return
+        }
+        val incoming = try { fromJson(o) } catch (e: Exception) { return }
+        if (incoming.students.isEmpty() && incoming.subjects.isEmpty()) return
+        save(context, mergeData(load(context), incoming))
     }
 
     // ---------- محاسبه ----------
