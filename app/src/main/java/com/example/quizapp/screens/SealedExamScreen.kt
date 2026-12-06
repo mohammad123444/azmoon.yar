@@ -178,8 +178,19 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                                             l[qi] = v.take(5000)
                                             textsJson = JSONArray(l).toString()
                                         },
-                                        label = { Text("پاسخ شما") },
+                                        label = { Text("پاسخ تشریحی خود را اینجا بنویسید", color = Color(0xFF263238)) },
                                         minLines = 3,
+                                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                            focusedTextColor = Color(0xFF111111),
+                                            unfocusedTextColor = Color(0xFF111111),
+                                            focusedContainerColor = Color(0xFFFFFDE7),
+                                            unfocusedContainerColor = Color(0xFFFFFDE7),
+                                            focusedBorderColor = Color(0xFF2E7D32),
+                                            unfocusedBorderColor = Color(0xFF757575),
+                                            cursorColor = Color(0xFF2E7D32),
+                                            focusedLabelColor = Color(0xFF2E7D32),
+                                            unfocusedLabelColor = Color(0xFF424242)
+                                        ),
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                 }

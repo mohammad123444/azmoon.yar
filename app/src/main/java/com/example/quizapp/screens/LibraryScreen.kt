@@ -188,7 +188,14 @@ fun LibraryScreen(
                 withContext(Dispatchers.IO) {
                     LibraryStore.addDownloaded(
                         context, r.url, title, y,
-                        onProgress = { done, total -> if (total > 0) progress[r.url] = (done.toFloat() / total).coerceIn(0f, 1f) },
+                        onProgress = { done, total ->
+                            progress[r.url] = if (total > 0) {
+                                (done.toFloat() / total).coerceIn(0f, 0.99f)
+                            } else {
+                                // وقتی سرور حجم کل را اعلام نمی‌کند، نوار همچنان حرکت کند و روی ۰٪ نماند.
+                                ((progress[r.url] ?: 0f) + 0.01f).coerceAtMost(0.95f)
+                            }
+                        },
                         check = { ensureActive() }
                     )
                 }
@@ -321,8 +328,6 @@ fun LibraryScreen(
             books.forEach { b ->
                 BookCard(
                     title = b.title,
-                    hasLink = b.src.startsWith("http"),
-                    onShareLink = { shareBookLink(context, scope, b) },
                     onShareFile = { shareBookFile(context, b) },
                     onOpen = { onOpen(b.id, b.title) },
                     onEdit = { toEdit = b },
@@ -705,8 +710,6 @@ private fun shareBookFile(context: android.content.Context, b: LibSaved) {
 @Composable
 private fun BookCard(
     title: String,
-    hasLink: Boolean,
-    onShareLink: () -> Unit,
     onShareFile: () -> Unit,
     onOpen: () -> Unit,
     onEdit: () -> Unit,
@@ -720,7 +723,6 @@ private fun BookCard(
             trailing = {
                 RowMenu(
                     buildList {
-                        if (hasLink) add(MenuAction("ارسال لینک دانلود", "🔗") { onShareLink() })
                         add(MenuAction("ارسال فایل کتاب", "📤") { onShareFile() })
                         add(MenuAction("ویرایش نام و پایه", "✏️") { onEdit() })
                         add(MenuAction("حذف کتاب", "🗑", danger = true) { onDelete() })

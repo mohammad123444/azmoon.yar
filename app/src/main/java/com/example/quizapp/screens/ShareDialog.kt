@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -226,6 +227,7 @@ fun ShareExamDialog(
 
     // نمرهٔ هر سوال (اختیاری؛ فقط «بدون پاسخ»). با تغییر ترکیب، از نو ساخته می‌شود
     var pointsOpen by remember { mutableStateOf(false) }
+    var detailQuestionIndex by remember { mutableStateOf<Int?>(null) }
     var allPoints by remember { mutableStateOf("") }
     var pointTexts by remember(picked, shuffle, seed) {
         mutableStateOf(work.questions.map { if (it.points > 0.0) ResultLogic.scoreText(it.points) else "" })
@@ -238,14 +240,25 @@ fun ShareExamDialog(
 
     // چند سوال ارسال شود (فقط «بدون پاسخ»؛ خالی = همه)
     var countText by remember(picked) { mutableStateOf("") }
-    var randomPick by remember { mutableStateOf(false) }
+    var mixedTestCountText by remember(picked) { mutableStateOf("") }
+    var mixedEssayCountText by remember(picked) { mutableStateOf("") }
+    var randomPick by remember { mutableStateOf(true) }
     var pickSeed by remember { mutableStateOf(System.nanoTime()) }
     val total = work.questions.size
+    val testTotal = work.questions.count { it.isTest }
+    val essayTotal = total - testTotal
     val sendN = (ResultLogic.parseScore(countText)?.toInt() ?: total).coerceIn(1, maxOf(total, 1))
     val selectedIdx: List<Int> = when {
-        !sealed || sendN >= total -> work.questions.indices.toList()
-        randomPick -> work.questions.indices.shuffled(java.util.Random(pickSeed)).take(sendN).sorted()
-        else -> (0 until sendN).toList()
+        !sealed -> work.questions.indices.toList()
+        merged -> {
+            val testN = (ResultLogic.parseScore(mixedTestCountText)?.toInt() ?: testTotal).coerceIn(0, testTotal)
+            val essayN = (ResultLogic.parseScore(mixedEssayCountText)?.toInt() ?: essayTotal).coerceIn(0, essayTotal)
+            val rnd = java.util.Random(pickSeed)
+            (work.questions.indices.filter { work.questions[it].isTest }.shuffled(rnd).take(testN) +
+                work.questions.indices.filter { !work.questions[it].isTest }.shuffled(rnd).take(essayN)).sorted()
+        }
+        sendN >= total -> work.questions.indices.toList()
+        else -> work.questions.indices.shuffled(java.util.Random(pickSeed)).take(sendN).sorted()
     }
     val pointsSum = parsedPoints().let { pts -> selectedIdx.sumOf { pts[it] } }
     // جمع نمرهٔ سوال‌های یک آزمون نباید از ۲۰ بیشتر شود
@@ -340,20 +353,35 @@ fun ShareExamDialog(
                 // ---- نمرهٔ هر سوال (اختیاری) ----
                 if (sealed) {
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = countText,
-                        onValueChange = { countText = it.filter { c -> c.isDigit() }.take(3) },
-                        label = { Text("چند سوال از ${total} سوال ارسال شود؟") },
-                        placeholder = { Text("همه") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (sendN < total) {
+                    if (merged) {
+                        Text("تعداد سوال‌های هر نوع در آزمون ترکیبی", fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = mixedTestCountText,
+                                onValueChange = { mixedTestCountText = it.filter { c -> c.isDigit() }.take(3) },
+                                label = { Text("تستی (از $testTotal)") }, placeholder = { Text("همه") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = mixedEssayCountText,
+                                onValueChange = { mixedEssayCountText = it.filter { c -> c.isDigit() }.take(3) },
+                                label = { Text("تشریحی (از $essayTotal)") }, placeholder = { Text("همه") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
+                            )
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = countText,
+                            onValueChange = { countText = it.filter { c -> c.isDigit() }.take(3) },
+                            label = { Text("چند سوال از ${total} سوال ارسال شود؟") },
+                            placeholder = { Text("همه") }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (!merged && sendN < total) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = randomPick, onCheckedChange = { randomPick = it; pickSeed = System.nanoTime() })
-                            Text("انتخابِ تصادفی (وگرنه ${sendN} سوالِ اول)", fontSize = 14.sp, modifier = Modifier.weight(1f))
-                            if (randomPick) TextButton(onClick = { pickSeed = System.nanoTime() }) { Text("🎲 دوباره") }
+                            Text("🎲 انتخاب سوال‌ها همیشه تصادفی است", fontSize = 14.sp, modifier = Modifier.weight(1f), color = GreenPrimary)
+                            TextButton(onClick = { pickSeed = System.nanoTime() }) { Text("🎲 انتخاب دوباره") }
                         }
                     }
                     TextButton(onClick = { pointsOpen = !pointsOpen }) {
@@ -380,8 +408,8 @@ fun ShareExamDialog(
                             Spacer(Modifier.height(4.dp))
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    "${i + 1}. " + (if (q.isTest) "🔘 " else "✍️ ") + q.q.replace("\n", " ").take(40),
-                                    fontSize = 13.sp, maxLines = 2, modifier = Modifier.weight(1f)
+                                    "${i + 1}. " + (if (q.isTest) "🔘 " else "✍️ ") + q.q.replace("\n", " ").take(72) + "  (نمایش کامل)",
+                                    fontSize = 13.sp, maxLines = 3, modifier = Modifier.weight(1f).clickable { detailQuestionIndex = i }
                                 )
                                 OutlinedTextField(
                                     value = pointTexts.getOrNull(i).orEmpty(),
@@ -546,4 +574,31 @@ fun ShareExamDialog(
             TextButton(enabled = !busy, onClick = onDismiss) { Text("بستن") }
         }
     )
+    detailQuestionIndex?.let { qi ->
+        val q = work.questions.getOrNull(qi)
+        if (q != null) AlertDialog(
+            onDismissRequest = { detailQuestionIndex = null },
+            title = { Text("سوال ${qi + 1} — ${if (q.isTest) "تستی" else "تشریحی"}") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(q.q, fontSize = 16.sp, lineHeight = 24.sp)
+                    if (q.options.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        q.options.forEachIndexed { oi, option -> Text("${oi + 1}) $option", fontSize = 14.sp) }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text("پاسخ صحیح / پاسخ‌نامه", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text(q.answerText.ifBlank { "پاسخی برای این سوال ثبت نشده است." }, fontSize = 15.sp, lineHeight = 22.sp)
+                    if (q.analysis.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("تحلیل", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Text(q.analysis, fontSize = 14.sp, lineHeight = 21.sp)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("نمرهٔ این سوال را در کادر «نمره» کنار همین سوال وارد کنید.", fontSize = 12.sp, color = Color.Gray)
+                }
+            },
+            confirmButton = { TextButton(onClick = { detailQuestionIndex = null }) { Text("بستن") } }
+        )
+    }
 }
