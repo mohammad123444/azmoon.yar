@@ -67,7 +67,7 @@ import com.example.quizapp.ResultStore
 // ======================================================================================
 
 @Composable
-fun StudentsScreen(onBack: () -> Unit) {
+fun StudentsScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit = {}) {
     val context = LocalContext.current
     var classKey by remember { mutableStateOf(GradeStore.activeId(context)) }
     val classes = remember(classKey) { GradeStore.classes(context) }
@@ -80,6 +80,29 @@ fun StudentsScreen(onBack: () -> Unit) {
     var renameText by remember { mutableStateOf("") }
     var deleteStudent by remember { mutableStateOf<GStudent?>(null) }
     val cls = classes.firstOrNull { it.id == classKey } ?: classes.first()
+    var openStudentId by rememberSaveable { mutableStateOf("") }
+    // درسِ «ثبت سریع»: مثبت و منفیِ دکمه‌های کنار نام برای همین درس ثبت می‌شود
+    var quickSubject by rememberSaveable { mutableStateOf("") }
+    val quickId = if (data.subjects.any { it.id == quickSubject }) quickSubject else data.subjects.firstOrNull()?.id ?: ""
+    val quickUndo = LocalUndo.current
+    fun quickMark(st: GStudent, positive: Boolean) {
+        if (quickId.isEmpty()) return
+        val before = data
+        val m = GMark(GradeStore.newId(), st.id, quickId, positive, GradeFmt.today(), "")
+        h.update(data.copy(marks = data.marks + m))
+        val sj = data.subjects.firstOrNull { it.id == quickId }?.name.orEmpty()
+        quickUndo.offer("${if (positive) "مثبت" else "منفی"} برای «${st.name}» (${sj}) ثبت شد") { h.update(before) }
+    }
+
+    // پروندهٔ دانش‌آموز (نمره‌ها، مثبت و منفی، کارنامه) همان صفحه‌ای است که در «دفتر نمرات ← 🔎 دانش‌آموز» باز می‌شود
+    val openSt = data.students.firstOrNull { it.id == openStudentId }
+    if (openSt != null) {
+        androidx.activity.compose.BackHandler { openStudentId = "" }
+        Column(modifier = Modifier.fillMaxSize().padding(Ds.spaceLg)) {
+            StudentFile(h = h, student = openSt, onClose = { openStudentId = "" }, onOpenSubject = onOpenSubject)
+        }
+        return
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)
@@ -155,6 +178,17 @@ fun StudentsScreen(onBack: () -> Unit) {
             )
             val q = ExamSearch.normalize(query).trim()
             val shown = data.students.filter { q.isEmpty() || ExamSearch.normalize(it.name).contains(q) }
+            if (data.subjects.isNotEmpty()) {
+                Spacer(Modifier.height(Ds.spaceSm))
+                Text("ثبت سریع مثبت و منفی برای درس:", fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Ds.spaceSm),
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                ) {
+                    data.subjects.forEach { sj -> ChoicePill(sj.name, sj.id == quickId) { quickSubject = sj.id } }
+                }
+            }
             SectionLabel("دانش‌آموزان", shown.size)
             shown.forEach { st ->
                 val (pos, neg) = GradeStore.markCounts(data, st.id)
@@ -163,14 +197,21 @@ fun StudentsScreen(onBack: () -> Unit) {
                     title = st.name,
                     subtitle = if (pos + neg == 0) null else "➕ ${faInt(pos)} مثبت · ➖ ${faInt(neg)} منفی",
                     showSubtitle = pos + neg > 0,
-                    onClick = { renameStudent = st; renameText = st.name },
+                    onClick = { openStudentId = st.id },
                     trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (quickId.isNotEmpty()) {
+                                IconAction("➕", "ثبت مثبت", { quickMark(st, true) }, size = 36.dp, iconSize = 16)
+                                IconAction("➖", "ثبت منفی", { quickMark(st, false) }, size = 36.dp, iconSize = 16)
+                            }
                         RowMenu(
                             listOf(
+                                MenuAction("پروندهٔ دانش‌آموز", "📂") { openStudentId = st.id },
                                 MenuAction("ویرایش نام", "✏️") { renameStudent = st; renameText = st.name },
                                 MenuAction("حذف دانش‌آموز", "🗑", danger = true) { deleteStudent = st }
                             )
                         )
+                        }
                     }
                 )
                 Spacer(Modifier.height(8.dp))
@@ -213,7 +254,7 @@ fun StudentsScreen(onBack: () -> Unit) {
     renameStudent?.let { rs ->
         AlertDialog(
             onDismissRequest = { renameStudent = null },
-            title = { Text("مشخصات دانش‌آموز") },
+            title = { Text("ویرایش نام دانش‌آموز") },
             text = {
                 OutlinedTextField(
                     value = renameText,
@@ -229,6 +270,8 @@ fun StudentsScreen(onBack: () -> Unit) {
                     onClick = {
                         val n = renameText.trim()
                         h.update(data.copy(students = data.students.map { if (it.id == rs.id) it.copy(name = n) else it }))
+                        // نتیجه‌های تأییدشده با همان دانش‌آموز هم نام تازه را نشان بدهند
+                        ResultStore.renameStudentInRefs(context, cls.id, rs.id, n)
                         renameStudent = null
                     }
                 ) { AliveIcon("💾", size = 22) }

@@ -43,6 +43,26 @@ object AppSettings {
             .apply()
     }
 
+    /** تنظیمات برای پشتیبان‌گیری (JSON) */
+    fun exportRaw(context: Context): String {
+        val s = load(context)
+        return org.json.JSONObject().put("font_level", s.fontLevel).put("theme_mode", s.themeMode)
+            .put("shuffle", s.shuffle).put("show_date", s.showDate).put("keep_screen_on", s.keepScreenOn).toString()
+    }
+
+    /** بازیابی: تنظیمات پشتیبان جای تنظیمات فعلی می‌نشیند (با بازکردن دوبارهٔ برنامه اعمال می‌شود) */
+    fun importRaw(context: Context, raw: String) {
+        val o = try { org.json.JSONObject(raw) } catch (e: Exception) { return }
+        val cur = load(context)
+        save(context, AppSettingsState(
+            fontLevel = o.optInt("font_level", cur.fontLevel).coerceIn(0, 2),
+            themeMode = o.optInt("theme_mode", cur.themeMode).coerceIn(0, 2),
+            shuffle = o.optBoolean("shuffle", cur.shuffle),
+            showDate = o.optBoolean("show_date", cur.showDate),
+            keepScreenOn = o.optBoolean("keep_screen_on", cur.keepScreenOn)
+        ))
+    }
+
     fun fontFactor(level: Int): Float = when (level) {
         0 -> 0.85f
         2 -> 1.25f

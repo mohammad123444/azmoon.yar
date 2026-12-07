@@ -103,6 +103,16 @@ object ResultStore {
         writeAll(context, loadAll(context).map { if (it.result.id == id) it.copy(reg = ref) else it })
     }
 
+    /** نام دانش‌آموزِ ثبت‌شده در دفتر عوض شد؛ نتیجه‌هایی که به او تأیید شده‌اند همان نام تازه را نگه می‌دارند */
+    fun renameStudentInRefs(context: Context, classId: String, studentId: String, newName: String) {
+        val all = loadAll(context)
+        if (all.none { it.reg?.classId == classId && it.reg.studentId == studentId && it.reg.studentName != newName }) return
+        writeAll(context, all.map {
+            val g = it.reg
+            if (g != null && g.classId == classId && g.studentId == studentId) it.copy(reg = g.copy(studentName = newName)) else it
+        })
+    }
+
     /** نتیجهٔ حذف‌شده با همهٔ نمره‌ها و وضعیت ثبتش برمی‌گردد (برای «برگردان») */
     fun restore(context: Context, s: StoredResult) {
         val cur = loadAll(context)

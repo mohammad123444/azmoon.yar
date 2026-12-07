@@ -241,9 +241,15 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
     }
 
     // خلاصهٔ پایان آزمون
+    var fileStats by remember { mutableStateOf<StudyStats.Snap?>(null) }
     if (finishDialog) {
         val correct = results.filter { it.value }.keys.sorted()
         val wrong = results.filter { !it.value }.keys.sorted()
+        // رگه و هدف روزانه: اولین باری که خلاصهٔ پایان دیده می‌شود (و چیزی علامت خورده) یک بار ثبت می‌شود
+        val statsContext = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            if (fileStats == null && correct.size + wrong.size > 0) fileStats = StudyStats.record(statsContext, correct.size + wrong.size)
+        }
         AlertDialog(
             onDismissRequest = { finishDialog = false },
             title = { Text("نتیجهٔ آزمون") },
@@ -257,6 +263,10 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
                     if (correct.isEmpty() && wrong.isEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         Text("هنوز برای هیچ سوالی «صحیح» یا «اشتباه» را نزده‌اید.", fontSize = Ds.fsSmall, color = Color.Gray)
+                    }
+                    fileStats?.let { st ->
+                        Spacer(Modifier.height(10.dp))
+                        StreakResultChip(st)
                     }
                 }
             },

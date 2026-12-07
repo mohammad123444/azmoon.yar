@@ -78,6 +78,7 @@ object ReportCardPrint {
             )
         }
         c.rank?.let { items.add(Triple("${fa(it.toString())} از ${fa(c.classSize.toString())}", "رتبه در کلاس", HEAD)) }
+        if (c.pos + c.neg > 0) items.add(Triple("${fa(c.pos.toString())} / ${fa(c.neg.toString())}", "مثبت / منفی", if (c.neg > c.pos) AMBER else GREEN))
         val n = items.size
         val gap = 8f
         val tw = (CONTENT_W - (n - 1) * gap) / n

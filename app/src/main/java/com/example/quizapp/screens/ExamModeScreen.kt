@@ -193,9 +193,6 @@ fun ExamModeScreen(
     LaunchedEffect(finished, marks.toMap()) {
         if (finished) WrongStore.record(wrongContext, bookName, exam.chapter, questions, marks.toMap())
     }
-    androidx.compose.runtime.LaunchedEffect(finished) {
-        if (finished && questions.isNotEmpty()) StudyStats.record(wrongContext, questions.size)
-    }
 
     // ذخیرهٔ خودکار (با کمی تأخیر تا با هر حرف نوشتن ذخیره نشود) و ذخیره هنگام خروج از صفحه
     LaunchedEffect(index, finished, answers.toMap(), marks.toMap()) {
@@ -434,6 +431,8 @@ private fun ExamResultView(
     val total = questions.size
     val tally = SessionLogic.tally(total, marks)
     val percent = if (total == 0) 0 else tally.correct * 100 / total
+    // رگه و هدف روزانه: پایان آزمون یک بار ثبت می‌شود و خلاصه‌اش زیر نمره می‌آید (مثل تمرین)
+    val stats = remember { if (total > 0) StudyStats.record(context, total) else null }
     val shown = questions.indices.filter {
         when (filter) {
             1 -> marks[it] == null
@@ -484,6 +483,10 @@ private fun ExamResultView(
                             )
                         }
                     }
+                }
+                if (stats != null) {
+                    Spacer(Modifier.height(Ds.spaceSm))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { StreakResultChip(stats) }
                 }
             }
             // (امتحان تمرینی برای خودِ دانش‌آموز است؛ ارسال نتیجه به معلم فقط در «امتحان بدون پاسخ» انجام می‌شود)

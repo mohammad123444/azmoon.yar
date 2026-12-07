@@ -29,7 +29,10 @@ object ReportCards {
         val trend: TrendKind,
         val strengths: List<String>,
         val weaknesses: List<String>,
-        val message: String
+        val message: String,
+        /** مثبت و منفی‌های ثبت‌شدهٔ این دانش‌آموز (همهٔ درس‌ها) */
+        val pos: Int = 0,
+        val neg: Int = 0
     )
 
     private fun fa(s: String) = GradeFmt.fa(s)
@@ -149,6 +152,7 @@ object ReportCards {
         chapterAvg.filter { it.second >= 17.0 }.sortedByDescending { it.second }.take(1).forEach { strengths.add(it.first) }
         chapterAvg.filter { it.second < Insights.WEAK_CHAPTER_AVG }.sortedBy { it.second }.take(2).forEach { weaknesses.add(it.first) }
 
+        val markPair = GradeStore.markCounts(d, studentId)
         return Card(
             studentName = st.name,
             classLabel = Insights.classLabel(cls), year = cls.year,
@@ -157,7 +161,8 @@ object ReportCards {
             level = Insights.levelOf(overall),
             lines = lines, points = points, trend = trend,
             strengths = strengths, weaknesses = weaknesses,
-            message = parentMessage(st.name, overall, trend, strengths, weaknesses, teacherNote)
+            message = parentMessage(st.name, overall, trend, strengths, weaknesses, teacherNote),
+            pos = markPair.first, neg = markPair.second
         )
     }
 }

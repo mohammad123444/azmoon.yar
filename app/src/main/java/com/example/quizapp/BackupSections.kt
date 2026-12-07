@@ -28,7 +28,9 @@ object BackupSections {
         Section("wrong", "wrong", { WrongStore.exportRaw(it) }, { c, r -> WrongStore.importRaw(c, r) }),
         Section("grades", "classes", { GradeStore.exportRaw(it) }, { c, r -> GradeStore.importRaw(c, r) }),
         Section("sent", "sent", { SentStore.exportRaw(it) }, { c, r -> SentStore.importRaw(c, r) }),
-        Section("results", "results", { ResultStore.exportRaw(it) }, { c, r -> ResultStore.importRaw(c, r) })
+        Section("results", "results", { ResultStore.exportRaw(it) }, { c, r -> ResultStore.importRaw(c, r) }),
+        Section("streak", null, { com.example.quizapp.screens.StudyStats.exportRaw(it) }, { c, r -> com.example.quizapp.screens.StudyStats.importRaw(c, r) }),
+        Section("settings", null, { AppSettings.exportRaw(it) }, { c, r -> AppSettings.importRaw(c, r) })
     )
 
     /** مجموعه‌هایی که جای دیگری ذخیره می‌شوند (کتاب‌ها داخل backup.json هستند) */
@@ -37,6 +39,13 @@ object BackupSections {
     /** مجموعه‌هایی که عمداً در پشتیبان نیستند، با دلیل */
     val excluded: Map<String, String> = mapOf(
         "sessions" to "آزمون‌های نیمه‌تمامِ همین گوشی؛ موقتی‌اند، حداکثر ۱۰ تا، و با تغییر آزمون‌ها پاک می‌شوند"
+    )
+
+    /** SharedPreferencesهایی که عمداً در پشتیبان نیستند (جدا از [excluded] چون مجموعهٔ DocDb نیستند)، با دلیل */
+    val excludedPrefs: Map<String, String> = mapOf(
+        "pending_ai" to "درخواست‌های نیمه‌کارهٔ هوش مصنوعی؛ موقتی‌اند",
+        "online_account" to "حساب و کدهای آنلاین معلم؛ محرمانه‌اند و روی گوشی تازه باید دوباره وارد شوند",
+        "search_history" to "تاریخچهٔ جست‌وجو؛ ارزش پشتیبان‌گیری ندارد"
     )
 
     /** همهٔ بخش‌ها را در یک شیء JSON می‌نویسد */

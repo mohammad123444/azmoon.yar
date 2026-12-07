@@ -56,6 +56,39 @@ object LibraryStore {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("page_$id").apply()
     }
 
+    // ---------- حذف قابل برگشت ----------
+
+    private const val TRASH_KEEP_MS = 10L * 60 * 1000
+
+    private fun trashFile(context: Context, id: String): File = File(dir(context), "$id.trash")
+
+    /** فایل‌های سطل را که از مهلت برگردان گذشته‌اند پاک می‌کند */
+    fun purgeTrash(context: Context) {
+        val now = System.currentTimeMillis()
+        dir(context).listFiles { f -> f.name.endsWith(".trash") }?.forEach { if (now - it.lastModified() > TRASH_KEEP_MS) it.delete() }
+    }
+
+    /** کتاب را از فهرست برمی‌دارد ولی فایلش را فقط به «سطل» می‌برد تا بشود برگرداند؛ null = کتاب پیدا نشد */
+    fun softDelete(context: Context, id: String): LibSaved? {
+        purgeTrash(context)
+        val item = saved(context).firstOrNull { it.id == id } ?: return null
+        val t = trashFile(context, id)
+        t.delete()
+        if (!file(context, id).renameTo(t)) { delete(context, id); return item }
+        t.setLastModified(System.currentTimeMillis())
+        writeSaved(context, saved(context).filter { it.id != id })
+        return item
+    }
+
+    /** کتابِ حذف‌شده را با softDelete برمی‌گرداند؛ false = مهلت گذشته و فایل دیگر نیست */
+    fun restoreDeleted(context: Context, item: LibSaved): Boolean {
+        val t = trashFile(context, item.id)
+        if (!t.exists() || !validId(item.id)) return false
+        if (!t.renameTo(file(context, item.id))) return false
+        if (saved(context).none { it.id == item.id }) writeSaved(context, saved(context) + item)
+        return true
+    }
+
     /** تغییر نام (و پایهٔ) کتاب ذخیره‌شده */
     fun rename(context: Context, id: String, title: String, year: String) {
         writeSaved(context, saved(context).map { if (it.id == id) it.copy(title = title, year = year) else it })

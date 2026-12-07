@@ -77,6 +77,31 @@ object StudyStats {
         return Snap(streak, after, goal, goalJustReached = before < goal && after >= goal)
     }
 
+    /** رگه و هدف برای پشتیبان‌گیری (JSON) */
+    fun exportRaw(context: Context): String {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return org.json.JSONObject()
+            .put("streak", p.getInt("streak", 0)).put("lastDay", p.getLong("lastDay", -10L))
+            .put("count", p.getInt("count", 0)).put("countDay", p.getLong("countDay", -10L))
+            .put("goal", p.getInt("goal", 10)).put("hasGoal", p.contains("goal"))
+            .toString()
+    }
+
+    /** ادغام: رگهٔ تازه‌تر می‌ماند؛ هدفِ پشتیبان فقط اگر این گوشی هدفی انتخاب نکرده باشد گرفته می‌شود */
+    fun importRaw(context: Context, raw: String) {
+        val o = try { org.json.JSONObject(raw) } catch (e: Exception) { return }
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val e = p.edit()
+        if (o.optLong("lastDay", -10L) > p.getLong("lastDay", -10L)) {
+            e.putInt("streak", o.optInt("streak", 0)).putLong("lastDay", o.optLong("lastDay", -10L))
+        }
+        if (o.optLong("countDay", -10L) > p.getLong("countDay", -10L)) {
+            e.putInt("count", o.optInt("count", 0)).putLong("countDay", o.optLong("countDay", -10L))
+        }
+        if (o.optBoolean("hasGoal", false) && !p.contains("goal")) e.putInt("goal", o.optInt("goal", 10).coerceIn(0, 500))
+        e.apply()
+    }
+
     fun setGoal(context: Context, goal: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("goal", goal).apply()
     }

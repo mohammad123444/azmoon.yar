@@ -162,6 +162,14 @@ object GradebookPrint {
         w.y += 16f
     }
 
+    private const val MARKS_W = 56f
+
+    /** «مثبت / منفی» یک دانش‌آموز (subjectId خالی = همهٔ درس‌ها)؛ بدون هیچ‌کدام «—» */
+    private fun marksText(data: GradeData, studentId: String, subjectId: String?): String {
+        val (p, n) = GradeStore.markCounts(data, studentId, subjectId)
+        return if (p == 0 && n == 0) "—" else "${fa(p.toString())} / ${fa(n.toString())}"
+    }
+
     private fun parts(n: Int): List<IntRange> {
         if (n == 0) return listOf(IntRange.EMPTY)
         val out = ArrayList<IntRange>()
@@ -176,11 +184,13 @@ object GradebookPrint {
         ps.forEachIndexed { pi, range ->
             val last = pi == ps.lastIndex
             val ex = if (range.isEmpty()) emptyList() else exams.subList(range.first, range.last + 1)
+            val withMarks = last && data.marks.any { it.subjectId == subj.id }
             val colW = ArrayList<Float>()
             colW.add(26f); colW.add(130f)
-            ex.forEach { _ -> colW.add(64f) }
+            ex.forEach { _ -> colW.add(if (withMarks) 60f else 64f) }
             val accentFrom = if (last) colW.size else -1
             if (last) { colW.add(60f) }
+            if (withMarks) colW.add(MARKS_W)
             val header = ArrayList<String>()
             header.add("ردیف"); header.add("دانش‌آموز")
             ex.forEach { e ->
@@ -188,12 +198,14 @@ object GradebookPrint {
                     (if (e.max != 20.0) "\n(از ${GradeFmt.score(e.max)} ← ۲۰)" else ""))
             }
             if (last) { header.add("میانگین") }
+            if (withMarks) header.add("مثبت / منفی")
             val rows = ArrayList<List<String>>()
             data.students.forEachIndexed { i, st ->
                 val r = ArrayList<String>()
                 r.add(fa((i + 1).toString())); r.add(st.name)
                 ex.forEach { e -> r.add(GradeFmt.score(e.scores[st.id])) }
                 if (last) { r.add(GradeFmt.score(GradeStore.average(subj, st.id))) }
+                if (withMarks) r.add(marksText(data, st.id, subj.id))
                 rows.add(r)
             }
             val ar = ArrayList<String>()
@@ -203,6 +215,7 @@ object GradebookPrint {
                 val avgs = data.students.mapNotNull { GradeStore.average(subj, it.id) }
                 ar.add(GradeFmt.score(if (avgs.isEmpty()) null else GradeStore.round2(avgs.average())))
             }
+            if (withMarks) ar.add("")
             rows.add(ar)
             val heading = "درس: ${subj.name}" + if (ps.size > 1) " (بخش ${fa((pi + 1).toString())} از ${fa(ps.size.toString())})" else ""
             val sub = "دفتر نمرات · ${fa(today)} · همهٔ نمره‌ها روی مبنای ۲۰" + (if (last) " · میانگین بر پایهٔ همین نمره‌هاست" else "")
@@ -217,21 +230,25 @@ object GradebookPrint {
         ps.forEachIndexed { pi, range ->
             val last = pi == ps.lastIndex
             val sl = subs.subList(range.first, range.last + 1)
+            val withMarks = last && data.marks.isNotEmpty()
             val colW = ArrayList<Float>()
             colW.add(26f); colW.add(130f)
-            sl.forEach { _ -> colW.add(70f) }
+            sl.forEach { _ -> colW.add(if (withMarks) 62f else 70f) }
             val accentFrom = if (last) colW.size else -1
             if (last) colW.add(70f)
+            if (withMarks) colW.add(MARKS_W)
             val header = ArrayList<String>()
             header.add("ردیف"); header.add("دانش‌آموز")
             sl.forEach { header.add("میانگین\n${it.name}") }
             if (last) header.add("میانگین کل")
+            if (withMarks) header.add("مثبت / منفی")
             val rows = ArrayList<List<String>>()
             data.students.forEachIndexed { i, st ->
                 val r = ArrayList<String>()
                 r.add(fa((i + 1).toString())); r.add(st.name)
                 sl.forEach { r.add(GradeFmt.score(GradeStore.average(it, st.id))) }
                 if (last) r.add(GradeFmt.score(GradeStore.overall(data, st.id)))
+                if (withMarks) r.add(marksText(data, st.id, null))
                 rows.add(r)
             }
             val ar = ArrayList<String>()
@@ -244,6 +261,7 @@ object GradebookPrint {
                 val a = data.students.mapNotNull { GradeStore.overall(data, it.id) }
                 ar.add(GradeFmt.score(if (a.isEmpty()) null else GradeStore.round2(a.average())))
             }
+            if (withMarks) ar.add("")
             rows.add(ar)
             val heading = "خلاصهٔ میانگین دانش‌آموزان" + if (ps.size > 1) " (بخش ${fa((pi + 1).toString())} از ${fa(ps.size.toString())})" else ""
             table(w, heading, "دفتر نمرات · ${fa(today)} · نمره‌ها روی مبنای ۲۰", colW, header, rows, boldLast = true, accentFrom = accentFrom)

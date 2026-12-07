@@ -407,12 +407,19 @@ fun LibraryScreen(
     }
 
     toDelete?.let { s ->
+        val undo = LocalUndo.current
         ConfirmDeleteDialog(
             title = "آیا مطمئن هستید؟",
-            message = "کتاب «${s.title}» از گوشی پاک می‌شود. برای داشتنش باید دوباره اضافه یا دانلودش کنید.",
+            message = "کتاب «${s.title}» از گوشی پاک می‌شود. چند ثانیه فرصت دارید برش گردانید.",
             onConfirm = {
-                LibraryStore.delete(context, s.id)
+                val item = LibraryStore.softDelete(context, s.id)
                 saved = LibraryStore.saved(context)
+                if (item != null) {
+                    undo.offer("کتاب «${s.title}» حذف شد") {
+                        LibraryStore.restoreDeleted(context, item)
+                        saved = LibraryStore.saved(context)
+                    }
+                }
                 toDelete = null
             },
             onDismiss = { toDelete = null }

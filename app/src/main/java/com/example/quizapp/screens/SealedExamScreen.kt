@@ -585,6 +585,8 @@ private fun DonePart(
         studentId = shared.roster.indexOf(name).takeIf { it >= 0 }?.let { shared.rosterIds.getOrNull(it) }.orEmpty()
     )
     val unanswered = n - answered
+    // رگه و هدف روزانهٔ خودِ دانش‌آموز: تعداد سوال‌های پاسخ‌داده‌شده یک بار ثبت می‌شود
+    val doneStats = remember { if (answered > 0) StudyStats.record(context, answered) else null }
     Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Ds.spaceLg, vertical = Ds.spaceXl),
@@ -596,6 +598,10 @@ private fun DonePart(
                 modifier = Modifier.size(84.dp).clip(CircleShape).background(cs.primaryContainer),
                 contentAlignment = Alignment.Center
             ) { Text("✓", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = cs.primary) }
+        }
+        if (doneStats != null) {
+            Spacer(Modifier.height(10.dp))
+            StreakResultChip(doneStats)
         }
         Spacer(Modifier.height(16.dp))
         Text("آزمون تمام شد", fontSize = Ds.fsXl, fontWeight = FontWeight.Bold, color = cs.onSurface)

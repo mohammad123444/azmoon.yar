@@ -584,7 +584,8 @@ fun AppRoot(
                         onOpen = { screen = Screen.ResultReview(it) }
                     )
                     is Screen.Students -> com.example.quizapp.screens.StudentsScreen(
-                        onBack = { screen = Screen.TeacherHub }
+                        onBack = { screen = Screen.TeacherHub },
+                        onOpenSubject = { screen = Screen.Grades(it) }
                     )
                     is Screen.Gradebook -> com.example.quizapp.screens.GradebookScreen(
                         onBack = { screen = Screen.TeacherHub },

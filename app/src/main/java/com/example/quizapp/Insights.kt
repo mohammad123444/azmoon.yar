@@ -210,7 +210,9 @@ object Insights {
         val classId: String, val classLabel: String,
         val studentId: String, val name: String,
         val subjectId: String, val subjectName: String,
-        val scores: List<Double>, val streak: Boolean, val failing: Boolean, val drop: Double
+        val scores: List<Double>, val streak: Boolean, val failing: Boolean, val drop: Double,
+        /** تعداد «منفی»های ثبت‌شدهٔ همین دانش‌آموز در همین درس (از دفتر نمرات) */
+        val negatives: Int = 0
     ) {
         val latest: Double get() = scores.last()
         /** «۱۷ ← ۱۵ ← ۱۲»: از قدیم به جدید */
@@ -221,7 +223,7 @@ object Insights {
                 streak && failing -> "سه آزمون پیاپی افت کرده و نمرهٔ آخر زیر ۱۰ است"
                 streak -> "در سه آزمون پیاپی نمره‌اش پایین آمده"
                 else -> "نمرهٔ آخر زیر ۱۰ و نسبت به آزمون قبل افت کرده"
-            }
+            } + (if (negatives > 0) " · ${fa(negatives.toString())} منفی در این درس" else "")
     }
 
     /** همهٔ دانش‌آموزان در خطرِ یک کلاس (subjectId خالی = همهٔ درس‌ها)؛ شدیدترین اول */
@@ -244,7 +246,8 @@ object Insights {
                 val window = s.takeLast(if (streak) 3 else 2)
                 out.add(
                     Risk(cls.id, classLabel(cls), st.id, st.name, subj.id, subj.name,
-                        s.takeLast(4), streak, failing, r2(window.first() - last))
+                        s.takeLast(4), streak, failing, r2(window.first() - last),
+                        GradeStore.markCounts(cls.data, st.id, subj.id).second)
                 )
             }
         }

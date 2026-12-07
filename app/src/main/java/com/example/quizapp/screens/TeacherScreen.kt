@@ -83,7 +83,7 @@ fun TeacherScreen(
         Spacer(Modifier.height(12.dp))
         TeacherAccountCard()
 
-        SectionLabel("پوشه‌های شما", books.size)
+        SectionLabel("کتاب‌های شما", books.size)
         if (books.isEmpty()) {
             EmptyHint("📚", "کتابی نیست")
         }
