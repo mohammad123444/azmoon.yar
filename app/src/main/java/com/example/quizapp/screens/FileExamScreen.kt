@@ -107,7 +107,7 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
             // ارسال فایلی که اکنون دیده می‌شود (PDF یا عکس) به برنامه‌های دیگر
             val currentFiles = if (showingAnswers && hasAnswerFiles) exam.answerFiles else exam.questionFiles
             run {
-                TextButton(onClick = { sendDialog = true }) { Text("📤 ارسال") }
+                IconAction("📤", "ارسال", { sendDialog = true }, size = 38.dp, iconSize = 17)
             }
             if (sendDialog) {
                 val viewer = if (showingAnswers && hasAnswerFiles) answerViewer else questionViewer
@@ -118,7 +118,7 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
                     onDismiss = { sendDialog = false }
                 )
             }
-            TextButton(onClick = onFinish) { Text("✕ خروج") }
+            IconAction("✕", "خروج", onFinish, size = 38.dp, iconSize = 16)
         }
 
         // نمایشگر: صفحه و زومِ هر طرف (سوال / پاسخ‌نامه) جداگانه به خاطر سپرده می‌شود
@@ -149,7 +149,7 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("پاسخ سوال $n", color = GreenDark, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        TextButton(onClick = { shown = null }) { Text("✕", color = GreenDark) }
+                        IconAction("✕", "بستن", { shown = null }, tone = IconTone.PLAIN, size = 36.dp, iconSize = 16)
                     }
                     if (answer.isBlank()) {
                         Text("برای این شماره پاسخی ثبت نشده است.", color = GreenDark, fontSize = 15.sp)

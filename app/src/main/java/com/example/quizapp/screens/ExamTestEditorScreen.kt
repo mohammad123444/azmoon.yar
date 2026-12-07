@@ -97,7 +97,7 @@ fun ExamTestEditorScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        TextButton(onClick = onBack) { Text("→ بازگشت") }
+        IconAction("→", "بازگشت", onBack, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
         Text(
             if (chapter.isBlank()) "کتاب: $bookName" else "کتاب: $bookName — فصل: $chapter",
             color = Color.Gray
@@ -137,7 +137,7 @@ fun ExamTestEditorScreen(
                     ) {
                         Text("سوال ${index + 1}", fontSize = 16.sp)
                         if (drafts.size > 1) {
-                            TextButton(onClick = { drafts.remove(d) }) { Text("🗑 حذف سوال") }
+                            IconAction("🗑", "حذف سوال", { drafts.remove(d) }, tone = IconTone.DANGER, size = 38.dp, iconSize = 17)
                         }
                     }
                     OutlinedTextField(
@@ -169,7 +169,7 @@ fun ExamTestEditorScreen(
         OutlinedButton(
             onClick = { drafts.add(emptyDraft()) },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-        ) { Text("➕ سوال جدید", fontSize = 16.sp) }
+        ) { AliveIcon("➕", size = 22) }
         Spacer(Modifier.height(16.dp))
 
         val err = error
@@ -229,7 +229,7 @@ fun ExamTestEditorScreen(
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-        ) { Text("💾 ذخیره", fontSize = 18.sp) }
+        ) { AliveIcon("💾", size = 26) }
         Spacer(Modifier.height(24.dp))
     }
 }

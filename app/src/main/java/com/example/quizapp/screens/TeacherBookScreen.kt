@@ -170,9 +170,9 @@ fun TeacherBookScreen(
                         onBooksChange(ExamStore.renameChapter(books, bookName, renaming, name))
                         renameTarget = null
                     }
-                }) { Text("ذخیره") }
+                }) { AliveIcon("💾", size = 22) }
             },
-            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("انصراف") } }
+            dismissButton = { TextButton(onClick = { renameTarget = null }) { AliveIcon("✕", size = 18) } }
         )
     }
 

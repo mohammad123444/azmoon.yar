@@ -257,7 +257,7 @@ fun ExamEditorScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        TextButton(onClick = onBack) { Text("→ بازگشت") }
+        IconAction("→", "بازگشت", onBack, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
         Text(
             if (chapter.isBlank()) "کتاب: $bookName" else "کتاب: $bookName — فصل: $chapter",
             color = MaterialTheme.colorScheme.outline
@@ -278,7 +278,15 @@ fun ExamEditorScreen(
                     contentColor = if (filled) MaterialTheme.colorScheme.onBackground else Color.White
                 )
             ) {
-                Text(label, fontSize = 13.sp, maxLines = 1, fontWeight = FontWeight.Medium)
+                val part = when (kind) {
+                    com.example.quizapp.AiKind.QUESTIONS -> "❓"
+                    com.example.quizapp.AiKind.ANSWERS -> "✅"
+                    else -> "🔍"
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    AliveIcon("📥", size = 18)
+                    AliveIcon(part, size = 18)
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -294,7 +302,7 @@ fun ExamEditorScreen(
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-            ) { Text("💾 ذخیره", fontSize = 13.sp, maxLines = 1, fontWeight = FontWeight.Medium) }
+            ) { AliveIcon("💾", size = 22) }
         }
         if (!canSave) {
             Spacer(Modifier.height(6.dp))
@@ -321,7 +329,7 @@ fun ExamEditorScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "هوش مصنوعی در خواندن آن مطمئن نبوده ([؟]) یا فرمول ناتمام است. در پیش‌نمایش پایین ببینید و با کتاب مقایسه کنید؛ بعد [؟] را پاک کنید.",
+                        "در پیش‌نمایش ببینید و [؟] را پاک کنید.",
                         fontSize = 12.sp, lineHeight = 18.sp, color = errTone.content
                     )
                 }
@@ -377,7 +385,6 @@ fun ExamEditorScreen(
                         if (pairError == null) Text("✅ مورد مشکوکی پیدا نشد.", fontSize = 12.sp, color = okTone.content)
                     } else {
                         Spacer(Modifier.height(4.dp))
-                        Text("این سوال‌ها را با فایل اصلی مقایسه کنید:", fontSize = 12.sp, color = warnTone.content)
                         flagged.take(15).forEach { (n, tags) ->
                             Text("• سوال $n: " + tags.joinToString(" · "), fontSize = 12.sp, lineHeight = 18.sp, color = warnTone.content)
                         }
@@ -455,7 +462,7 @@ fun ExamEditorScreen(
                 contentColor = Color.White
             )
         ) {
-            Text("💾 ذخیره", fontSize = 18.sp)
+            AliveIcon("💾", size = 26)
         }
         Spacer(Modifier.height(12.dp))
 
@@ -517,11 +524,6 @@ fun ExamEditorScreen(
                             modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                "بررسی کنید پاسخ زیر هر سوال، پاسخ همان سوال باشد.",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                             built.forEachIndexed { i, bq ->
                                 val date = savedDate(bq.stem)
                                 val note = aligned.values.getOrElse(i) { "" }

@@ -2,6 +2,7 @@ package com.example.quizapp.screens
 
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -90,7 +91,7 @@ fun ResultReviewScreen(
     val stored = remember(resultId) { ResultStore.get(context, resultId) }
     if (stored == null) {
         Column(modifier = Modifier.padding(16.dp)) {
-            TextButton(onClick = onBack) { Text("→ بازگشت") }
+            IconAction("→", "بازگشت", onBack, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
             Text("این نتیجه پیدا نشد (شاید حذف شده است).")
         }
         return
@@ -100,32 +101,7 @@ fun ResultReviewScreen(
 
 @Composable
 private fun StepCard(num: String, title: String, done: Boolean, content: @Composable ColumnScope.() -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = cs.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(1.dp, if (done) cs.primary.copy(alpha = 0.5f) else cs.outlineVariant)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(30.dp).clip(CircleShape).background(if (done) cs.primary else cs.surfaceVariant),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        if (done) "✓" else num, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                        color = if (done) cs.onPrimary else cs.onSurfaceVariant
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = cs.onSurface, modifier = Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(12.dp))
-            content()
-        }
-    }
+    SectionCard(title = title, num = num, done = done, content = content)
 }
 
 @Composable
@@ -138,31 +114,7 @@ private fun PillRow(content: @Composable () -> Unit) {
 
 @Composable
 private fun PickRow(selected: Boolean, label: String, badge: String? = null, onClick: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(14.dp)
-    Row(
-        modifier = Modifier.fillMaxWidth().clip(shape)
-            .background(if (selected) cs.primaryContainer else Color.Transparent)
-            .border(if (selected) 2.dp else 1.dp, if (selected) cs.primary else cs.outlineVariant, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier.size(22.dp).clip(CircleShape)
-                .border(2.dp, if (selected) cs.primary else cs.outline, CircleShape)
-                .background(if (selected) cs.primary else Color.Transparent),
-            contentAlignment = Alignment.Center
-        ) { if (selected) Text("✓", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.onPrimary) }
-        Spacer(Modifier.width(12.dp))
-        Text(
-            label, fontSize = 15.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            color = if (selected) cs.onPrimaryContainer else cs.onSurface,
-            modifier = Modifier.weight(1f)
-        )
-        if (badge != null) Pill(badge, cs.secondaryContainer, cs.onSecondaryContainer)
-    }
+    SelectRow(selected = selected, title = label, badge = badge, onClick = onClick)
 }
 
 /** یک گام در نوار پیشرفتِ بالای صفحه */
@@ -171,7 +123,7 @@ private fun StepChip(label: String, done: Boolean, modifier: Modifier = Modifier
     val cs = MaterialTheme.colorScheme
     Row(
         modifier = modifier.clip(RoundedCornerShape(14.dp))
-            .background(if (done) cs.primaryContainer else cs.surfaceVariant)
+            .background(animSel(done, cs.primaryContainer, cs.surfaceVariant))
             .padding(horizontal = 8.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
@@ -305,6 +257,7 @@ private fun ReviewBody(
     }
 
     val cs = MaterialTheme.colorScheme
+    val strongTick = rememberStrongTick()
     val step1Done = exam == null || !ev.fromExam || manual || ev.ungraded == 0
     val step2Done = studentName.isNotBlank()
     val step3Done = subjectName.isNotBlank() && dateOk
@@ -318,12 +271,7 @@ private fun ReviewBody(
             ManageHeader(title = "بررسی نتیجه", crumb = "معلم ‹ نتیجه‌های رسیده", onBack = onBack)
 
             // ---------- خلاصه ----------
-            Box(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                    .background(Brush.verticalGradient(listOf(GreenDark, GreenPrimary)))
-                    .padding(20.dp)
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+            HeroCard {
                     Text("نامی که دانش‌آموز نوشته", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
                     Text(r.studentName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
                     Spacer(Modifier.height(4.dp))
@@ -339,9 +287,13 @@ private fun ReviewBody(
                         if (ev.fromExam) Pill(GradeFmt.fa(ev.percent.toString()) + "٪", chip, Color.White)
                     }
                     Spacer(Modifier.height(14.dp))
+                    val animScore = animatedNumber((finalScore ?: 0.0).toFloat())
+                    val settled = finalScore == null || Math.abs(animScore - finalScore.toFloat()) < 0.005f
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            if (finalScore != null) GradeFmt.fa(shownScore) else "—",
+                            if (finalScore == null) "—"
+                            else if (settled) GradeFmt.fa(shownScore)
+                            else GradeFmt.fa(String.format(java.util.Locale.US, "%.1f", animScore)),
                             color = Color.White, fontWeight = FontWeight.Bold, fontSize = 46.sp
                         )
                         Spacer(Modifier.width(8.dp))
@@ -353,7 +305,6 @@ private fun ReviewBody(
                             color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp
                         )
                     }
-                }
             }
 
             // ---------- نوار گام‌ها ----------
@@ -513,9 +464,6 @@ private fun ReviewBody(
                 Spacer(Modifier.height(8.dp))
                 val found = remember(data.students, query, typed) { InboxLogic.searchStudents(data.students, query, typed) }
                 val shown: List<GStudent> = if (query.isBlank() && !showAll) found.take(5) else found
-                if (data.students.isEmpty()) {
-                    Text("هنوز دانش‌آموزی در این کلاس نیست؛ با نامِ زیر به دفتر اضافه می‌شود.", color = cs.onSurfaceVariant, fontSize = 13.sp)
-                }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     shown.forEach { st ->
                         PickRow(selId == st.id, st.name, if (st.id == suggestedId) "پیشنهاد" else null) { selId = st.id; newName = null }
@@ -578,11 +526,6 @@ private fun ReviewBody(
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
-                    Text(
-                        "اگر این دانش‌آموز در این آزمون نمره دارد، با نمرهٔ تازه جایگزین می‌شود.",
-                        color = cs.onSurfaceVariant, fontSize = 12.sp, lineHeight = 18.sp,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
                 }
             }
 
@@ -615,18 +558,13 @@ private fun ReviewBody(
                         }) { Text("↺ خودکار (${GradeFmt.fa(ResultLogic.scoreText(auto))})") }
                     }
                 }
-                Text(
-                    if (manual) "نمره را خودتان تغییر داده‌اید." else "نمره از روی پاسخ‌ها خودکار حساب شده؛ اگر لازم است تغییر دهید.",
-                    color = cs.onSurfaceVariant, fontSize = 12.sp, lineHeight = 18.sp,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
             }
 
             OutlinedButton(
                 onClick = { confirmDelete = true },
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) { Text("🗑 حذف این نتیجه", color = Danger) }
+            ) { AliveIcon("🗑", size = 20) }
             Spacer(Modifier.height(4.dp))
         }
 
@@ -635,13 +573,13 @@ private fun ReviewBody(
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Text(
                     if (canConfirm) "«$studentName» ← $subjectName ← ${GradeFmt.fa(shownScore)} از ۲۰"
-                    else "برای تأیید، دانش‌آموز، درس، آزمون و نمره را کامل کنید.",
+                    else "دانش‌آموز، درس، آزمون و نمره را کامل کنید",
                     color = if (canConfirm) cs.primary else cs.onSurfaceVariant,
                     fontSize = 13.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                 )
                 Button(
-                    onClick = { if (ev.ungraded > 0 && !manual) confirmZero = true else doConfirm() },
+                    onClick = { strongTick(); if (ev.ungraded > 0 && !manual) confirmZero = true else doConfirm() },
                     enabled = canConfirm,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),

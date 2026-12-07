@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,23 +62,20 @@ class MenuAction(
 fun RowMenu(actions: List<MenuAction>) {
     var open by remember { mutableStateOf(false) }
     Box {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable { open = true },
-            contentAlignment = Alignment.Center
-        ) { Text("⋮", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        IconAction("⋮", "گزینه‌ها", { open = true }, size = 40.dp, iconSize = 22)
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             actions.forEach { a ->
                 DropdownMenuItem(
                     text = {
-                        Text(
-                            a.icon + "   " + a.label,
-                            color = if (a.danger) DangerRed else MaterialTheme.colorScheme.onSurface,
-                            fontSize = 15.sp
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AliveIcon(a.icon, size = 18)
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                a.label,
+                                color = if (a.danger) DangerRed else MaterialTheme.colorScheme.onSurface,
+                                fontSize = 15.sp
+                            )
+                        }
                     },
                     enabled = a.enabled,
                     onClick = {
@@ -156,38 +154,71 @@ fun ManageTabs(selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
-/** دکمهٔ اصلیِ سرتیتر (مثلاً «افزودن فصل») */
+/** دکمهٔ اصلیِ سرتیتر (مثلاً «افزودن فصل»): فقط آیکونِ ➕ ؛ نام برای دسترس‌پذیری می‌ماند */
 @Composable
 fun HeaderActionButton(label: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.heightIn(min = 40.dp),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-    ) { Text(label, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+    IconAction("➕", label.removePrefix("➕").trim(), onClick, tone = IconTone.PRIMARY, size = 42.dp, iconSize = 18)
 }
 
-/** پیام خالی بودنِ فهرست */
+/**
+ * وضعیت خالیِ فهرست: تصویر شکلکیِ شناور در دو دایره، عنوان (خط اول متن)، توضیح (بقیهٔ خط‌ها) و اختیاری یک دکمهٔ اقدام.
+ */
 @Composable
-fun EmptyHint(icon: String, text: String) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+fun EmptyHint(icon: String, text: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+    val cs = MaterialTheme.colorScheme
+    val title = text.substringBefore('\n')
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "emptyFloat")
+    val bob by t.animateFloat(
+        initialValue = -6f, targetValue = 6f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(1800, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "emptyBob"
+    )
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp, start = 16.dp, end = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(icon, fontSize = 34.sp)
-            Spacer(Modifier.height(6.dp))
-            Text(text.substringBefore('\n'), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, lineHeight = 21.sp)
+        PopIn {
+            Box(contentAlignment = Alignment.Center) {
+                Box(Modifier.size(124.dp).clip(CircleShape).background(cs.primaryContainer.copy(alpha = 0.4f)))
+                Box(Modifier.size(90.dp).clip(CircleShape).background(cs.primaryContainer))
+                Text(icon, fontSize = 44.sp, modifier = Modifier.graphicsLayer { translationY = bob })
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = cs.onSurface,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(14.dp))
+            IconAction("➕", actionLabel, onAction, tone = IconTone.PRIMARY, size = 46.dp, iconSize = 20)
         }
     }
 }
 
-/** دو دکمهٔ اصلیِ کارت آزمون: ویرایش (حاشیه‌دار) و ارسال (سبز)، و در صورت نیاز یک دکمهٔ سوم */
+/**
+ * دکمه‌های اصلیِ کارت آزمون به‌صورت آیکون: ✏️ ویرایش، 📤 ارسال و (اختیاری) یک آیکون سوم.
+ * همین‌ها را در trailing خودِ کارت بگذارید تا کارت یک‌ردیفه بماند و اسکرول کمتر شود.
+ */
+@Composable
+fun CardIconActions(
+    onEdit: () -> Unit,
+    onSend: () -> Unit,
+    extraIcon: String? = null,
+    extraLabel: String? = null,
+    onExtra: (() -> Unit)? = null
+) {
+    IconRow {
+        IconAction("✏️", "ویرایش", onEdit, size = 38.dp, iconSize = 17)
+        if (extraIcon != null && onExtra != null) IconAction(extraIcon, extraLabel.orEmpty(), onExtra, size = 38.dp, iconSize = 17)
+        IconAction("📤", "ارسال", onSend, tone = IconTone.PRIMARY, size = 38.dp, iconSize = 17)
+    }
+}
+
+/** سازگاری با کدهای قدیمی: همان دو آیکون، در یک ردیف پایین کارت */
 @Composable
 fun CardPrimaryActions(
     editLabel: String = "ویرایش",
@@ -197,31 +228,8 @@ fun CardPrimaryActions(
     extraLabel: String? = null,
     onExtra: (() -> Unit)? = null
 ) {
-    Spacer(Modifier.height(10.dp))
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        OutlinedButton(
-            onClick = onEdit,
-            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-        ) { Text(editLabel, fontSize = 14.sp) }
-        if (extraLabel != null && onExtra != null) {
-            OutlinedButton(
-                onClick = onExtra,
-                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-            ) { Text(extraLabel, fontSize = 14.sp) }
-        }
-        Button(
-            onClick = onSend,
-            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-        ) { Text(sendLabel, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
-    }
+    Spacer(Modifier.height(6.dp))
+    CardIconActions(onEdit, onSend, extraIcon = if (extraLabel != null) "➕" else null, extraLabel = extraLabel, onExtra = onExtra)
 }
 
 
@@ -266,11 +274,27 @@ fun FoldCard(
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
-                ) { Text(if (open) "⌃" else "⌄", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                ) {
+                    val rot by androidx.compose.animation.core.animateFloatAsState(
+                        if (open) 180f else 0f, androidx.compose.animation.core.tween(260), label = "foldArrow"
+                    )
+                    Text(
+                        "⌄", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.graphicsLayer { rotationZ = rot }
+                    )
+                }
             }
-            if (open) {
-                Spacer(Modifier.height(12.dp))
-                content()
+            androidx.compose.animation.AnimatedVisibility(
+                visible = open,
+                enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(260)) +
+                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260)),
+                exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(220)) +
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160))
+            ) {
+                Column {
+                    Spacer(Modifier.height(12.dp))
+                    content()
+                }
             }
         }
     }
@@ -290,7 +314,7 @@ fun SearchBarButton(text: String, container: Color? = null, onClick: () -> Unit)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("🔎", fontSize = 18.sp)
+        AliveIcon("🔎", size = 18)
         Spacer(Modifier.width(10.dp))
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp, modifier = Modifier.weight(1f))
     }

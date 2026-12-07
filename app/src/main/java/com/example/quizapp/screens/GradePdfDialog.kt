@@ -100,7 +100,7 @@ internal fun GradePdfDialog(data: GradeData, onlySubjectId: String?, onDismiss: 
                 }
             }) { Text("ساخت و ارسال PDF") }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("انصراف") } }
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { AliveIcon("✕", size = 18) } }
     )
 }
 

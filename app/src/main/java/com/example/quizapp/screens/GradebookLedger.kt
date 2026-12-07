@@ -141,10 +141,10 @@ internal fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubje
                 enabled = newName.isNotBlank(),
                 modifier = Modifier.heightIn(min = 56.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-            ) { Text("افزودن", fontSize = 14.sp) }
+            ) { AliveIcon("➕", size = 20) }
         }
         if (tab == 1) {
-            TextButton(onClick = { bulkOpen = true }) { Text("📋 افزودن چند نام یکجا", fontSize = 13.sp) }
+            IconAction("📋", "افزودن چند نام یکجا", { bulkOpen = true }, size = 40.dp, iconSize = 18)
         }
         Spacer(Modifier.height(8.dp))
 
@@ -220,9 +220,9 @@ internal fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubje
                         Toast.makeText(context, "${faInt(names.size)} دانش‌آموز اضافه شد", Toast.LENGTH_SHORT).show()
                     }
                     bulkOpen = false
-                }) { Text("افزودن") }
+                }) { AliveIcon("➕", size = 20) }
             },
-            dismissButton = { TextButton(onClick = { bulkOpen = false }) { Text("انصراف") } }
+            dismissButton = { TextButton(onClick = { bulkOpen = false }) { AliveIcon("✕", size = 18) } }
         )
     }
 
@@ -251,9 +251,9 @@ internal fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubje
                         renameStudent = null
                         renameSubject = null
                     }
-                ) { Text("ذخیره") }
+                ) { AliveIcon("💾", size = 22) }
             },
-            dismissButton = { TextButton(onClick = { renameStudent = null; renameSubject = null }) { Text("انصراف") } }
+            dismissButton = { TextButton(onClick = { renameStudent = null; renameSubject = null }) { AliveIcon("✕", size = 18) } }
         )
     }
 

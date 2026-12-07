@@ -99,10 +99,10 @@ fun PendingAiBanner(onGo: (book: String, chapter: String) -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             modifier = Modifier.height(38.dp)
-        ) { Text("📥 ساخت آزمون", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+        ) { AliveIcon("📥", size = 20) }
         TextButton(
             onClick = { PendingAi.clear(context); target = null },
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-        ) { Text("✕", color = GreenDark) }
+        ) { AliveIcon("✕", size = 16) }
     }
 }

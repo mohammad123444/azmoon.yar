@@ -75,11 +75,6 @@ fun ReviewEditor(
     val context = LocalContext.current
     var title by remember(initialTitle, initialText) { mutableStateOf(initialTitle) }
     var text by remember(initialTitle, initialText) { mutableStateOf(initialText) }
-    Text(
-        "متنی که از «پیام خلاصهٔ نکته‌ها» گرفته‌اید را اینجا بچسبانید. عنوان‌ها با «#» و نکته‌ها شماره‌دار نشان داده می‌شوند.",
-        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 20.sp
-    )
-    Spacer(Modifier.height(8.dp))
     OutlinedTextField(
         value = title,
         onValueChange = { title = it },
@@ -98,32 +93,18 @@ fun ReviewEditor(
     )
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        OutlinedButton(
-            onClick = {
-                val t = readClipboard(context)
-                if (t.isBlank()) Toast.makeText(context, "چیزی کپی نشده است", Toast.LENGTH_SHORT).show() else text = t
-            },
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-        ) { Text("📋 چسباندن", fontSize = 14.sp) }
-        Button(
-            onClick = { onSave(title.trim().ifBlank { defaultTitle }, text.trim()) },
-            enabled = text.isNotBlank(),
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-        ) { Text(saveLabel, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
-    }
-    Spacer(Modifier.height(8.dp))
-    OutlinedButton(
-        onClick = {
+        IconAction("📋", "چسباندن", {
+            val t = readClipboard(context)
+            if (t.isBlank()) Toast.makeText(context, "چیزی کپی نشده است", Toast.LENGTH_SHORT).show() else text = t
+        }, size = 46.dp, iconSize = 20)
+        IconAction("📝", "کپی پیام خلاصه‌سازی", {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("summary", ExamPrompts.buildSummary()))
-            Toast.makeText(context, "پیام خلاصه‌سازی کپی شد؛ همراه صفحه‌های کتاب بفرستید", Toast.LENGTH_LONG).show()
-        },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-    ) { Text("📝 کپی پیام خلاصه‌سازی", fontSize = 14.sp) }
-    if (onCancel != null) {
-        Spacer(Modifier.height(4.dp))
-        TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("انصراف") }
+            Toast.makeText(context, "پیام خلاصه‌سازی کپی شد", Toast.LENGTH_SHORT).show()
+        }, size = 46.dp, iconSize = 20)
+        IconAction("💾", saveLabel, { onSave(title.trim().ifBlank { defaultTitle }, text.trim()) },
+            tone = IconTone.PRIMARY, enabled = text.isNotBlank(), size = 46.dp, iconSize = 20)
+        if (onCancel != null) IconAction("✕", "انصراف", onCancel, tone = IconTone.PLAIN, size = 46.dp, iconSize = 18)
     }
 }
 
@@ -234,32 +215,23 @@ fun NotesCard(bookName: String, chapter: String, editable: Boolean) {
                             if (open) {
                                 ReviewLines(r.text)
                                 Spacer(Modifier.height(10.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            val text = bookName + (if (chapter.isNotBlank()) " ‹ $chapter" else "") +
-                                                "\n" + reviewTitle(r, i) + "\n\n" + r.text
-                                            val send = Intent(Intent.ACTION_SEND).apply {
-                                                type = "text/plain"
-                                                putExtra(Intent.EXTRA_TEXT, text)
-                                            }
-                                            try {
-                                                context.startActivity(Intent.createChooser(send, "ارسال مرور درس").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                            } catch (e: Exception) {
-                                                Toast.makeText(context, "ارسال انجام نشد", Toast.LENGTH_SHORT).show()
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f).heightIn(min = 44.dp)
-                                    ) { Text("📤 ارسال", fontSize = 14.sp) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                    IconAction("📤", "ارسال", {
+                                        val text = bookName + (if (chapter.isNotBlank()) " ‹ $chapter" else "") +
+                                            "\n" + reviewTitle(r, i) + "\n\n" + r.text
+                                        val send = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, text)
+                                        }
+                                        try {
+                                            context.startActivity(Intent.createChooser(send, "ارسال مرور درس").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                        } catch (e: Exception) {
+                                            Toast.makeText(context, "ارسال انجام نشد", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }, tone = IconTone.PRIMARY)
                                     if (editable) {
-                                        OutlinedButton(
-                                            onClick = { editIndex = i },
-                                            modifier = Modifier.weight(1f).heightIn(min = 44.dp)
-                                        ) { Text("✏️ ویرایش", fontSize = 14.sp) }
-                                        OutlinedButton(
-                                            onClick = { deleteIndex = i },
-                                            modifier = Modifier.weight(1f).heightIn(min = 44.dp)
-                                        ) { Text("🗑 پاک", fontSize = 14.sp, color = com.example.quizapp.ui.theme.Danger) }
+                                        IconAction("✏️", "ویرایش", { editIndex = i })
+                                        IconAction("🗑", "پاک", { deleteIndex = i }, tone = IconTone.DANGER)
                                     }
                                 }
                             }
@@ -291,10 +263,7 @@ fun NotesCard(bookName: String, chapter: String, editable: Boolean) {
                         }
                     }
                 } else {
-                    OutlinedButton(
-                        onClick = { editIndex = -2 },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) { Text("➕ افزودن مرور درس", fontSize = 14.sp) }
+                    IconAction("➕", "افزودن مرور درس", { editIndex = -2 }, tone = IconTone.PRIMARY, size = 46.dp, iconSize = 20)
                 }
             }
         }

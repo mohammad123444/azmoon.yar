@@ -144,7 +144,7 @@ fun RestoreBackupDialog(
                     fontSize = 12.sp,
                     color = Color.Gray
                 )
-                TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("انصراف") }
+                TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { AliveIcon("✕", size = 18) }
             }
         },
         confirmButton = {}

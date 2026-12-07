@@ -428,8 +428,8 @@ private fun QuizReview(
                 if (correctIdx.isEmpty()) {
                     item { Text("موردی نیست.", color = Color.Gray, fontSize = 14.sp) }
                 }
-                items(correctIdx) { i ->
-                    ReviewCard(i + 1, questions[i], GreenLight, GreenDark)
+                items(correctIdx, key = { "c$it" }) { i ->
+                    ReviewCard(i + 1, questions[i], GreenLight, GreenDark, Modifier.animateItem())
                     Spacer(Modifier.height(8.dp))
                 }
                 item { Spacer(Modifier.height(12.dp)) }
@@ -447,8 +447,8 @@ private fun QuizReview(
                 if (wrongIdx.isEmpty()) {
                     item { Text("موردی نیست.", color = Color.Gray, fontSize = 14.sp) }
                 }
-                items(wrongIdx) { i ->
-                    ReviewCard(i + 1, questions[i], RedLight, RedWrong)
+                items(wrongIdx, key = { "w$it" }) { i ->
+                    ReviewCard(i + 1, questions[i], RedLight, RedWrong, Modifier.animateItem())
                     Spacer(Modifier.height(8.dp))
                 }
             }
@@ -465,9 +465,9 @@ private fun QuizReview(
 }
 
 @Composable
-private fun ReviewCard(number: Int, q: Question, background: Color, accent: Color) {
+private fun ReviewCard(number: Int, q: Question, background: Color, accent: Color, modifier: Modifier = Modifier) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = background)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {

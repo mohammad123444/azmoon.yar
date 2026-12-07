@@ -65,9 +65,9 @@ fun StudentChapterScreen(book: Book, chapter: String, onSelect: (Exam) -> Unit, 
                 ItemCard(
                     icon = "❌",
                     title = "آزمون از اشتباهات من",
-                    subtitle = "${wrong.size} سوال؛ هر کدام را درست جواب بدهید از فهرست برمی‌افتد",
+                    subtitle = "${wrong.size} سوال",
                     onClick = { onSelect(Exam("اشتباهات من", wrong, chapter = chapter)) },
-                    trailing = { TextButton(onClick = { askClearWrong = true }) { Text("🗑") } }
+                    trailing = { IconAction("🗑", "پاک کردن", { askClearWrong = true }, tone = IconTone.DANGER, size = 38.dp, iconSize = 17) }
                 )
             }
             if (askClearWrong) {

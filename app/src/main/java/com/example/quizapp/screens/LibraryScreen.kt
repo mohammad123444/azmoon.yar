@@ -237,7 +237,7 @@ fun LibraryScreen(
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("🔎 جست‌وجوی کتاب", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = { search.open = false }) { Text("بستن") }
+                TextButton(onClick = { search.open = false }) { AliveIcon("✕", size = 18) }
             }
         }
 
@@ -262,6 +262,10 @@ fun LibraryScreen(
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
                 }
+            }
+            if (searching && (search.results?.isEmpty() ?: true)) {
+                Spacer(Modifier.height(10.dp))
+                SkeletonList(3)
             }
             val all = search.results
             if (all != null) {
@@ -500,7 +504,7 @@ private fun BookNameYearDialog(
         confirmButton = {
             TextButton(enabled = title.isNotBlank(), onClick = { onConfirm(title.trim(), pickedYear) }) { Text(confirmText) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+        dismissButton = { TextButton(onClick = onDismiss) { AliveIcon("✕", size = 18) } }
     )
 }
 
@@ -596,9 +600,9 @@ private fun AddOwnBookDialog(defaultYear: String?, onDismiss: () -> Unit, onAdde
                         }
                     }
                 }
-            ) { Text("افزودن") }
+            ) { AliveIcon("➕", size = 20) }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("انصراف") } }
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { AliveIcon("✕", size = 18) } }
     )
 }
 
@@ -826,11 +830,11 @@ fun LibraryBookScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                     modifier = Modifier.height(38.dp)
-                ) { Text("📥 ساخت آزمون", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                ) { AliveIcon("📥", size = 20) }
                 TextButton(
                     onClick = { com.example.quizapp.PendingAi.clear(context); pendingTarget = null },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                ) { Text("✕", color = GreenDark) }
+                ) { AliveIcon("✕", size = 16) }
             }
         }
     }
@@ -859,7 +863,7 @@ fun LibraryBookScreen(
                     }
                 }) { Text("برو") }
             },
-            dismissButton = { TextButton(onClick = { gotoDialog = false }) { Text("بستن") } }
+            dismissButton = { TextButton(onClick = { gotoDialog = false }) { AliveIcon("✕", size = 18) } }
         )
     }
     if (sendDialog) {
@@ -922,7 +926,7 @@ private fun AddBookBox(onClick: () -> Unit) {
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("➕", fontSize = 18.sp)
+        AliveIcon("➕", size = 20)
         Spacer(Modifier.width(10.dp))
         Text("افزودن کتاب", fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         Text("‹", fontSize = 24.sp, color = MaterialTheme.colorScheme.outline)

@@ -71,7 +71,7 @@ fun SetupScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        TextButton(onClick = onBack) { Text("→ بازگشت") }
+        IconAction("→", "بازگشت", onBack, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
         Text("کتاب: $bookName", color = Color.Gray)
         Text(exam.title, style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(4.dp))
@@ -105,11 +105,6 @@ fun SetupScreen(
 
         Text("نوع آزمون", color = Color.Gray, fontSize = 13.sp)
         Spacer(Modifier.height(2.dp))
-        Text(
-            if (mode == SessionLogic.MODE_EXAM) "سوال‌ها را پشت‌سرهم پاسخ می‌دهید و آخر، پاسخ صحیح و نتیجهٔ خودتان را می‌بینید."
-            else "بعد از هر سوال، پاسخ صحیح را می‌بینید.",
-            color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp
-        )
         Spacer(Modifier.height(6.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(SessionLogic.MODE_PRACTICE to "📖 تمرین", SessionLogic.MODE_EXAM to "📝 امتحان تمرینی").forEach { (m, label) ->

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -117,7 +118,7 @@ private fun ColumnScope.HomeContent(
     Spacer(Modifier.height(10.dp))
 
     val clearIcon: (@Composable () -> Unit)? = if (hasQuery) {
-        { TextButton(onClick = { onQueryChange("") }) { Text("✕") } }
+        { IconAction("✕", "پاک کردن", { onQueryChange("") }, tone = IconTone.PLAIN, size = 36.dp, iconSize = 15) }
     } else {
         null
     }
@@ -134,7 +135,7 @@ private fun ColumnScope.HomeContent(
 
     if (hasQuery) {
         if (hits.isEmpty()) {
-            EmptyHint("🔎", "نتیجه‌ای نیست")
+            EmptyHint("🔎", "نتیجه‌ای پیدا نشد\nعبارت ساده‌تری بنویسید یا املای آن را بررسی کنید.")
             Spacer(Modifier.height(12.dp))
             OutlinedButton(
                 onClick = { onQueryChange("") },
@@ -146,7 +147,8 @@ private fun ColumnScope.HomeContent(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(hits) { hit ->
+                val hitKeys = uniqueKeys(hits.map { it.bookName + "\u001F" + it.exam.key })
+                itemsIndexed(hits, key = { i, _ -> hitKeys[i] }) { _, hit ->
                     val where = if (hit.exam.chapter.isBlank()) hit.bookName
                     else hit.bookName + " ‹ " + hit.exam.chapter
                     ItemCard(
@@ -155,7 +157,8 @@ private fun ColumnScope.HomeContent(
                         subtitle = where,
                         showSubtitle = true,
                         chips = examChips(hit.exam),
-                        onClick = { onOpenExam(hit.bookName, hit.exam) }
+                        onClick = { onOpenExam(hit.bookName, hit.exam) },
+                        modifier = Modifier.animateItem()
                     )
                 }
             }
@@ -172,11 +175,13 @@ private fun ColumnScope.HomeContent(
                 }
             }
             item { SectionLabel("آزمون‌های من", visibleBooks.size) }
-            items(visibleBooks) { book ->
+            val bookKeys = uniqueKeys(visibleBooks.map { it.name })
+            itemsIndexed(visibleBooks, key = { i, _ -> bookKeys[i] }) { _, book ->
                 ItemCard(
                     icon = "📚",
                     title = book.name,
-                    onClick = { onOpenBook(book.name) }
+                    onClick = { onOpenBook(book.name) },
+                    modifier = Modifier.animateItem()
                 )
             }
             item { Spacer(Modifier.height(8.dp)) }
@@ -214,7 +219,7 @@ private fun ResumeCard(session: SavedSession, exam: Exam, onResume: () -> Unit) 
 @Composable
 private fun EmptyHome(onGoImport: () -> Unit, onGoTeacher: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        EmptyHint("🎓", "آزمونی نیست")
+        EmptyHint("🎓", "هنوز آزمونی ندارید\nیک آزمون بسازید یا فایل آزمونی را که معلم فرستاده دریافت کنید.")
         Spacer(Modifier.height(12.dp))
         ActionCard("📥", "آزمون‌ساز", onClick = onGoImport, primary = true)
         Spacer(Modifier.height(8.dp))

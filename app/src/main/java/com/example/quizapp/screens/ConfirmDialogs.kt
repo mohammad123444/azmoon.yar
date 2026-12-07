@@ -25,7 +25,7 @@ fun ConfirmDeleteDialog(
             ) { Text("بله، حذف شود") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("انصراف") }
+            TextButton(onClick = onDismiss) { AliveIcon("✕", size = 18) }
         }
     )
 }

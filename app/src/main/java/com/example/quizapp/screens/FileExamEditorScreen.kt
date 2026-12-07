@@ -165,7 +165,7 @@ fun FileExamEditorScreen(
             onClick = { questionPicker.launch(mimeTypes) },
             enabled = !loading,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        ) { Text("📎 انتخاب PDF یا عکس سوال‌ها") }
+        ) { AliveIcon("📎", size = 22) }
         Spacer(Modifier.height(24.dp))
 
         // ---- پاسخ‌ها ----
@@ -197,7 +197,7 @@ fun FileExamEditorScreen(
                 onClick = { answerPicker.launch(mimeTypes) },
                 enabled = !loading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) { Text("📎 انتخاب PDF یا عکس پاسخ‌ها") }
+            ) { AliveIcon("📎", size = 22) }
         } else {
             OutlinedTextField(
                 value = answersText,
@@ -271,7 +271,7 @@ fun FileExamEditorScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
         ) {
-            Text("💾 ذخیره", fontSize = 18.sp)
+            AliveIcon("💾", size = 26)
         }
     }
 }
@@ -303,31 +303,25 @@ private fun FileList(files: MutableList<String>) {
         ) {
             Text(ExamFiles.label(name, i), modifier = Modifier.weight(1f), fontSize = 15.sp)
             if (ExamFiles.isPdf(name)) {
-                TextButton(onClick = {
+                IconAction("📤", "ارسال", {
                     scope.launch { shareExamFiles(context, listOf(name), "azmoon-pdf-${i + 1}", "ارسال PDF") }
-                }) { Text("📤") }
+                }, size = 34.dp, iconSize = 15)
             }
-            TextButton(
-                onClick = {
-                    if (i > 0) {
-                        val t = files[i]
-                        files[i] = files[i - 1]
-                        files[i - 1] = t
-                    }
-                },
-                enabled = i > 0
-            ) { Text("▲") }
-            TextButton(
-                onClick = {
-                    if (i < files.lastIndex) {
-                        val t = files[i]
-                        files[i] = files[i + 1]
-                        files[i + 1] = t
-                    }
-                },
-                enabled = i < files.lastIndex
-            ) { Text("▼") }
-            TextButton(onClick = { removeIndex = i }) { Text("✕", color = com.example.quizapp.ui.theme.Danger) }
+            IconAction("▲", "بالا", {
+                if (i > 0) {
+                    val t = files[i]
+                    files[i] = files[i - 1]
+                    files[i - 1] = t
+                }
+            }, enabled = i > 0, size = 34.dp, iconSize = 14)
+            IconAction("▼", "پایین", {
+                if (i < files.lastIndex) {
+                    val t = files[i]
+                    files[i] = files[i + 1]
+                    files[i + 1] = t
+                }
+            }, enabled = i < files.lastIndex, size = 34.dp, iconSize = 14)
+            IconAction("✕", "حذف", { removeIndex = i }, tone = IconTone.DANGER, size = 34.dp, iconSize = 14)
         }
     }
     removeIndex?.let { idx ->

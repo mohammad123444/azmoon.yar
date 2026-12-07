@@ -97,11 +97,6 @@ private fun ClassListPane(onBack: () -> Unit, onOpen: (String) -> Unit) {
             onBack = onBack,
             action = { HeaderActionButton("➕ کلاس") { addOpen = true } }
         )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "هر کلاس دفتر جدا دارد. سال، مدرسه، پایه و شعبه اختیاری‌اند؛ اگر لازم ندارید همان «دفتر نمرات من» را باز کنید.",
-            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 19.sp
-        )
         Spacer(Modifier.height(10.dp))
         years.forEach { y ->
             val inYear = classes.filter { it.year == y }
@@ -195,7 +190,6 @@ private fun ClassInfoDialog(
         title = { Text(if (initial == null) "کلاس تازه" else "ویرایش مشخصات کلاس") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text("همهٔ این موارد اختیاری است.", fontSize = 12.sp, color = Color.Gray)
                 OutlinedTextField(
                     value = year, onValueChange = { year = it.take(9) },
                     label = { Text("سال تحصیلی (مثل ۱۴۰۵)", fontSize = 12.sp) }, singleLine = true,
@@ -219,9 +213,9 @@ private fun ClassInfoDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(ExamSearchNormalize(year), school, grade, branch) }) { Text("ذخیره") }
+            TextButton(onClick = { onSave(ExamSearchNormalize(year), school, grade, branch) }) { AliveIcon("💾", size = 22) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+        dismissButton = { TextButton(onClick = onDismiss) { AliveIcon("✕", size = 18) } }
     )
 }
 

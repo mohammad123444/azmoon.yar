@@ -179,13 +179,6 @@ fun AnswerFinder(
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text("🧩 فایل پاسخ ندارد؟", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = GreenDark)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "PDF سوال‌ها را بفرستید، جای دیگری پاسخش را تهیه کنید و همین‌جا اضافه کنید.",
-                fontSize = 13.sp,
-                color = Color.DarkGray,
-                lineHeight = 19.sp
-            )
 
             Spacer(Modifier.height(10.dp))
             Button(
@@ -193,7 +186,7 @@ fun AnswerFinder(
                 enabled = busyText == null,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-            ) { Text("📤 ارسال PDF سوال‌ها", fontSize = 14.sp) }
+            ) { AliveIcon("📤", size = 22) }
 
             if (webCount > 0 || typedCount > 0) {
                 Spacer(Modifier.height(8.dp))
@@ -209,7 +202,7 @@ fun AnswerFinder(
                         color = GreenDark,
                         modifier = Modifier.weight(1f)
                     )
-                    TextButton(onClick = { onClear() }) { Text("حذف") }
+                    TextButton(onClick = { onClear() }) { AliveIcon("🗑", size = 20) }
                 }
             }
 
@@ -232,7 +225,7 @@ fun AnswerFinder(
             if (mode == 1) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "متن پاسخ‌ها را بنویسید یا بچسبانید. هر پاسخ با شمارهٔ سوال شروع شود (در خط جدید، یا فشرده مثل «۱-ب ۲-ج ۳-الف»):\n۱) ب\n۲) الف\n۳) x = ۴",
+                    "۱) ب   ۲) الف   ۳) x = ۴",
                     fontSize = 12.sp,
                     color = Color.Gray,
                     lineHeight = 18.sp
@@ -263,23 +256,17 @@ fun AnswerFinder(
                     enabled = busyText == null && answerText.isNotBlank(),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                ) { Text("✅ افزودن پاسخ‌ها") }
+                ) { AliveIcon("✅", size = 22) }
             }
 
             if (mode == 2) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "عکس (یک یا چند تا) یا فایل PDF پاسخ را انتخاب کنید.",
-                    fontSize = 12.sp,
-                    color = Color.Gray
-                )
                 Spacer(Modifier.height(6.dp))
                 Button(
                     onClick = { filePicker.launch(arrayOf("image/*", "application/pdf")) },
                     enabled = busyText == null,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                ) { Text("📁 انتخاب عکس یا PDF پاسخ") }
+                ) { AliveIcon("📁", size = 22) }
             }
 
             val busy = busyText

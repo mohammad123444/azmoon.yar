@@ -71,7 +71,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
     val subject = data.subjects.firstOrNull { it.id == subjectId }
     if (subject == null) {
         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            TextButton(onClick = onBack) { Text("→ بازگشت") }
+            IconAction("→", "بازگشت", onBack, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
             Text("این درس پیدا نشد.", color = Color.Gray)
         }
         return
@@ -117,7 +117,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
         Spacer(Modifier.height(10.dp))
 
         if (data.students.isEmpty()) {
-            EmptyHint("🧑‍🎓", "دانش‌آموزی نیست")
+            EmptyHint("🧑‍🎓", "دانش‌آموزی نیست\nدانش‌آموزان را در «دفتر نمرات» به کلاس اضافه کنید.")
         } else if (exams.isEmpty()) {
             EmptyHint("📝", "هنوز آزمونی ثبت نشده.\nبا «➕ آزمون» تاریخ آزمون را بنویسید و نمره‌ها را وارد کنید.")
         } else {
@@ -265,9 +265,9 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
                         updateSubject(subject.copy(exams = subject.exams.map { if (it.id == e.id) it.copy(scores = out) else it }))
                         bulkFor = null
                     }
-                }) { Text("ذخیره") }
+                }) { AliveIcon("💾", size = 22) }
             },
-            dismissButton = { TextButton(onClick = { bulkFor = null }) { Text("انصراف") } }
+            dismissButton = { TextButton(onClick = { bulkFor = null }) { AliveIcon("✕", size = 18) } }
         )
     }
 
@@ -306,9 +306,9 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
                         )
                         cell = null
                     }
-                }) { Text("ذخیره") }
+                }) { AliveIcon("💾", size = 22) }
             },
-            dismissButton = { TextButton(onClick = { cell = null }) { Text("انصراف") } }
+            dismissButton = { TextButton(onClick = { cell = null }) { AliveIcon("✕", size = 18) } }
         )
     }
 }
@@ -369,7 +369,7 @@ private fun ExamDetailPage(
                     StatRow("زیر ۱۰", "${faInt(scored.size - pass)} نفر")
                 }
                 Text(
-                    "همهٔ نمره‌ها روی مبنای ۲۰ حساب شده‌اند" + (if (exam.max != 20.0) " (آزمون از ${GradeFmt.score(exam.max)} بوده است)." else "."),
+                    if (exam.max != 20.0) "روی مبنای ۲۰ (آزمون از ${GradeFmt.score(exam.max)})" else "",
                     fontSize = 12.sp, color = Color.Gray, modifier = Modifier.padding(top = 6.dp)
                 )
             }
@@ -379,14 +379,14 @@ private fun ExamDetailPage(
             onClick = onRegister,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-        ) { Text("📝 ثبت نمرهٔ همهٔ دانش‌آموزان") }
+        ) { AliveIcon("📝", size = 22) }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
-            Text("✏️ ویرایش تاریخ، عنوان و سقف نمره")
+            AliveIcon("✏️", size = 20)
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onDelete, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
-            Text("🗑 حذف این آزمون", color = com.example.quizapp.ui.theme.Danger)
+            AliveIcon("🗑", size = 20)
         }
         if (scored.isNotEmpty()) {
             SectionLabel("نمرهٔ دانش‌آموزان", scored.size)
@@ -502,9 +502,9 @@ private fun ExamInfoDialog(
                 if (d == null) Toast.makeText(context, "تاریخ را مثل ۱۴۰۵/۰۹/۱۳ بنویسید", Toast.LENGTH_SHORT).show()
                 else if (m == null || m <= 0.0) Toast.makeText(context, "سقف نمره درست نیست", Toast.LENGTH_SHORT).show()
                 else onSave(d, title.trim(), m)
-            }) { Text("ذخیره") }
+            }) { AliveIcon("💾", size = 22) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+        dismissButton = { TextButton(onClick = onDismiss) { AliveIcon("✕", size = 18) } }
     )
 }
 

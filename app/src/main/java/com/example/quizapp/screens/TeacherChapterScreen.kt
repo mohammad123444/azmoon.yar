@@ -100,27 +100,22 @@ fun TeacherChapterScreen(
                     chips = examChips(exam),
                     onClick = { edit() },
                     trailing = {
-                        RowMenu(
-                            listOf(
-                                MenuAction("انتقال به بالا", "▲", enabled = pos > 0) {
-                                    onBooksChange(ExamStore.moveExam(books, bookName, exam.key, -1))
-                                },
-                                MenuAction("انتقال به پایین", "▼", enabled = pos < exams.lastIndex) {
-                                    onBooksChange(ExamStore.moveExam(books, bookName, exam.key, 1))
-                                },
-                                MenuAction("انتقال به فصل دیگر", "📁") { moveTarget = exam },
-                                MenuAction("خروجی چاپی (PDF)", "🖨", enabled = !exam.isFileExam) { printTarget = exam },
-                                MenuAction("حذف آزمون", "🗑", danger = true) { deleteTarget = exam }
+                        IconRow {
+                            CardIconActions(onEdit = { edit() }, onSend = { shareTarget = exam })
+                            RowMenu(
+                                listOf(
+                                    MenuAction("انتقال به بالا", "▲", enabled = pos > 0) {
+                                        onBooksChange(ExamStore.moveExam(books, bookName, exam.key, -1))
+                                    },
+                                    MenuAction("انتقال به پایین", "▼", enabled = pos < exams.lastIndex) {
+                                        onBooksChange(ExamStore.moveExam(books, bookName, exam.key, 1))
+                                    },
+                                    MenuAction("انتقال به فصل دیگر", "📁") { moveTarget = exam },
+                                    MenuAction("خروجی چاپی (PDF)", "🖨", enabled = !exam.isFileExam) { printTarget = exam },
+                                    MenuAction("حذف آزمون", "🗑", danger = true) { deleteTarget = exam }
+                                )
                             )
-                        )
-                    },
-                    footer = {
-                        CardPrimaryActions(
-                            onEdit = { edit() },
-                            onSend = { shareTarget = exam },
-                            extraLabel = null,
-                            onExtra = null
-                        )
+                        }
                     }
                 )
                 Spacer(Modifier.height(10.dp))
@@ -234,7 +229,7 @@ fun TeacherChapterScreen(
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { moveTarget = null }) { Text("انصراف") } }
+            dismissButton = { TextButton(onClick = { moveTarget = null }) { AliveIcon("✕", size = 18) } }
         )
     }
 }
@@ -284,6 +279,6 @@ private fun PrintExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit)
             }
         },
         confirmButton = {},
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss, enabled = !busy) { Text("بستن") } }
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss, enabled = !busy) { AliveIcon("✕", size = 18) } }
     )
 }

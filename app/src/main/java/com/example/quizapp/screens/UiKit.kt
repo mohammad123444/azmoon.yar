@@ -1,5 +1,6 @@
 package com.example.quizapp.screens
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import com.example.quizapp.ui.theme.GreenPrimary
 import androidx.compose.material3.OutlinedButton
@@ -97,16 +98,12 @@ fun PageHeader(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (crumbEdit != null) {
-                    TextButton(onClick = crumbEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                        Text("✏️ نام کتاب", fontSize = 12.sp)
-                    }
+                    IconAction("✏️", "ویرایش نام کتاب", crumbEdit, tone = IconTone.PLAIN, size = 34.dp, iconSize = 15)
                 }
             }
         }
         if (onEdit != null) {
-            TextButton(onClick = onEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                Text("✏️ ویرایش نام", fontSize = 13.sp)
-            }
+            IconAction("✏️", "ویرایش نام", onEdit, tone = IconTone.PLAIN, size = 36.dp, iconSize = 16)
         }
         if (trailing != null) {
             Spacer(Modifier.width(8.dp))
@@ -128,8 +125,8 @@ fun RenameDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true) },
-        confirmButton = { TextButton(onClick = { onSave(text.trim()) }) { Text("ذخیره") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+        confirmButton = { IconAction("💾", "ذخیره", { onSave(text.trim()) }, tone = IconTone.PRIMARY) },
+        dismissButton = { IconAction("✕", "انصراف", onDismiss) }
     )
 }
 
@@ -184,7 +181,7 @@ fun IconBadge(icon: String, size: Int = 44) {
             .clip(androidx.compose.material3.MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center
-    ) { Text(icon, fontSize = (size / 2).sp) }
+    ) { AliveIcon(icon, size = size / 2) }
 }
 
 /**
@@ -202,20 +199,21 @@ fun ItemCard(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     collapsible: Boolean = false,
-    footer: (@Composable ColumnScope.() -> Unit)? = null
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
+    modifier: Modifier = Modifier
 ) {
     // collapsible: توضیح (مثل تعداد آزمون) و نوار دکمه‌ها (▲ ▼ ویرایش حذف) پشت یک فلش تاشو هستند
     var expanded by remember { mutableStateOf(false) }
     val shape = MaterialTheme.shapes.medium
     val clickMod = if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier
     Card(
-        modifier = Modifier.fillMaxWidth().then(clickMod),
+        modifier = modifier.fillMaxWidth().then(clickMod),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(modifier = Modifier.animateContentSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (leading != null) {
                     leading()
@@ -235,20 +233,7 @@ fun ItemCard(
                 }
                 if (trailing != null) trailing()
                 else if (collapsible) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable { expanded = !expanded },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            if (expanded) "⌃" else "⌄",
-                            fontSize = 20.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    IconAction(if (expanded) "⌃" else "⌄", if (expanded) "بستن" else "باز کردن", { expanded = !expanded }, size = 36.dp, iconSize = 20)
                 } else if (onClick != null) Text("‹", fontSize = 26.sp, color = MaterialTheme.colorScheme.outline)
             }
             if (footer != null && (!collapsible || expanded)) footer()
@@ -271,7 +256,7 @@ fun ActionCard(icon: String, title: String, desc: String = "", onClick: () -> Un
         border = if (primary) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(icon, fontSize = 26.sp)
+            AliveIcon(icon, size = 26)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -333,11 +318,7 @@ fun CompactAddBox(
 /** فقط دکمهٔ کوچکِ «افزودن …» (برای قرار گرفتن کنار عنوان) */
 @Composable
 fun CompactAddButton(buttonLabel: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = Modifier.heightIn(min = 40.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
-    ) { Text(buttonLabel, fontSize = 14.sp) }
+    IconAction("➕", buttonLabel.removePrefix("➕").trim(), onClick, tone = IconTone.PRIMARY, size = 42.dp, iconSize = 18)
 }
 
 /** کادر نام + «ثبت» */
@@ -363,19 +344,12 @@ fun CompactAddForm(fieldLabel: String, onSubmit: (String) -> Boolean, onClose: (
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
-                Button(
-                    onClick = {
-                        if (onSubmit(text.trim())) { text = ""; onClose() }
-                    },
-                    enabled = text.isNotBlank(),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                ) { Text("ثبت", fontSize = 14.sp) }
-                TextButton(
-                    onClick = { text = ""; onClose() },
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                ) { Text("✕", fontSize = 16.sp) }
+                IconAction(
+                    "✔️", "ثبت",
+                    { if (onSubmit(text.trim())) { text = ""; onClose() } },
+                    tone = IconTone.PRIMARY, enabled = text.isNotBlank(), size = 44.dp
+                )
+                IconAction("✕", "بستن", { text = ""; onClose() }, tone = IconTone.PLAIN, size = 40.dp, iconSize = 16)
             }
         }
     }

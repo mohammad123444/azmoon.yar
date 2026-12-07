@@ -32,7 +32,7 @@ fun StudentBookScreen(book: Book, onOpenChapter: (String) -> Unit, onBack: () ->
         Spacer(Modifier.height(2.dp))
 
         if (chapters.isEmpty() && unsorted.isEmpty()) {
-            Text("این کتاب هنوز آزمون یا مرور درسی ندارد.", color = MaterialTheme.colorScheme.outline)
+            Text("—", color = MaterialTheme.colorScheme.outline)
         }
         if (chapters.isNotEmpty()) SectionLabel("فصل‌ها", chapters.size)
         chapters.forEach { chapter ->

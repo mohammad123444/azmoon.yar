@@ -107,6 +107,8 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val tick = rememberTick()
+    val strongTick = rememberStrongTick()
 
     val chosen: List<Int> = remember(chosenText) {
         val l = chosenText.split(",").map { it.toIntOrNull() ?: -1 }
@@ -158,6 +160,8 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                 val cs = MaterialTheme.colorScheme
                 val remain = if (limitSec > 0) (limitSec - (nowMs - startedAt) / 1000).coerceAtLeast(0) else -1L
                 val lowTime = remain in 0..59
+                // هشدار لرزشی وقتی به یک دقیقهٔ آخر می‌رسد
+                LaunchedEffect(lowTime) { if (lowTime) strongTick() }
                 val errTone = Tones.error()
                 // ---- نوار بالا: عنوان، پیشرفت، زمان و شمارهٔ سوال‌ها ----
                 Surface(color = cs.surface, shadowElevation = 3.dp) {
@@ -174,14 +178,16 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                                 )
                             }
                             if (remain >= 0) {
+                                val ps = pulseScale(lowTime)
                                 Surface(
+                                    modifier = Modifier.graphicsLayer { scaleX = ps; scaleY = ps },
                                     shape = RoundedCornerShape(50),
-                                    color = if (lowTime) errTone.container else cs.primaryContainer
+                                    color = animSel(lowTime, errTone.container, cs.primaryContainer)
                                 ) {
                                     Text(
                                         "⏱ " + ResultLogic.durationText(remain.toInt()),
                                         fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                                        color = if (lowTime) errTone.content else cs.onPrimaryContainer,
+                                        color = animSel(lowTime, errTone.content, cs.onPrimaryContainer),
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                                     )
                                 }
@@ -195,7 +201,7 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(if (n > 0) (answered.toFloat() / n).coerceIn(0f, 1f) else 0f)
+                                    .fillMaxWidth(animatedFraction(if (n > 0) answered.toFloat() / n else 0f))
                                     .fillMaxHeight()
                                     .clip(RoundedCornerShape(50))
                                     .background(cs.primary)
@@ -210,14 +216,14 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                             itemsIndexed(exam.questions) { qi, q ->
                                 val done = if (q.isTest) chosen[qi] >= 0 else texts[qi].isNotBlank()
                                 Box(
-                                    modifier = Modifier.size(34.dp).clip(CircleShape)
-                                        .background(if (done) cs.primary else cs.surfaceVariant)
+                                    modifier = Modifier.size(34.dp).popOnSelect(done).clip(CircleShape)
+                                        .background(animSel(done, cs.primary, cs.surfaceVariant))
                                         .clickable { scope.launch { listState.animateScrollToItem(qi) } },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         faNum(qi + 1), fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                                        color = if (done) cs.onPrimary else cs.onSurfaceVariant
+                                        color = animSel(done, cs.onPrimary, cs.onSurfaceVariant)
                                     )
                                 }
                             }
@@ -237,7 +243,7 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(20.dp),
                             colors = CardDefaults.cardColors(containerColor = cs.surface),
-                            border = BorderStroke(1.dp, if (done) cs.primary.copy(alpha = 0.55f) else cs.outlineVariant),
+                            border = BorderStroke(1.dp, animSel(done, cs.primary.copy(alpha = 0.55f), cs.outlineVariant)),
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
@@ -281,10 +287,11 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                                     val sel = chosen[qi] == oi
                                     val shape = RoundedCornerShape(14.dp)
                                     Row(
-                                        modifier = Modifier.fillMaxWidth().clip(shape)
-                                            .background(if (sel) cs.primaryContainer else Color.Transparent)
-                                            .border(if (sel) 2.dp else 1.dp, if (sel) cs.primary else cs.outlineVariant, shape)
+                                        modifier = Modifier.fillMaxWidth().popOnSelect(sel).clip(shape)
+                                            .background(animSel(sel, cs.primaryContainer, Color.Transparent))
+                                            .border(if (sel) 2.dp else 1.dp, animSel(sel, cs.primary, cs.outlineVariant), shape)
                                             .clickable {
+                                                tick()
                                                 val l = chosen.toMutableList()
                                                 l[qi] = if (sel) -1 else oi // زدن دوباره، انتخاب را برمی‌دارد
                                                 chosenText = l.joinToString(",")
@@ -294,19 +301,19 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                                     ) {
                                         Box(
                                             modifier = Modifier.size(30.dp).clip(CircleShape)
-                                                .background(if (sel) cs.primary else cs.surfaceVariant),
+                                                .background(animSel(sel, cs.primary, cs.surfaceVariant)),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
                                                 if (sel) "✓" else faNum(oi + 1), fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                                                color = if (sel) cs.onPrimary else cs.onSurfaceVariant
+                                                color = animSel(sel, cs.onPrimary, cs.onSurfaceVariant)
                                             )
                                         }
                                         Spacer(Modifier.width(12.dp))
                                         Text(
                                             opt, fontSize = 15.sp, lineHeight = 23.sp,
                                             fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (sel) cs.onPrimaryContainer else cs.onSurface,
+                                            color = animSel(sel, cs.onPrimaryContainer, cs.onSurface),
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
@@ -320,7 +327,7 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                 Surface(color = cs.surface, shadowElevation = 8.dp) {
                     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
                         Button(
-                            onClick = { if (answered < n) confirmFinish = true else finish() },
+                            onClick = { strongTick(); if (answered < n) confirmFinish = true else finish() },
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
@@ -378,15 +385,11 @@ private fun IntroPart(
     var typeManually by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf("") }
     val useRoster = shared.roster.isNotEmpty() && !typeManually
+    val tick = rememberTick()
     Column(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp)) {
             // ---- سربرگ آزمون ----
-            Box(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                    .background(Brush.verticalGradient(listOf(GreenDark, GreenPrimary)))
-                    .padding(horizontal = 20.dp, vertical = 22.dp)
-            ) {
-                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            HeroCard(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
                         modifier = Modifier.size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)),
                         contentAlignment = Alignment.Center
@@ -414,7 +417,6 @@ private fun IntroPart(
                             fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f)
                         )
                     }
-                }
             }
             Spacer(Modifier.height(12.dp))
             // ---- توضیح ----
@@ -426,8 +428,7 @@ private fun IntroPart(
                 Text("🔒", fontSize = 18.sp)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "پاسخ‌های درست در این آزمون نمایش داده نمی‌شوند. در پایان، پاسخ‌هایتان را برای معلم می‌فرستید و او نتیجه را می‌بیند." +
-                        (if (exam.timeLimitMin > 0) " زمان آزمون با زدن «شروع آزمون» شروع می‌شود." else ""),
+                    "پاسخ‌های درست نمایش داده نمی‌شود.",
                     fontSize = 13.sp, lineHeight = 21.sp, color = info.content, modifier = Modifier.weight(1f)
                 )
             }
@@ -449,8 +450,6 @@ private fun IntroPart(
                     }
                     Spacer(Modifier.height(10.dp))
                 } else {
-                    Text("نام خود را از فهرست زیر انتخاب کنید", fontSize = 13.sp, color = cs.onSurfaceVariant)
-                    Spacer(Modifier.height(8.dp))
                 }
                 OutlinedTextField(
                     value = filter,
@@ -475,20 +474,21 @@ private fun IntroPart(
                             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(20.dp)
                         )
                     } else {
+                        val shownKeys = remember(shown) { uniqueKeys(shown) }
                         LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)) {
-                            itemsIndexed(shown) { idx, n ->
+                            itemsIndexed(shown, key = { idx, _ -> shownKeys[idx] }) { idx, n ->
                                 val sel = n == name
                                 Row(
-                                    modifier = Modifier.fillMaxWidth()
-                                        .background(if (sel) cs.primaryContainer else Color.Transparent)
-                                        .clickable { onName(n) }
+                                    modifier = Modifier.fillMaxWidth().animateItem()
+                                        .background(animSel(sel, cs.primaryContainer, Color.Transparent))
+                                        .clickable { tick(); onName(n) }
                                         .padding(horizontal = 14.dp, vertical = 13.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Box(
                                         modifier = Modifier.size(22.dp).clip(CircleShape)
-                                            .border(2.dp, if (sel) cs.primary else cs.outline, CircleShape)
-                                            .background(if (sel) cs.primary else Color.Transparent),
+                                            .border(2.dp, animSel(sel, cs.primary, cs.outline), CircleShape)
+                                            .background(animSel(sel, cs.primary, Color.Transparent)),
                                         contentAlignment = Alignment.Center
                                     ) { if (sel) Text("✓", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.onPrimary) }
                                     Spacer(Modifier.width(12.dp))
@@ -533,24 +533,14 @@ private fun IntroPart(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
                 ) { Text(if (name.isBlank()) "ابتدا نام خود را انتخاب کنید" else "شروع آزمون", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
-                TextButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) { Text("بستن", color = cs.onSurfaceVariant) }
+                IconAction("✕", "بستن", onExit, tone = IconTone.PLAIN, size = 44.dp, iconSize = 18)
             }
         }
     }
 }
 
 @Composable
-private fun StatBox(value: String, label: String, modifier: Modifier = Modifier) {
-    val cs = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier.clip(RoundedCornerShape(16.dp)).background(cs.surfaceVariant).padding(vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
-        Spacer(Modifier.height(2.dp))
-        Text(label, fontSize = 12.sp, color = cs.onSurfaceVariant)
-    }
-}
+private fun StatBox(value: String, label: String, modifier: Modifier = Modifier) = StatTile(value, label, modifier)
 
 @Composable
 private fun DonePart(
@@ -588,41 +578,53 @@ private fun DonePart(
         studentId = shared.roster.indexOf(name).takeIf { it >= 0 }?.let { shared.rosterIds.getOrNull(it) }.orEmpty()
     )
     val unanswered = n - answered
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            modifier = Modifier.size(84.dp).clip(CircleShape).background(cs.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) { Text("✓", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = cs.primary) }
+        PopIn {
+            Box(
+                modifier = Modifier.size(84.dp).clip(CircleShape).background(cs.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) { Text("✓", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = cs.primary) }
+        }
         Spacer(Modifier.height(16.dp))
         Text("آزمون تمام شد", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
         Spacer(Modifier.height(4.dp))
         Text(name, fontSize = 15.sp, color = cs.onSurfaceVariant)
         Spacer(Modifier.height(22.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatBox(faNum(answered), "پاسخ داده", Modifier.weight(1f))
-            StatBox(faNum(unanswered), "بی‌پاسخ", Modifier.weight(1f))
-            StatBox(faNum2(ResultLogic.durationText(result.durationSec)), "زمان", Modifier.weight(1f))
+        StaggerIn(1) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatBox(faNum(animatedCount(answered)), "پاسخ داده", Modifier.weight(1f))
+                StatBox(faNum(animatedCount(unanswered)), "بی‌پاسخ", Modifier.weight(1f))
+                StatBox(faNum2(ResultLogic.durationText(result.durationSec)), "زمان", Modifier.weight(1f))
+            }
         }
         Spacer(Modifier.height(18.dp))
         val tone = if (unanswered > 0) Tones.warn() else Tones.success()
-        Text(
-            if (unanswered > 0) "${faNum(unanswered)} سوال را بی‌پاسخ گذاشتید. بعد از ارسال، معلم همین پاسخ‌ها را می‌بیند."
-            else "همهٔ سوال‌ها پاسخ داده شد. حالا پاسخ‌هایتان را برای معلم بفرستید تا نتیجه را ببیند.",
-            fontSize = 14.sp, lineHeight = 22.sp, textAlign = TextAlign.Center, color = tone.content,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tone.container).padding(14.dp)
-        )
+        StaggerIn(2) {
+            Text(
+                if (unanswered > 0) "${faNum(unanswered)} سوال بی‌پاسخ" else "همه پاسخ داده شد ✓",
+                fontSize = 14.sp, lineHeight = 22.sp, textAlign = TextAlign.Center, color = tone.content,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tone.container).padding(14.dp)
+            )
+        }
         Spacer(Modifier.height(22.dp))
-        Button(
-            onClick = { shareTextMessage(context, ResultCodec.toSealedShareText(result, answered), "ارسال پاسخ‌ها به معلم") },
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-        ) { Text("📤 ارسال برای معلم", fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        StaggerIn(3) {
+            Button(
+                onClick = { shareTextMessage(context, ResultCodec.toSealedShareText(result, answered), "ارسال پاسخ‌ها به معلم") },
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+            ) { AliveIcon("📤", size = 26) }
+        }
         Spacer(Modifier.height(6.dp))
-        TextButton(onClick = onExit) { Text("بستن", color = cs.onSurfaceVariant) }
+        IconAction("✕", "بستن", onExit, tone = IconTone.PLAIN, size = 44.dp, iconSize = 18)
+    }
+    val strong = rememberStrongTick()
+    LaunchedEffect(Unit) { strong() }
+    FinishBurst(Modifier.fillMaxSize())
     }
 }

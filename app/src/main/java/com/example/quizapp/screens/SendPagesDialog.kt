@@ -230,7 +230,7 @@ fun SendPagesDialog(
                         .padding(horizontal = 20.dp, vertical = 16.dp)
                 ) {
                     Column {
-                        Text("📤 ارسال صفحه‌ها", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        AliveIcon("📤", size = 26)
                         if (baseName.isNotBlank()) {
                             Spacer(Modifier.height(2.dp))
                             Text(
@@ -330,18 +330,6 @@ fun SendPagesDialog(
                                         )
                                     }
                                 }
-                                if (sampleFiles.isNotEmpty()) {
-                                    Text(
-                                        if (samplesOn) "نمونه معلم برای این کتاب ذخیره است؛ در انتهای همین فایل می‌آید و قانونش خودکار به پیام اضافه می‌شود."
-                                        else "نمونه معلم فقط وقتی همراه می‌شود که سوال (تستی یا تشریحی) انتخاب کرده باشید.",
-                                        color = Color.Gray, fontSize = 11.sp, lineHeight = 16.sp
-                                    )
-                                }
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    "برای شبیه‌سازی آزمون با آزمون معلم: نمونه سوال معلم را پیوست کنید؛ هر چه انتخاب کنید، همین‌ها از متن همین صفحه‌ها ساخته می‌شود.",
-                                    color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp
-                                )
 
                                 Spacer(Modifier.height(12.dp))
                                 SendLabel("سوال‌ها")
@@ -438,11 +426,6 @@ fun SendPagesDialog(
                                             targetChapter = it
                                         }
                                     }
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(
-                                        "بعد از گرفتن جواب و برگشتن به برنامه، با یک لمس به ساخت آزمونِ همین فصل می‌روید.",
-                                        color = Color.Gray, fontSize = 11.sp, lineHeight = 16.sp
-                                    )
                                 }
                             }
 
@@ -478,12 +461,6 @@ fun SendPagesDialog(
                                             lineHeight = 18.sp
                                         )
                                     }
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        "این متن همراه فایل فرستاده و هم‌زمان کپی می‌شود؛ اگر برنامهٔ مقصد آن را نیاورد، در کادر پیام Paste کنید.\n" +
-                                            "بعد از آمدن جواب، آن را کپی کنید و در «مدیریت ← آزمون ← افزودن آزمون» دکمهٔ «📥 چسباندن جواب هوش مصنوعی» را بزنید.",
-                                        color = Color.Gray, fontSize = 11.sp, lineHeight = 17.sp
-                                    )
                                 }
                             } else {
                                 Text(
@@ -505,7 +482,7 @@ fun SendPagesDialog(
                         onClick = { if (!busy) onDismiss() },
                         modifier = Modifier.weight(1f).height(46.dp),
                         shape = androidx.compose.material3.MaterialTheme.shapes.medium
-                    ) { Text("بستن") }
+                    ) { AliveIcon("✕", size = 18) }
                     Button(
                         onClick = { send() },
                         enabled = ready && !busy,

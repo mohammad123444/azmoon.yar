@@ -52,6 +52,7 @@ import com.example.quizapp.ui.theme.GreenPrimary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.Alignment
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -435,10 +436,7 @@ fun ShareExamDialog(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier.size(44.dp).clip(CircleShape).clickable(enabled = !busy) { onDismiss() },
-                            contentAlignment = Alignment.Center
-                        ) { Text("✕", fontSize = 18.sp, color = cs.onSurfaceVariant) }
+                        IconAction("✕", "بستن", { onDismiss() }, tone = IconTone.PLAIN, enabled = !busy, size = 44.dp, iconSize = 18)
                         Spacer(Modifier.width(4.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("ارسال آزمون", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
@@ -507,10 +505,6 @@ fun ShareExamDialog(
                                             shape = RoundedCornerShape(14.dp),
                                             modifier = Modifier.fillMaxWidth()
                                         )
-                                        Text(
-                                            "آزمونِ ترکیبی وارد کتاب نمی‌شود؛ فقط همین ارسال ثبت می‌شود و نتیجه‌هایش را در «معلم ← 📥 نتیجه‌های رسیده» می‌بینید.",
-                                            fontSize = 12.sp, color = cs.onSurfaceVariant, lineHeight = 18.sp
-                                        )
                                     }
                                 }
                             }
@@ -530,12 +524,6 @@ fun ShareExamDialog(
                                     modifier = Modifier.weight(1f), onClick = { withAnswers = false }
                                 )
                             }
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                if (sealed) "دانش‌آموز فایل را با آزمون‌یار باز می‌کند و یک صفحهٔ جدا می‌بیند: نام را انتخاب می‌کند، پاسخ می‌دهد و در پایان فقط «ارسال» را می‌زند. پاسخ‌ها در «معلم ← 📥 نتیجه‌های رسیده» برای شما باز می‌شود؛ نمرهٔ تستی خودکار است و نمرهٔ تشریحی را شما می‌دهید."
-                                else "دانش‌آموز آزمون را در برنامه ذخیره می‌کند و با «تمرین» یا «امتحان تمرینی» (پاسخ در پایان) کار می‌کند.",
-                                fontSize = 12.sp, color = cs.onSurfaceVariant, lineHeight = 19.sp
-                            )
                         }
                     }
 
@@ -588,7 +576,7 @@ fun ShareExamDialog(
                                             Text("↺ تصادفی")
                                         }
                                     } else {
-                                        TextButton(onClick = { pickSeed = System.nanoTime() }) { Text("🎲 انتخاب دوباره") }
+                                        IconAction("🎲", "انتخاب دوباره", { pickSeed = System.nanoTime() }, size = 38.dp, iconSize = 17)
                                     }
                                 }
                                 if (manualOpen && manualNow != null) {
@@ -729,7 +717,7 @@ fun ShareExamDialog(
                             } else {
                                 val warn = Tones.warn()
                                 Text(
-                                    "این کلاس هنوز دانش‌آموزی ندارد؛ در «دفتر نمرات» اضافه کنید یا کلاس دیگری را انتخاب کنید. تا آن موقع دانش‌آموز نامش را تایپ می‌کند.",
+                                    "این کلاس دانش‌آموزی ندارد.",
                                     fontSize = 12.sp, lineHeight = 18.sp, color = warn.content,
                                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(warn.container).padding(12.dp)
                                 )
@@ -737,12 +725,6 @@ fun ShareExamDialog(
                         }
                     }
 
-                    // ---- توضیح روش ارسال ----
-                    val info = Tones.info()
-                    Text(
-                        sendNote, fontSize = 12.sp, lineHeight = 19.sp, color = info.content,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(info.container).padding(14.dp)
-                    )
                     if (work.isFileExam) {
                         androidx.compose.material3.OutlinedButton(
                             enabled = !busy,
@@ -784,14 +766,14 @@ fun ShareExamDialog(
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                            ) { Text(if (busy) "صبر کنید..." else "📤 ارسال لینک", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                            ) { if (busy) Text("⏳", fontSize = 20.sp) else AliveIcon("📤", size = 22) }
                             Spacer(Modifier.height(8.dp))
                             androidx.compose.material3.OutlinedButton(
                                 enabled = canSend,
                                 onClick = doSendFile,
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            ) { Text("📎 ارسال به‌صورت فایل") }
+                            ) { AliveIcon("📎", size = 20) }
                         } else {
                             Button(
                                 enabled = canSend,
@@ -799,11 +781,9 @@ fun ShareExamDialog(
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                            ) { Text("📤 ارسال", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                            ) { AliveIcon("📤", size = 22) }
                         }
-                        TextButton(enabled = !busy, onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                            Text("بستن", color = cs.onSurfaceVariant)
-                        }
+
                     }
                 }
             }
@@ -833,7 +813,7 @@ fun ShareExamDialog(
                     Text("نمرهٔ این سوال را در کادر «نمره» کنار همین سوال وارد کنید.", fontSize = 12.sp, color = Color.Gray)
                 }
             },
-            confirmButton = { TextButton(onClick = { detailQuestionIndex = null }) { Text("بستن") } }
+            confirmButton = { TextButton(onClick = { detailQuestionIndex = null }) { AliveIcon("✕", size = 18) } }
         )
     }
 }
@@ -842,91 +822,22 @@ fun ShareExamDialog(
 // اجزای ظاهری پنجرهٔ ارسال آزمون
 // ---------------------------------------------------------------------------
 
-/** یک بخش (کارت) در پنجرهٔ ارسال: نشان، عنوان، توضیح کوتاه و محتوا */
+/** یک بخش (کارت) در پنجرهٔ ارسال: نشان، عنوان، توضیح کوتاه و محتوا (از سیستم طراحی مشترک) */
 @Composable
 private fun SendSection(icon: String, title: String, subtitle: String = "", content: @Composable () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(20.dp), color = cs.surface,
-        border = BorderStroke(1.dp, cs.outlineVariant)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(icon, 36)
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
-                    if (subtitle.isNotBlank()) {
-                        Text(subtitle, fontSize = 12.sp, color = cs.onSurfaceVariant, lineHeight = 18.sp)
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            content()
-        }
-    }
+    SectionCard(title = title, subtitle = subtitle, icon = icon) { content() }
 }
 
 /** گزینهٔ تکی (دایره‌ای) */
 @Composable
 private fun ChoiceRow(selected: Boolean, title: String, desc: String = "", onClick: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(14.dp)
-    Row(
-        modifier = Modifier.fillMaxWidth().clip(shape)
-            .background(if (selected) cs.primaryContainer else Color.Transparent)
-            .border(if (selected) 2.dp else 1.dp, if (selected) cs.primary else cs.outlineVariant, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier.size(22.dp).clip(CircleShape)
-                .border(2.dp, if (selected) cs.primary else cs.outline, CircleShape)
-                .background(if (selected) cs.primary else Color.Transparent),
-            contentAlignment = Alignment.Center
-        ) { if (selected) Text("✓", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.onPrimary) }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                title, fontSize = 14.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) cs.onPrimaryContainer else cs.onSurface
-            )
-            if (desc.isNotBlank()) Text(desc, fontSize = 12.sp, color = cs.onSurfaceVariant, lineHeight = 17.sp)
-        }
-    }
+    SelectRow(selected = selected, title = title, desc = desc, onClick = onClick)
 }
 
 /** گزینهٔ چندتایی (مربعی) */
 @Composable
 private fun CheckRow(checked: Boolean, title: String, desc: String = "", onChange: (Boolean) -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(14.dp)
-    Row(
-        modifier = Modifier.fillMaxWidth().clip(shape)
-            .background(if (checked) cs.primaryContainer else Color.Transparent)
-            .border(if (checked) 2.dp else 1.dp, if (checked) cs.primary else cs.outlineVariant, shape)
-            .clickable { onChange(!checked) }
-            .padding(horizontal = 12.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp))
-                .border(2.dp, if (checked) cs.primary else cs.outline, RoundedCornerShape(6.dp))
-                .background(if (checked) cs.primary else Color.Transparent),
-            contentAlignment = Alignment.Center
-        ) { if (checked) Text("✓", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.onPrimary) }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                title, fontSize = 13.sp, lineHeight = 20.sp, maxLines = 3,
-                fontWeight = if (checked) FontWeight.Bold else FontWeight.Normal,
-                color = if (checked) cs.onPrimaryContainer else cs.onSurface
-            )
-            if (desc.isNotBlank()) Text(desc, fontSize = 12.sp, color = cs.onSurfaceVariant, lineHeight = 17.sp)
-        }
-    }
+    SelectRow(selected = checked, title = title, desc = desc, multi = true, onClick = { onChange(!checked) })
 }
 
 /** کارت بزرگِ انتخاب نوع ارسال (با پاسخ / بدون پاسخ) */
@@ -934,24 +845,20 @@ private fun CheckRow(checked: Boolean, title: String, desc: String = "", onChang
 private fun ModeCard(selected: Boolean, icon: String, title: String, desc: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
+    val tick = rememberTick()
     Column(
-        modifier = modifier.clip(shape)
-            .background(if (selected) cs.primaryContainer else Color.Transparent)
-            .border(if (selected) 2.dp else 1.dp, if (selected) cs.primary else cs.outlineVariant, shape)
-            .clickable(onClick = onClick)
+        modifier = modifier.popOnSelect(selected).clip(shape)
+            .background(animSel(selected, cs.primaryContainer, Color.Transparent))
+            .border(if (selected) 2.dp else 1.dp, animSel(selected, cs.primary, cs.outlineVariant), shape)
+            .clickable { tick(); onClick() }
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(icon, fontSize = 26.sp)
+        AliveIcon(icon, size = 26)
         Spacer(Modifier.height(4.dp))
         Text(
             title, fontSize = 15.sp, fontWeight = FontWeight.Bold,
             color = if (selected) cs.onPrimaryContainer else cs.onSurface
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            desc, fontSize = 11.sp, lineHeight = 16.sp,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = cs.onSurfaceVariant
         )
     }
 }

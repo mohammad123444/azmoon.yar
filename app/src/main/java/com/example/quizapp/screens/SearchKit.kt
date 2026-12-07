@@ -298,18 +298,19 @@ fun SmartSearchBox(
 /** گزینهٔ کوچک و گرد (مرتب‌سازی، فیلتر، سابقه) */
 @Composable
 fun ChoicePill(text: String, selected: Boolean, onClick: () -> Unit) {
+    val tick = rememberTick()
     Box(
         modifier = Modifier
             .clip(androidx.compose.material3.MaterialTheme.shapes.medium)
-            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick)
+            .background(animSel(selected, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.surfaceVariant))
+            .clickable { tick(); onClick() }
             .padding(horizontal = 12.dp, vertical = 7.dp)
     ) {
         Text(
             text,
             fontSize = 13.sp,
             maxLines = 1,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+            color = animSel(selected, MaterialTheme.colorScheme.onPrimary, MaterialTheme.colorScheme.onSurfaceVariant)
         )
     }
 }
@@ -488,7 +489,7 @@ fun PdfPreviewPanel(
         when {
             failed -> {
                 Text(
-                    "پیش‌نمایش این فایل باز نشد (ممکن است فایل رمزدار باشد یا سرور اجازه ندهد). می‌توانید فایل را کامل دانلود کنید.",
+                    "پیش‌نمایش باز نشد؛ فایل را کامل دانلود کنید.",
                     color = MaterialTheme.colorScheme.error,
                     fontSize = 14.sp,
                     lineHeight = 21.sp
@@ -509,9 +510,9 @@ fun PdfPreviewPanel(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = { if (page > 1) page -= 1 }, enabled = page > 1) { Text("▶ قبلی") }
+                    IconAction("▶", "قبلی", { if (page > 1) page -= 1 }, enabled = page > 1, size = 40.dp, iconSize = 16)
                     Text("صفحهٔ ${fmtFaNum(page.toLong())} از ${fmtFaNum(shown.toLong())}", fontSize = 14.sp)
-                    TextButton(onClick = { if (page < shown) page += 1 }, enabled = page < shown) { Text("بعدی ◀") }
+                    IconAction("◀", "بعدی", { if (page < shown) page += 1 }, enabled = page < shown, size = 40.dp, iconSize = 16)
                 }
                 val b = bmp
                 if (b != null) {
@@ -529,7 +530,7 @@ fun PdfPreviewPanel(
                 if (total > shown) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "فقط ${fmtFaNum(shown.toLong())} صفحهٔ اول از ${fmtFaNum(total.toLong())} صفحه نمایش داده شد. برای دیدن و استفاده از همهٔ صفحه‌ها، فایل را کامل دانلود کنید.",
+                        "${fmtFaNum(shown.toLong())} از ${fmtFaNum(total.toLong())} صفحه",
                         color = Color.Gray,
                         fontSize = 13.sp,
                         lineHeight = 19.sp

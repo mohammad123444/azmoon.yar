@@ -118,19 +118,9 @@ fun ResultsListScreen(
         modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)
     ) {
         ManageHeader(title = "نتیجه‌های رسیده", crumb = "معلم", onBack = onBack)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "هر نتیجه را باز کنید، نمره بدهید، دانش‌آموز را مشخص کنید و تأیید کنید.",
-            fontSize = 13.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
         Spacer(Modifier.height(10.dp))
 
         FoldCard(icon = "➕", title = "افزودن نتیجه", startOpen = all.isEmpty()) {
-            Text(
-                "لینک یا پیامی که دانش‌آموز فرستاده را کپی کنید و اینجا بچسبانید. (خودِ لینک را هم می‌توانید مستقیم باز کنید.)",
-                fontSize = 13.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -140,7 +130,7 @@ fun ResultsListScreen(
                     else pasteText = pasted
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) { Text("📋 چسباندن از کلیپ‌بورد") }
+            ) { AliveIcon("📋", size = 22) }
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = pasteText,
@@ -173,7 +163,7 @@ fun ResultsListScreen(
                 enabled = pasteText.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-            ) { Text("افزودن و بررسی", fontSize = 16.sp) }
+            ) { AliveIcon("➕", size = 24) }
         }
 
         if (canFetch) {
@@ -223,7 +213,7 @@ fun ResultsListScreen(
         }
 
         if (all.isEmpty()) {
-            EmptyHint("📥", "هنوز نتیجه‌ای نرسیده است.")
+            EmptyHint("📥", "هنوز نتیجه‌ای نرسیده است\nوقتی دانش‌آموز پاسخ‌هایش را برایتان بفرستد، اینجا می‌آید و می‌توانید تصحیح و ثبت کنید.")
             return@Column
         }
 
@@ -261,7 +251,9 @@ fun ResultsListScreen(
             if (g.info.isNotBlank()) {
                 Text(g.info, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
             }
-            items.forEach { s ->
+            items.forEachIndexed { rowIndex, s ->
+              StaggerIn(rowIndex) {
+                Column {
                 val ev = ResultLogic.evaluate(s.result, g.source.exam, s.qScores)
                 val score = s.scoreOverride ?: ev.score20
                 val st = statuses[s.result.id] ?: InboxLogic.Status.PENDING
@@ -290,12 +282,14 @@ fun ResultsListScreen(
                     onClick = { onOpen(s.result.id) }
                 )
                 Spacer(Modifier.height(8.dp))
+                }
+              }
             }
         }
         if (!shownAny) {
             EmptyHint(
                 if (filter == 0 && q.isEmpty()) "✅" else "🔎",
-                if (filter == 0 && q.isEmpty()) "همهٔ نتیجه‌ها تأیید و ثبت شده‌اند." else "نتیجه‌ای پیدا نشد."
+                if (filter == 0 && q.isEmpty()) "همهٔ نتیجه‌ها تأیید و ثبت شده‌اند\nکار تازه‌ای برای بررسی نمانده است." else "نتیجه‌ای پیدا نشد\nجست‌وجو یا فیلتر را عوض کنید."
             )
         }
         Spacer(Modifier.height(16.dp))

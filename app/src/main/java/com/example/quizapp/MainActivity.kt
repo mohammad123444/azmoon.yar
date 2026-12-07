@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.animation.togetherWith
 import androidx.core.view.WindowCompat
 import com.example.quizapp.screens.ExamEditorScreen
 import com.example.quizapp.screens.ExamModeScreen
@@ -152,15 +153,17 @@ class MainActivity : ComponentActivity() {
                     LocalDensity provides scaledDensity,
                     LocalAppSettings provides settings
                 ) {
-                    AppRoot(
-                        incomingLink = incomingLink.value,
-                        onLinkHandled = { incomingLink.value = null },
-                        settings = settings,
-                        onSettingsChange = {
-                            settings = it
-                            AppSettings.save(this@MainActivity, it)
-                        }
-                    )
+                    com.example.quizapp.screens.ProvideAliveClock {
+                        AppRoot(
+                            incomingLink = incomingLink.value,
+                            onLinkHandled = { incomingLink.value = null },
+                            settings = settings,
+                            onSettingsChange = {
+                                settings = it
+                                AppSettings.save(this@MainActivity, it)
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -290,6 +293,9 @@ fun AppRoot(
     var libraryYear by rememberSaveable { mutableStateOf<String?>(null) }
     // عنوان نوار بالا: صفحه‌ها با HeaderTitleEffect عنوان خودشان را جای «آزمون‌یار» می‌گذارند
     var headerTitle by remember { mutableStateOf<String?>(null) }
+    // صفحه‌ای که عنوان را گذاشته؛ عنوانِ صفحهٔ در حال خروج (هنگام انیمیشن) عنوان صفحهٔ تازه را پاک نمی‌کند
+    var headerOwner by remember { mutableStateOf<Any?>(null) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     val undo = remember { UndoState(onExpire = { ExamFiles.cleanup(context, books) }) }
 
@@ -410,7 +416,7 @@ fun AppRoot(
         Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
             // دکمهٔ «خانه» کنار «تنظیمات» در همهٔ صفحه‌هاست تا بدون چند بار «برگشت» به صفحهٔ اول برگردیم
             if (screen !is Screen.Sealed) AppHeader(
-                title = headerTitle ?: NavRules.defaultHeaderTitle(screen),
+                title = (if (headerOwner == screen::class) headerTitle else null) ?: NavRules.defaultHeaderTitle(screen),
                 showBack = screen !is Screen.Home,
                 // مثل دکمهٔ بازگشتِ خودِ گوشی؛ اگر صفحه جزئیاتِ داخلی باز دارد اول همان بسته می‌شود
                 onBack = { backDispatcher?.onBackPressed() },
@@ -429,7 +435,32 @@ fun AppRoot(
             )
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 androidx.compose.runtime.key(homeTick) {
-                when (val s = screen) {
+                // گذر بین صفحه‌ها: محو و لغزش کوتاه (به جلو یا عقب)؛ تغییر در همان نوع صفحه بدون انیمیشن است
+                androidx.compose.animation.AnimatedContent(
+                    targetState = screen,
+                    contentKey = { it::class },
+                    transitionSpec = {
+                        val back = parentOf(initialState) == targetState
+                        val dir = (if (back) -1 else 1) * (if (rtl) -1 else 1)
+                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240, delayMillis = 60)) +
+                            androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(280)) { dir * it / 12 }) togetherWith
+                            (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) +
+                                androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(280)) { -dir * it / 12 })
+                    },
+                    label = "screen"
+                ) { s ->
+                CompositionLocalProvider(
+                    LocalSetHeaderTitle provides { t: String? ->
+                        if (t != null) {
+                            headerTitle = t
+                            headerOwner = s::class
+                        } else if (headerOwner == s::class) {
+                            headerTitle = null
+                            headerOwner = null
+                        }
+                    }
+                ) {
+                when (s) {
                     is Screen.Home -> HomeScreen(
                         books = books,
                         query = homeQuery,
@@ -683,6 +714,8 @@ fun AppRoot(
                     )
                 }
                 }
+                }
+                }
                 UndoHost(undo)
             }
             if (showChrome && !keyboardOpen) {
@@ -745,7 +778,7 @@ fun AppRoot(
                     TextButton(
                         onClick = { cancelImport() },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("انصراف") }
+                    ) { AliveIcon("✕", size = 18) }
                 }
             },
             confirmButton = {}

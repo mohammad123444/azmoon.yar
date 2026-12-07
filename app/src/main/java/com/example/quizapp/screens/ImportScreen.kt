@@ -347,7 +347,6 @@ private fun GroupHeader(icon: String, title: String, hint: String) {
 @Composable
 private fun GroupFold(icon: String, title: String, hint: String, content: @Composable () -> Unit) {
     FoldCard(icon = icon, title = title) {
-        Text(hint, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
     Spacer(Modifier.height(10.dp))
@@ -374,15 +373,10 @@ private fun ChoiceCard(
             modifier = Modifier.padding(14.dp).then(if (enabled) Modifier else Modifier.alpha(0.5f)),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(icon, fontSize = 26.sp)
+            AliveIcon(icon, size = 26)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                if (desc.isNotEmpty()) Text(
-                    desc, fontSize = 12.sp, lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
             }
             Text("‹", fontSize = 26.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -472,7 +466,7 @@ private fun CreateExamCard(
                     }
                 ) { Text("ادامه") }
             },
-            dismissButton = { TextButton(onClick = { askFor = null }) { Text("انصراف") } }
+            dismissButton = { TextButton(onClick = { askFor = null }) { AliveIcon("✕", size = 18) } }
         )
     }
 
@@ -592,7 +586,7 @@ private fun NamePicker(
                             if (n.isNotEmpty()) { onAdd(n); newText = ""; open = false }
                         },
                         enabled = newText.isNotBlank()
-                    ) { Text("افزودن") }
+                    ) { AliveIcon("➕", size = 20) }
                 }
             }
         }

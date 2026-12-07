@@ -123,7 +123,7 @@ fun OnlineExamScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        TextButton(onClick = onBack) { Text("→ بازگشت") }
+        IconAction("→", "بازگشت", onBack, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
 
         if (!loaded) {
             CircularProgressIndicator(modifier = Modifier.padding(24.dp))
@@ -139,9 +139,9 @@ fun OnlineExamScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = { if (previewPage > 1) previewPage -= 1 }, enabled = previewPage > 1) { Text("▶ قبلی") }
+                IconAction("▶", "قبلی", { if (previewPage > 1) previewPage -= 1 }, enabled = previewPage > 1, size = 40.dp, iconSize = 16)
                 Text("صفحهٔ $previewPage از $pageCount", fontSize = 14.sp)
-                TextButton(onClick = { if (previewPage < pageCount) previewPage += 1 }, enabled = previewPage < pageCount) { Text("بعدی ◀") }
+                IconAction("◀", "بعدی", { if (previewPage < pageCount) previewPage += 1 }, enabled = previewPage < pageCount, size = 40.dp, iconSize = 16)
             }
             val bmp = previewBmp
             if (bmp != null) {
@@ -213,7 +213,7 @@ fun OnlineExamScreen(
                         enabled = busyText == null,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                    ) { Text("📤 ارسال این صفحه‌ها", fontSize = 15.sp) }
+                    ) { AliveIcon("📤", size = 22) }
                     TextButton(onClick = {
                         scope.launch {
                             shareLooseFile(context, pdf, PdfInbox.suggestedName.ifBlank { "azmoon" }, "ارسال PDF")
@@ -375,7 +375,7 @@ fun OnlineExamScreen(
                 enabled = busyText == null,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-            ) { Text("💾 ذخیرهٔ آزمون", fontSize = 18.sp) }
+            ) { AliveIcon("💾", size = 26) }
 
             val busy = busyText
             if (busy != null) {

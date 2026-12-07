@@ -221,7 +221,7 @@ fun PdfSearchScreen(
                 .verticalScroll(state.scroll)
                 .padding(16.dp)
         ) {
-            TextButton(onClick = onBack) { Text("→ بازگشت") }
+            IconAction("→", "بازگشت", onBack, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
             Text("جستجوی آزمون در اینترنت", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(10.dp))
             SmartSearchBox(
@@ -318,7 +318,7 @@ fun PdfSearchScreen(
                             Text(progressNote, color = Color.Gray, fontSize = 13.sp)
                         }
                         Spacer(Modifier.height(4.dp))
-                        TextButton(onClick = { cancelBusy() }) { Text("لغو") }
+                        TextButton(onClick = { cancelBusy() }) { AliveIcon("✕", size = 18) }
                     }
                 }
             }

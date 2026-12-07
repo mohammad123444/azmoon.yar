@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -271,11 +272,13 @@ fun ExamModeScreen(
         ) {
             Text("${exam.title} — امتحان", color = Color.Gray, fontSize = 13.sp, modifier = Modifier.weight(1f))
             if (limitMin > 0) {
+                val ps = pulseScale(remainingSec < 60L && !finished)
                 Text(
                     "⏱ " + ResultLogic.durationText(remainingSec.toInt()),
                     color = if (remainingSec < 60L) ExamRed else Color.Unspecified,
                     fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.graphicsLayer { scaleX = ps; scaleY = ps }
                 )
             }
         }
@@ -471,7 +474,7 @@ private fun ExamResultView(
                         if (tally.pending > 0) {
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "⏳ ${tally.pending} سوال هنوز بررسی نشده. پاسخ خود را با پاسخ صحیح مقایسه کنید و «درست» یا «نادرست» را بزنید.",
+                                "⏳ ${tally.pending} سوال بررسی نشده",
                                 color = GreenDark,
                                 fontSize = 13.sp,
                                 lineHeight = 20.sp
@@ -484,8 +487,9 @@ private fun ExamResultView(
             if (shown.isEmpty()) {
                 item { Text("موردی نیست.", color = Color.Gray, fontSize = 14.sp) }
             }
-            items(shown) { i ->
+            items(shown, key = { it }) { i ->
                 ExamReviewCard(
+                    modifier = Modifier.animateItem(),
                     number = i + 1,
                     question = questions[i],
                     given = givenText(questions[i], answers[i].orEmpty()),
@@ -512,14 +516,15 @@ private fun ExamReviewCard(
     question: Question,
     given: String,
     mark: Boolean?,
-    onMark: (Boolean) -> Unit
+    onMark: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val bg = when (mark) {
         true -> GreenLight
         false -> ExamRedLight
         null -> ExamAmberLight
     }
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = bg)) {
+    Card(modifier = modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = bg)) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 "سوال $number" + when (mark) {
