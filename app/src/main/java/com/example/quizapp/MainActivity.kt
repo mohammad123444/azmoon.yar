@@ -539,7 +539,8 @@ fun AppRoot(
                     }
                     is Screen.TeacherHub -> com.example.quizapp.screens.TeacherHubScreen(
                         onOpenGradebook = { screen = Screen.Gradebook },
-                        onOpenResults = { screen = Screen.ResultsList }
+                        onOpenResults = { screen = Screen.ResultsList },
+                        onOpenAnalysis = { screen = Screen.AnalysisList }
                     )
                     is Screen.ResultReview -> com.example.quizapp.screens.ResultReviewScreen(
                         books = books,
@@ -553,16 +554,20 @@ fun AppRoot(
                         onEnsureBook = { n -> if (books.none { it.name == n }) updateBooks(ExamStore.addBook(books, n)) },
                         onBack = { screen = Screen.Import() }
                     )
+                    is Screen.AnalysisList -> com.example.quizapp.screens.AnalysisListScreen(
+                        books = books,
+                        onBack = { screen = Screen.TeacherHub },
+                        onOpen = { screen = Screen.ItemAnalysis(it) }
+                    )
                     is Screen.ItemAnalysis -> com.example.quizapp.screens.ItemAnalysisScreen(
                         books = books,
                         groupKey = s.groupKey,
-                        onBack = { screen = Screen.ResultsList }
+                        onBack = { screen = Screen.AnalysisList }
                     )
                     is Screen.ResultsList -> com.example.quizapp.screens.ResultsListScreen(
                         books = books,
                         onBack = { screen = Screen.TeacherHub },
-                        onOpen = { screen = Screen.ResultReview(it) },
-                        onAnalyze = { screen = Screen.ItemAnalysis(it) }
+                        onOpen = { screen = Screen.ResultReview(it) }
                     )
                     is Screen.Gradebook -> com.example.quizapp.screens.GradebookScreen(
                         onBack = { screen = Screen.TeacherHub },

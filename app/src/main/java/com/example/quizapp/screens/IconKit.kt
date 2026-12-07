@@ -89,7 +89,7 @@ fun aliveMotionFor(icon: String): AliveMotion = when {
     icon.startsWith("✏") || icon.startsWith("📝") || icon.startsWith("🔍") || icon.startsWith("🔎") -> AliveMotion.WIGGLE
     icon.startsWith("📤") || icon.startsWith("📥") || icon.startsWith("▲") || icon.startsWith("⬆") -> AliveMotion.FLOAT
     icon.startsWith("🗑") || icon.startsWith("✕") || icon.startsWith("❌") -> AliveMotion.SHAKE
-    icon.startsWith("📋") || icon.startsWith("📎") || icon.startsWith("▼") || icon.startsWith("🔗") -> AliveMotion.SWAY
+    icon.startsWith("📋") || icon.startsWith("🗒") || icon.startsWith("📎") || icon.startsWith("▼") || icon.startsWith("🔗") -> AliveMotion.SWAY
     else -> AliveMotion.PULSE
 }
 

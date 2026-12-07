@@ -93,7 +93,7 @@ fun ReviewEditor(
     )
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        IconAction("📋", "چسباندن", {
+        IconAction("🗒", "چسباندن", {
             val t = readClipboard(context)
             if (t.isBlank()) Toast.makeText(context, "چیزی کپی نشده است", Toast.LENGTH_SHORT).show() else text = t
         }, size = 46.dp, iconSize = 20)

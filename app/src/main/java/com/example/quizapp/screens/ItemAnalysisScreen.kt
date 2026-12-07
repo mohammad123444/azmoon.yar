@@ -242,3 +242,44 @@ private fun QuestionStatCard(r: ItemAnalysis.Row) {
         }
     }
 }
+
+/** «تحلیل سوال‌های آزمون»: فهرست آزمون‌هایی که نتیجه دارند؛ با زدن هر کدام تحلیلش باز می‌شود */
+@Composable
+fun AnalysisListScreen(
+    books: List<Book>,
+    onBack: () -> Unit,
+    onOpen: (groupKey: String) -> Unit
+) {
+    val context = LocalContext.current
+    val groups = remember(books) {
+        InboxLogic.groups(ResultStore.loadAll(context), books, SentStore.loadAll(context))
+    }
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)
+    ) {
+        ManageHeader(title = "تحلیل سوال‌های آزمون", crumb = "معلم", onBack = onBack)
+        Spacer(Modifier.height(Ds.spaceMd))
+        if (groups.isEmpty()) {
+            EmptyHint("📊", "هنوز نتیجه‌ای نرسیده است\nبعد از رسیدن نتیجهٔ دانش‌آموزان، تحلیل هر آزمون اینجا می‌آید.")
+            return@Column
+        }
+        groups.forEachIndexed { i, g ->
+            val ready = g.source.exam != null
+            StaggerIn(i) {
+                Column {
+                    ItemCard(
+                        icon = "📊",
+                        title = g.title,
+                        subtitle = "${fa(g.items.size)} نتیجه" +
+                            (if (g.info.isNotBlank()) " · " + g.info else "") +
+                            (if (!ready) "\nآزمون روی این گوشی نیست؛ تحلیل ممکن نیست" else ""),
+                        showSubtitle = true,
+                        onClick = if (ready) ({ onOpen(g.key) }) else null
+                    )
+                    Spacer(Modifier.height(Ds.spaceSm))
+                }
+            }
+        }
+        Spacer(Modifier.height(Ds.spaceXl))
+    }
+}

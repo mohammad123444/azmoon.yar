@@ -24,7 +24,10 @@ import androidx.compose.material3.Text as M3Text
 
 /** نوشته‌های کوتاه‌تر از این تعداد حرف، هرگز دو خطی نمی‌شوند؛ به‌جایش کوچک می‌شوند */
 private const val SHORT_TEXT_MAX = 34
+private const val MEDIUM_TEXT_MAX = 64
 private const val MIN_SCALE = 0.55f
+/** نوشتهٔ متوسط (عنوان کارت، برچسب بلند) تا این اندازه کوچک می‌شود؛ بعدش به‌جای ریز شدن، با … کوتاه می‌شود */
+private const val MIN_SCALE_MEDIUM = 0.72f
 
 /**
  * جایگزین Text در همهٔ صفحه‌ها: وقتی اندازهٔ نوشته‌ها (تنظیمات) بزرگ می‌شود و یک نوشتهٔ کوتاه
@@ -52,7 +55,7 @@ fun Text(
 ) {
     val base: TextUnit = if (fontSize != TextUnit.Unspecified) fontSize else style.fontSize
     val eligible = softWrap && (maxLines == Int.MAX_VALUE || maxLines == 1) &&
-        text.length <= SHORT_TEXT_MAX && !text.contains('\n') &&
+        text.length <= MEDIUM_TEXT_MAX && !text.contains('\n') &&
         base != TextUnit.Unspecified && base.type == TextUnitType.Sp
 
     if (!eligible) {
@@ -66,6 +69,7 @@ fun Text(
         return
     }
 
+    val minScale = if (text.length <= SHORT_TEXT_MAX) MIN_SCALE else MIN_SCALE_MEDIUM
     var scale by remember(text, base) { mutableFloatStateOf(1f) }
     M3Text(
         text = text, modifier = modifier, color = color,
@@ -74,9 +78,9 @@ fun Text(
         textDecoration = textDecoration, textAlign = textAlign,
         // ارتفاع خط ثابت، با کوچک شدن نوشته به‌هم نمی‌ریزد
         lineHeight = if (lineHeight != TextUnit.Unspecified) (lineHeight.value * scale).sp else lineHeight,
-        overflow = TextOverflow.Clip, softWrap = false, maxLines = 1,
+        overflow = if (scale <= minScale) TextOverflow.Ellipsis else TextOverflow.Clip, softWrap = false, maxLines = 1,
         onTextLayout = {
-            if (it.didOverflowWidth && scale > MIN_SCALE) scale = (scale * 0.92f).coerceAtLeast(MIN_SCALE)
+            if (it.didOverflowWidth && scale > minScale) scale = (scale * 0.92f).coerceAtLeast(minScale)
             onTextLayout?.invoke(it)
         },
         style = style

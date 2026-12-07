@@ -144,7 +144,10 @@ internal fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubje
             ) { AliveIcon("➕", size = 20) }
         }
         if (tab == 1) {
-            IconAction("📋", "افزودن چند نام یکجا", { bulkOpen = true }, size = 40.dp, iconSize = 18)
+            OutlinedButton(
+                onClick = { bulkOpen = true },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+            ) { Text("وارد کردن گروهی") }
         }
         Spacer(Modifier.height(8.dp))
 

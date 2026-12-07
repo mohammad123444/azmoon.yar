@@ -4,6 +4,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -55,7 +57,8 @@ import kotlinx.coroutines.withContext
 @Composable
 fun TeacherHubScreen(
     onOpenGradebook: () -> Unit,
-    onOpenResults: () -> Unit
+    onOpenResults: () -> Unit,
+    onOpenAnalysis: () -> Unit
 ) {
     val context = LocalContext.current
     val pending = remember { ResultStore.loadAll(context).count { it.reg == null } }
@@ -71,6 +74,8 @@ fun TeacherHubScreen(
             primary = pending > 0
         )
         Spacer(Modifier.height(10.dp))
+        ActionCard("📊", "تحلیل سوال‌های آزمون", onClick = onOpenAnalysis)
+        Spacer(Modifier.height(10.dp))
         ActionCard("🎓", "دفتر نمرات", onClick = onOpenGradebook)
     }
 }
@@ -84,8 +89,7 @@ fun TeacherHubScreen(
 fun ResultsListScreen(
     books: List<Book>,
     onBack: () -> Unit,
-    onOpen: (resultId: String) -> Unit,
-    onAnalyze: (groupKey: String) -> Unit = {}
+    onOpen: (resultId: String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -121,26 +125,29 @@ fun ResultsListScreen(
         ManageHeader(title = "نتیجه‌های رسیده", crumb = "معلم", onBack = onBack)
         Spacer(Modifier.height(10.dp))
 
-        FoldCard(icon = "➕", title = "افزودن نتیجه", startOpen = all.isEmpty()) {
-            OutlinedButton(
-                onClick = {
-                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    val clip = cm.primaryClip
-                    val pasted = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(context)?.toString().orEmpty() else ""
-                    if (pasted.isBlank()) Toast.makeText(context, "چیزی کپی نشده است", Toast.LENGTH_SHORT).show()
-                    else pasteText = pasted
-                },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) { AliveIcon("📋", size = 22) }
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = pasteText,
-                onValueChange = { pasteText = it },
-                label = { Text("لینک یا متن نتیجه") },
-                minLines = 2,
-                maxLines = 4,
-                modifier = Modifier.fillMaxWidth()
-            )
+        FoldCard(icon = "", title = "افزودن نتیجه", startOpen = all.isEmpty()) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = pasteText,
+                    onValueChange = { pasteText = it },
+                    label = { Text("لینک یا متن نتیجه") },
+                    minLines = 3,
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                IconAction(
+                    "🗒", "چسباندن",
+                    {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val clip = cm.primaryClip
+                        val pasted = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(context)?.toString().orEmpty() else ""
+                        if (pasted.isBlank()) Toast.makeText(context, "چیزی کپی نشده است", Toast.LENGTH_SHORT).show()
+                        else pasteText = pasted
+                    },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    size = 38.dp, iconSize = 18
+                )
+            }
             val msg = pasteMessage
             if (msg != null) {
                 Spacer(Modifier.height(8.dp))
@@ -248,51 +255,52 @@ fun ResultsListScreen(
             }
             if (items.isEmpty()) return@forEach
             shownAny = true
-            SectionLabel(g.title, items.size)
-            if (g.info.isNotBlank()) {
-                Text(g.info, fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = Ds.spaceSm))
-            }
-            if (g.source.exam != null && g.items.isNotEmpty()) {
-                OutlinedButton(
-                    onClick = { onAnalyze(g.key) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
-                ) { Text("📊 تحلیل سوال‌های این آزمون") }
-                Spacer(Modifier.height(Ds.spaceSm))
-            }
-            items.forEachIndexed { rowIndex, s ->
-              StaggerIn(rowIndex) {
-                Column {
-                val ev = ResultLogic.evaluate(s.result, g.source.exam, s.qScores)
-                val score = s.scoreOverride ?: ev.score20
-                val st = statuses[s.result.id] ?: InboxLogic.Status.PENDING
-                val lines = ArrayList<String>()
-                lines.add(
-                    "نمره ${GradeFmt.fa(ResultLogic.scoreText(score))} از ۲۰" +
-                        if (ev.ungraded > 0 && s.scoreOverride == null) " · ✍️ ${GradeFmt.fa(ev.ungraded.toString())} سوال بی‌نمره" else ""
-                )
-                s.reg?.let { lines.add("👤 ثبت‌شده برای: ${it.studentName}") }
-                ItemCard(
-                    icon = when (st) {
-                        InboxLogic.Status.PENDING -> "⏳"
-                        InboxLogic.Status.REGISTERED -> "✅"
-                        InboxLogic.Status.CHANGED -> "⚠️"
-                    },
-                    title = s.result.studentName,
-                    subtitle = lines.joinToString("\n"),
-                    showSubtitle = true,
-                    chips = listOf(
-                        when (st) {
-                            InboxLogic.Status.PENDING -> "در انتظار تأیید"
-                            InboxLogic.Status.REGISTERED -> "ثبت‌شده"
-                            InboxLogic.Status.CHANGED -> "در دفتر تغییر کرده"
-                        }
-                    ),
-                    onClick = { onOpen(s.result.id) }
-                )
-                Spacer(Modifier.height(8.dp))
+            // هر آزمون یک کارت تاشو؛ در «همه» همه بسته شروع می‌شوند
+            FoldCard(
+                icon = "",
+                title = "${g.title} (${GradeFmt.fa(items.size.toString())})",
+                startOpen = filter != 2,
+                stateKey = g.key + "|" + filter
+            ) {
+                if (g.info.isNotBlank()) {
+                    Text(g.info, fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = Ds.spaceSm))
                 }
-              }
+                items.forEachIndexed { rowIndex, s ->
+                  StaggerIn(rowIndex) {
+                    Column {
+                    val ev = ResultLogic.evaluate(s.result, g.source.exam, s.qScores)
+                    val score = s.scoreOverride ?: ev.score20
+                    val st = statuses[s.result.id] ?: InboxLogic.Status.PENDING
+                    val lines = ArrayList<String>()
+                    lines.add(
+                        "نمره ${GradeFmt.fa(ResultLogic.scoreText(score))} از ۲۰" +
+                            if (ev.ungraded > 0 && s.scoreOverride == null) " · ✍️ ${GradeFmt.fa(ev.ungraded.toString())} سوال بی‌نمره" else ""
+                    )
+                    s.reg?.let { lines.add("👤 ثبت‌شده برای: ${it.studentName}") }
+                    ItemCard(
+                        icon = when (st) {
+                            InboxLogic.Status.PENDING -> "⏳"
+                            InboxLogic.Status.REGISTERED -> "✅"
+                            InboxLogic.Status.CHANGED -> "⚠️"
+                        },
+                        title = s.result.studentName,
+                        subtitle = lines.joinToString("\n"),
+                        showSubtitle = true,
+                        chips = listOf(
+                            when (st) {
+                                InboxLogic.Status.PENDING -> "در انتظار تأیید"
+                                InboxLogic.Status.REGISTERED -> "ثبت‌شده"
+                                InboxLogic.Status.CHANGED -> "در دفتر تغییر کرده"
+                            }
+                        ),
+                        onClick = { onOpen(s.result.id) }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    }
+                  }
+                }
             }
+            Spacer(Modifier.height(Ds.spaceSm))
         }
         if (!shownAny) {
             EmptyHint(

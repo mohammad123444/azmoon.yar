@@ -14,6 +14,8 @@ sealed interface Screen {
     object ResultsList : Screen
     /** بررسی، نمره‌دهی، مشخص‌کردنِ دانش‌آموز و تأییدِ یک نتیجه (شناسهٔ نتیجه) */
     data class ResultReview(val resultId: String) : Screen
+    /** انتخاب آزمون برای تحلیل سوال‌ها (از منوی معلم) */
+    object AnalysisList : Screen
     /** تحلیل سوال‌های یک آزمون از روی نتیجه‌های رسیده (کلید گروه در «نتیجه‌های رسیده») */
     data class ItemAnalysis(val groupKey: String) : Screen
     /** آزمون ضمن خدمت: ارسال آزمونِ آماده به هوش مصنوعی برای جدا کردن سوال و پاسخ */
@@ -60,6 +62,7 @@ fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayList<String
             is Screen.TeacherHub -> arrayListOf("thub")
             is Screen.ResultsList -> arrayListOf("rlist")
             is Screen.ResultReview -> arrayListOf("rrev", s.resultId)
+            is Screen.AnalysisList -> arrayListOf("alist")
             is Screen.ItemAnalysis -> arrayListOf("ianalysis", s.groupKey)
             is Screen.InService -> arrayListOf("inservice", s.mode.toString())
             is Screen.Online -> arrayListOf("online")
@@ -97,6 +100,7 @@ fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayList<String
                 "thub" -> Screen.TeacherHub
                 "rlist" -> Screen.ResultsList
                 "rrev" -> Screen.ResultReview(l[1])
+                "alist" -> Screen.AnalysisList
                 "ianalysis" -> Screen.ItemAnalysis(l[1])
                 "inservice" -> Screen.InService(l.getOrNull(1)?.toIntOrNull() ?: 0)
                 "online" -> Screen.Online
@@ -141,7 +145,8 @@ object NavRules {
         is Screen.TeacherHub -> Screen.Home
         is Screen.ResultsList -> Screen.TeacherHub
         is Screen.ResultReview -> Screen.ResultsList
-        is Screen.ItemAnalysis -> Screen.ResultsList
+        is Screen.AnalysisList -> Screen.TeacherHub
+        is Screen.ItemAnalysis -> Screen.AnalysisList
         is Screen.InService -> Screen.Import()
         is Screen.Import -> Screen.Home
         is Screen.Online -> env.onlineParent()
@@ -170,7 +175,7 @@ object NavRules {
         is Screen.Library, is Screen.LibraryBook -> Screen.Library
         is Screen.Import, is Screen.Search, is Screen.Online -> Screen.Import()
         is Screen.InService -> Screen.Import()
-        is Screen.TeacherHub, is Screen.ResultsList, is Screen.ResultReview, is Screen.ItemAnalysis,
+        is Screen.TeacherHub, is Screen.ResultsList, is Screen.ResultReview, is Screen.AnalysisList, is Screen.ItemAnalysis,
         is Screen.Gradebook, is Screen.Grades -> Screen.TeacherHub
         is Screen.Teacher, is Screen.TeacherBook, is Screen.TeacherChapter,
         is Screen.ExamEditor, is Screen.FileExamEditor, is Screen.TestEditor -> Screen.Teacher

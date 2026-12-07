@@ -259,9 +259,10 @@ fun FoldCard(
     startOpen: Boolean = false,
     highlight: Boolean = false,
     container: Color? = null,
+    stateKey: String = "",
     content: @Composable ColumnScope.() -> Unit
 ) {
-    var open by rememberSaveable(title) { mutableStateOf(startOpen) }
+    var open by rememberSaveable(title, stateKey) { mutableStateOf(startOpen) }
     val shape = MaterialTheme.shapes.medium
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -274,7 +275,7 @@ fun FoldCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Box {
-        CornerTab(icon)
+        if (icon.isNotBlank()) CornerTab(icon)
         Column(modifier = Modifier.padding(horizontal = Ds.spaceMd, vertical = Ds.spaceMd)) {
             Row(
                 modifier = Modifier.fillMaxWidth().clip(shape).clickable { open = !open },
@@ -283,7 +284,7 @@ fun FoldCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = CornerTabTitleInset)
+                        modifier = if (icon.isNotBlank()) Modifier.padding(start = CornerTabTitleInset) else Modifier
                     )
                 }
                 Box(

@@ -8,7 +8,9 @@ import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
@@ -46,6 +48,8 @@ fun vectorFor(icon: String): ImageVector? {
         k.startsWith("📝") -> Icons.Rounded.EditNote
         k.startsWith("📎") -> Icons.Rounded.AttachFile
         k.startsWith("📋") -> Icons.Rounded.ContentCopy
+        k.startsWith("🗒") -> Icons.Rounded.ContentPaste
+        k.startsWith("📊") -> Icons.Rounded.BarChart
         k.startsWith("🔎") || k.startsWith("🔍") -> Icons.Rounded.Search
         k.startsWith("📚") -> Icons.Rounded.LibraryBooks
         k.startsWith("📖") || k.startsWith("📘") -> Icons.Rounded.MenuBook
