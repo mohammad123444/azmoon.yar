@@ -47,6 +47,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.example.quizapp.GExam
 import com.example.quizapp.GStudent
+import com.example.quizapp.GMark
+import com.example.quizapp.ExamSearch
+import com.example.quizapp.ReportCardPrint
+import com.example.quizapp.ResultStore
 import com.example.quizapp.GSubject
 import com.example.quizapp.GradeData
 import com.example.quizapp.GradeFmt
@@ -64,14 +68,13 @@ internal fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubje
     val context = LocalContext.current
     val h = rememberGrades()
     val data = h.data
-    var tab by rememberSaveable { mutableStateOf(0) } // ۰ دروس، ۱ دانش‌آموزان
+    var tab by rememberSaveable { mutableStateOf(0) } // ۰ دروس، ۱ جست‌وجوی دانش‌آموز
     var newName by rememberSaveable { mutableStateOf("") }
-    var bulkOpen by remember { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var openStudentId by rememberSaveable { mutableStateOf<String?>(null) }
     var pdfOpen by remember { mutableStateOf(false) }
-    var renameStudent by remember { mutableStateOf<GStudent?>(null) }
     var renameSubject by remember { mutableStateOf<GSubject?>(null) }
     var renameText by remember { mutableStateOf("") }
-    var deleteStudent by remember { mutableStateOf<GStudent?>(null) }
     var deleteSubject by remember { mutableStateOf<GSubject?>(null) }
 
     Column(
@@ -85,7 +88,7 @@ internal fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubje
         )
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            listOf(0 to "📝 نمرات", 1 to "🧑‍🎓 دانش‌آموزان").forEach { (t, label) ->
+            listOf(0 to "📝 نمرات", 1 to "🔎 دانش‌آموز").forEach { (t, label) ->
                 if (tab == t) {
                     Button(
                         onClick = { tab = t },
@@ -107,47 +110,34 @@ internal fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubje
         ) { Text("📄 خروجی PDF دفتر نمرات") }
         Spacer(Modifier.height(12.dp))
 
-        // افزودن
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = newName,
-                onValueChange = { newName = it.take(60) },
-                label = { Text(if (tab == 0) "نام درس (مثلاً ریاضی)" else "نام دانش‌آموز", fontSize = Ds.fsCaption) },
-                singleLine = true,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(Modifier.width(8.dp))
-            Button(
-                onClick = {
-                    val name = newName.trim()
-                    if (name.isNotEmpty()) {
-                        if (tab == 0) {
+        // افزودن درس (ثبت و ویرایش دانش‌آموزان در منوی «معلم ← دانش‌آموزان» است)
+        if (tab == 0) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it.take(60) },
+                    label = { Text("نام درس (مثلاً ریاضی)", fontSize = Ds.fsCaption) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = {
+                        val name = newName.trim()
+                        if (name.isNotEmpty()) {
                             if (data.subjects.any { it.name == name }) {
                                 Toast.makeText(context, "این درس قبلاً هست", Toast.LENGTH_SHORT).show()
                             } else {
                                 h.update(data.copy(subjects = data.subjects + GSubject(GradeStore.newId(), name, emptyList())))
                                 newName = ""
                             }
-                        } else {
-                            if (data.students.any { it.name == name }) {
-                                Toast.makeText(context, "این نام قبلاً هست", Toast.LENGTH_SHORT).show()
-                            } else {
-                                h.update(data.copy(students = data.students + GStudent(GradeStore.newId(), name)))
-                                newName = ""
-                            }
                         }
-                    }
-                },
-                enabled = newName.isNotBlank(),
-                modifier = Modifier.heightIn(min = 56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-            ) { AliveIcon("➕", size = 20) }
-        }
-        if (tab == 1) {
-            OutlinedButton(
-                onClick = { bulkOpen = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
-            ) { Text("وارد کردن گروهی") }
+                    },
+                    enabled = newName.isNotBlank(),
+                    modifier = Modifier.heightIn(min = 56.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                ) { AliveIcon("➕", size = 20) }
+            }
         }
         Spacer(Modifier.height(8.dp))
 
@@ -173,69 +163,53 @@ internal fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubje
                 )
             }
         } else {
-            SectionLabel("دانش‌آموزان", data.students.size)
-            if (data.students.isEmpty()) EmptyHint("🧑‍🎓", "هنوز دانش‌آموزی ننوشته‌اید.\nنام را بنویسید یا چند نام را یکجا بچسبانید.")
-            data.students.forEach { st ->
-                val ov = GradeStore.overall(data, st.id)
-                ItemCard(
-                    icon = "🧑‍🎓",
-                    title = st.name,
-                    subtitle = if (ov != null) "میانگین همهٔ درس‌ها: ${GradeFmt.score(ov)}" else "نمره‌ای ثبت نشده",
-                    showSubtitle = true,
-                    onClick = { renameStudent = st; renameText = st.name },
-                    trailing = {
-                        RowMenu(
-                            listOf(
-                                MenuAction("ویرایش نام", "✏️") { renameStudent = st; renameText = st.name },
-                                MenuAction("حذف دانش‌آموز", "🗑", danger = true) { deleteStudent = st }
-                            )
-                        )
-                    }
+            val openSt = data.students.firstOrNull { it.id == openStudentId }
+            if (openSt != null) {
+                androidx.activity.compose.BackHandler { openStudentId = null }
+                StudentFile(h = h, student = openSt, onClose = { openStudentId = null }, onOpenSubject = onOpenSubject)
+            } else {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it.take(60) },
+                    label = { Text("🔎 نام دانش‌آموز را بنویسید") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
+                val q = ExamSearch.normalize(searchQuery).trim()
+                if (data.students.isEmpty()) {
+                    EmptyHint("🧑‍🎓", "هنوز دانش‌آموزی در این کلاس نیست.\nاز «معلم ← دانش‌آموزان» ثبت‌نام کنید.")
+                } else if (q.isEmpty()) {
+                    EmptyHint("🔎", "نام دانش‌آموز را بنویسید تا پروندهٔ او باز شود:\nگزارش‌ها و ثبت مثبت و منفی.")
+                } else {
+                    val found = data.students.filter { ExamSearch.normalize(it.name).contains(q) }
+                    SectionLabel("نتیجه", found.size)
+                    found.forEach { st ->
+                        val ov = GradeStore.overall(data, st.id)
+                        val (pos, neg) = GradeStore.markCounts(data, st.id)
+                        ItemCard(
+                            icon = "🧑‍🎓",
+                            title = st.name,
+                            subtitle = (if (ov != null) "میانگین ${GradeFmt.score(ov)}" else "نمره‌ای ثبت نشده") +
+                                " · ➕ ${faInt(pos)} · ➖ ${faInt(neg)}",
+                            showSubtitle = true,
+                            onClick = { openStudentId = st.id }
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (found.isEmpty()) EmptyHint("🔎", "دانش‌آموزی با این نام پیدا نشد")
+                }
             }
         }
     }
 
     if (pdfOpen) GradePdfDialog(data = data, onlySubjectId = null, onDismiss = { pdfOpen = false })
 
-    // ---- افزودن گروهی ----
-    if (bulkOpen) {
-        var text by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { bulkOpen = false },
-            title = { Text("افزودن چند دانش‌آموز") },
-            text = {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text("هر نام در یک خط") },
-                    minLines = 6,
-                    maxLines = 12,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val names = text.lines().map { it.trim().take(60) }.filter { it.isNotEmpty() }.distinct()
-                        .filter { n -> data.students.none { it.name == n } }
-                    if (names.isNotEmpty()) {
-                        h.update(data.copy(students = data.students + names.map { GStudent(GradeStore.newId(), it) }))
-                        Toast.makeText(context, "${faInt(names.size)} دانش‌آموز اضافه شد", Toast.LENGTH_SHORT).show()
-                    }
-                    bulkOpen = false
-                }) { AliveIcon("➕", size = 20) }
-            },
-            dismissButton = { TextButton(onClick = { bulkOpen = false }) { AliveIcon("✕", size = 18) } }
-        )
-    }
-
     // ---- ویرایش نام ----
-    val rs = renameStudent
     val rj = renameSubject
-    if (rs != null || rj != null) {
+    if (rj != null) {
         AlertDialog(
-            onDismissRequest = { renameStudent = null; renameSubject = null },
-            title = { Text(if (rs != null) "ویرایش نام دانش‌آموز" else "ویرایش نام درس") },
+            onDismissRequest = { renameSubject = null },
+            title = { Text("ویرایش نام درس") },
             text = {
                 OutlinedTextField(
                     value = renameText,
@@ -249,39 +223,16 @@ internal fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubje
                     enabled = renameText.isNotBlank(),
                     onClick = {
                         val n = renameText.trim()
-                        if (rs != null) h.update(data.copy(students = data.students.map { if (it.id == rs.id) it.copy(name = n) else it }))
-                        if (rj != null) h.update(data.copy(subjects = data.subjects.map { if (it.id == rj.id) it.copy(name = n) else it }))
-                        renameStudent = null
+                        h.update(data.copy(subjects = data.subjects.map { if (it.id == rj.id) it.copy(name = n) else it }))
                         renameSubject = null
                     }
                 ) { AliveIcon("💾", size = 22) }
             },
-            dismissButton = { TextButton(onClick = { renameStudent = null; renameSubject = null }) { AliveIcon("✕", size = 18) } }
+            dismissButton = { TextButton(onClick = { renameSubject = null }) { AliveIcon("✕", size = 18) } }
         )
     }
 
     // ---- حذف ----
-    deleteStudent?.let { st ->
-        val undo = LocalUndo.current
-        ConfirmDeleteDialog(
-            title = "آیا مطمئن هستید؟",
-            message = "«${st.name}» و همهٔ نمره‌هایش پاک می‌شود. چند ثانیه فرصت دارید برش گردانید.",
-            onConfirm = {
-                val before = data
-                undo.offer("«${st.name}» حذف شد") { h.update(before) }
-                h.update(
-                    data.copy(
-                        students = data.students.filter { it.id != st.id },
-                        subjects = data.subjects.map { s ->
-                            s.copy(exams = s.exams.map { e -> e.copy(scores = e.scores - st.id) })
-                        }
-                    )
-                )
-                deleteStudent = null
-            },
-            onDismiss = { deleteStudent = null }
-        )
-    }
     deleteSubject?.let { su ->
         val undo = LocalUndo.current
         ConfirmDeleteDialog(
@@ -290,7 +241,7 @@ internal fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubje
             onConfirm = {
                 val before = data
                 undo.offer("درس «${su.name}» حذف شد") { h.update(before) }
-                h.update(data.copy(subjects = data.subjects.filter { it.id != su.id }))
+                h.update(data.copy(subjects = data.subjects.filter { it.id != su.id }, marks = data.marks.filter { it.subjectId != su.id }))
                 deleteSubject = null
             },
             onDismiss = { deleteSubject = null }

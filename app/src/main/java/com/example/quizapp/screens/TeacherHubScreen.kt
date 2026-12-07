@@ -53,13 +53,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** منوی «معلم»: نتیجه‌های رسیده (بررسی و تأیید) و دفتر نمرات */
+/** منوی «معلم»: ورود آزمون‌های پاسخ داده شده (بررسی و تأیید) و دفتر نمرات */
 @Composable
 fun TeacherHubScreen(
     onOpenGradebook: () -> Unit,
+    onOpenStudents: () -> Unit,
     onOpenResults: () -> Unit,
     onOpenAnalysis: () -> Unit,
-    onOpenReport: (classId: String) -> Unit
+    onOpenReport: (classId: String) -> Unit,
+    onOpenReportCards: () -> Unit
 ) {
     val context = LocalContext.current
     val pending = remember { ResultStore.loadAll(context).count { it.reg == null } }
@@ -72,21 +74,25 @@ fun TeacherHubScreen(
         Spacer(Modifier.height(10.dp))
         ActionCard(
             "📥",
-            "نتیجه‌های رسیده" + if (pending > 0) " (${GradeFmt.fa(pending.toString())} در انتظار تأیید)" else "",
+            "ورود آزمون‌های پاسخ داده شده" + if (pending > 0) " (${GradeFmt.fa(pending.toString())} در انتظار تأیید)" else "",
             onClick = onOpenResults,
             primary = pending > 0
         )
         Spacer(Modifier.height(10.dp))
         ActionCard("📈", "گزارش تفکیکی کلاس", onClick = { onOpenReport("") })
         Spacer(Modifier.height(10.dp))
+        ActionCard("🧾", "کارنامهٔ دانش‌آموز (PDF)", onClick = onOpenReportCards)
+        Spacer(Modifier.height(10.dp))
         ActionCard("📊", "تحلیل سوال‌های آزمون", onClick = onOpenAnalysis)
+        Spacer(Modifier.height(10.dp))
+        ActionCard("🧑‍🎓", "دانش‌آموزان", onClick = onOpenStudents)
         Spacer(Modifier.height(10.dp))
         ActionCard("🎓", "دفتر نمرات", onClick = onOpenGradebook)
     }
 }
 
 /**
- * «نتیجه‌های رسیده»: نتیجهٔ همهٔ دانش‌آموزان یک‌جا، دسته‌بندی‌شده بر اساس آزمون.
+ * «ورود آزمون‌های پاسخ داده شده»: نتیجهٔ همهٔ دانش‌آموزان یک‌جا، دسته‌بندی‌شده بر اساس آزمون.
  * هر نتیجه را باز می‌کنید، نمره می‌دهید، دانش‌آموز را مشخص می‌کنید و تأیید می‌کنید تا در دفتر نمرات بنشیند.
  * نتیجه از سه راه می‌رسد: باز کردنِ لینک، چسباندنِ پیام (همین‌جا) و دریافتِ آنلاین.
  */
@@ -127,7 +133,7 @@ fun ResultsListScreen(
     Column(
         modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)
     ) {
-        ManageHeader(title = "نتیجه‌های رسیده", crumb = "معلم", onBack = onBack)
+        ManageHeader(title = "ورود آزمون‌های پاسخ داده شده", crumb = "معلم", onBack = onBack)
         Spacer(Modifier.height(10.dp))
 
         FoldCard(icon = "", title = "افزودن نتیجه", startOpen = all.isEmpty()) {
@@ -176,7 +182,7 @@ fun ResultsListScreen(
                 enabled = pasteText.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-            ) { AliveIcon("➕", size = 24) }
+            ) { Text("بررسی و ثبت نمره", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
         }
 
         if (canFetch) {

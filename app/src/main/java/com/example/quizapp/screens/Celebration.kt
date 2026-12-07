@@ -86,7 +86,7 @@ fun StreakResultChip(stats: StudyStats.Snap) {
     val warn = Tones.warn()
     val msg = buildString {
         append("🔥 ${faInt(stats.streak)} روز پیاپی")
-        append(if (stats.goalJustReached) "  ·  هدف امروز انجام شد ✓" else "  ·  امروز ${faInt(stats.today)} از ${faInt(stats.goal)} سؤال")
+        if (stats.goal > 0) append(if (stats.goalJustReached) "  ·  هدف امروز انجام شد ✓" else "  ·  امروز ${faInt(stats.today)} از ${faInt(stats.goal)} سؤال")
     }
     StaggerIn(4) { Pill(msg, container = warn.container, content = warn.content) }
 }

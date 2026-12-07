@@ -8,17 +8,19 @@ sealed interface Screen {
     object Settings : Screen
     data class Import(val prefill: String = "", val book: String = "", val chapter: String = "") : Screen
     object Teacher : Screen
-    /** منوی «معلم»: نتیجه‌های رسیده و دفتر نمرات */
+    /** منوی «معلم»: ورود آزمون‌های پاسخ داده شده و دفتر نمرات */
     object TeacherHub : Screen
-    /** «نتیجه‌های رسیده»: همهٔ نتیجه‌ها یک‌جا، دسته‌بندی‌شده بر اساس آزمون */
+    /** «ورود آزمون‌های پاسخ داده شده»: همهٔ نتیجه‌ها یک‌جا، دسته‌بندی‌شده بر اساس آزمون */
     object ResultsList : Screen
     /** بررسی، نمره‌دهی، مشخص‌کردنِ دانش‌آموز و تأییدِ یک نتیجه (شناسهٔ نتیجه) */
     data class ResultReview(val resultId: String) : Screen
     /** گزارش تفکیکی کلاس (کلاس، درس و آزمون را معلم انتخاب می‌کند)؛ classId خالی = کلاس فعالِ دفتر */
     data class ClassReport(val classId: String = "") : Screen
+    /** کارنامهٔ PDF دانش‌آموزان یک کلاس؛ classId خالی = کلاس فعالِ دفتر */
+    data class ReportCards(val classId: String = "") : Screen
     /** انتخاب آزمون برای تحلیل سوال‌ها (از منوی معلم) */
     object AnalysisList : Screen
-    /** تحلیل سوال‌های یک آزمون از روی نتیجه‌های رسیده (کلید گروه در «نتیجه‌های رسیده») */
+    /** تحلیل سوال‌های یک آزمون از روی ورود آزمون‌های پاسخ داده شده (کلید گروه در «ورود آزمون‌های پاسخ داده شده») */
     data class ItemAnalysis(val groupKey: String) : Screen
     /** آزمون ضمن خدمت: ارسال آزمونِ آماده به هوش مصنوعی برای جدا کردن سوال و پاسخ */
     /** mode 0: سوال و پاسخ در PDF؛ mode 1: سوال تایپی + پاسخ دست‌نویس */
@@ -41,7 +43,9 @@ sealed interface Screen {
     data class ExamEditor(val bookName: String, val chapter: String, val examKey: String?) : Screen
     data class FileExamEditor(val bookName: String, val chapter: String, val examKey: String?) : Screen
     data class TestEditor(val bookName: String, val chapter: String, val examKey: String?) : Screen
-    /** دفتر نمرات معلم: فهرست دروس و دانش‌آموزان */
+    /** «دانش‌آموزان» در منوی معلم: ثبت‌نام، ویرایش مشخصات و حذف */
+    object Students : Screen
+    /** دفتر نمرات معلم: فهرست دروس و جست‌وجوی دانش‌آموز */
     object Gradebook : Screen
     /** جدول نمره‌های یک درس (شناسهٔ درس) */
     data class Grades(val subjectId: String) : Screen
@@ -65,6 +69,7 @@ fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayList<String
             is Screen.ResultsList -> arrayListOf("rlist")
             is Screen.ResultReview -> arrayListOf("rrev", s.resultId)
             is Screen.ClassReport -> arrayListOf("creport", s.classId)
+            is Screen.ReportCards -> arrayListOf("rcards", s.classId)
             is Screen.AnalysisList -> arrayListOf("alist")
             is Screen.ItemAnalysis -> arrayListOf("ianalysis", s.groupKey)
             is Screen.InService -> arrayListOf("inservice", s.mode.toString())
@@ -87,6 +92,7 @@ fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayList<String
                 arrayListOf("fed", s.bookName, s.chapter).also { l -> s.examKey?.let { l.add(it) } }
             is Screen.TestEditor ->
                 arrayListOf("ted", s.bookName, s.chapter).also { l -> s.examKey?.let { l.add(it) } }
+            is Screen.Students -> arrayListOf("students")
             is Screen.Gradebook -> arrayListOf("gbook")
             is Screen.Grades -> arrayListOf("grades", s.subjectId)
             is Screen.Sealed -> arrayListOf("home") // بعد از بسته‌شدنِ کاملِ برنامه، آزمون را باید دوباره از فایل باز کرد
@@ -104,6 +110,7 @@ fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayList<String
                 "rlist" -> Screen.ResultsList
                 "rrev" -> Screen.ResultReview(l[1])
                 "creport" -> Screen.ClassReport(l.getOrElse(1) { "" })
+                "rcards" -> Screen.ReportCards(l.getOrElse(1) { "" })
                 "alist" -> Screen.AnalysisList
                 "ianalysis" -> Screen.ItemAnalysis(l[1])
                 "inservice" -> Screen.InService(l.getOrNull(1)?.toIntOrNull() ?: 0)
@@ -123,6 +130,7 @@ fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayList<String
                 "ed" -> Screen.ExamEditor(l[1], l[2], l.getOrNull(3))
                 "fed" -> Screen.FileExamEditor(l[1], l[2], l.getOrNull(3))
                 "ted" -> Screen.TestEditor(l[1], l[2], l.getOrNull(3))
+                "students" -> Screen.Students
                 "gbook" -> Screen.Gradebook
                 "grades" -> Screen.Grades(l[1])
                 else -> Screen.Home
@@ -150,6 +158,7 @@ object NavRules {
         is Screen.ResultsList -> Screen.TeacherHub
         is Screen.ResultReview -> Screen.ResultsList
         is Screen.ClassReport -> Screen.TeacherHub
+        is Screen.ReportCards -> Screen.TeacherHub
         is Screen.AnalysisList -> Screen.TeacherHub
         is Screen.ItemAnalysis -> Screen.AnalysisList
         is Screen.InService -> Screen.Import()
@@ -170,6 +179,7 @@ object NavRules {
         is Screen.ExamEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
         is Screen.FileExamEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
         is Screen.TestEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
+        is Screen.Students -> Screen.TeacherHub
         is Screen.Gradebook -> Screen.TeacherHub
         is Screen.Grades -> Screen.Gradebook
         is Screen.Sealed -> Screen.Home
@@ -181,7 +191,7 @@ object NavRules {
         is Screen.Import, is Screen.Search, is Screen.Online -> Screen.Import()
         is Screen.InService -> Screen.Import()
         is Screen.TeacherHub, is Screen.ResultsList, is Screen.ResultReview, is Screen.AnalysisList, is Screen.ItemAnalysis,
-        is Screen.ClassReport, is Screen.Gradebook, is Screen.Grades -> Screen.TeacherHub
+        is Screen.ClassReport, is Screen.ReportCards, is Screen.Students, is Screen.Gradebook, is Screen.Grades -> Screen.TeacherHub
         is Screen.Teacher, is Screen.TeacherBook, is Screen.TeacherChapter,
         is Screen.ExamEditor, is Screen.FileExamEditor, is Screen.TestEditor -> Screen.Teacher
         else -> Screen.Home

@@ -407,7 +407,7 @@ private fun CreateExamCard(
     val curChapter = selChapter.takeIf { it in chapters }.orEmpty()
     var reviewOpen by rememberSaveable { mutableStateOf(false) }
     var reviewCount by remember(curBook, curChapter) {
-        mutableStateOf(if (curChapter.isEmpty()) 0 else NotesStore.reviews(context, curBook, curChapter).size)
+        mutableStateOf(if (curBook.isEmpty()) 0 else NotesStore.reviews(context, curBook, curChapter).size)
     }
 
     // مقصد (پوشه و زیرپوشه) فقط هنگام انتخاب یک گزینه پرسیده می‌شود؛ -1 = نوشتن مرور درس، ۰ تا ۲ = نوع آزمون
@@ -439,7 +439,7 @@ private fun CreateExamCard(
                     if (curBook.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         NamePicker(
-                            label = if (action == -1) "فصل" else "فصل (اختیاری)",
+                            label = "فصل (اختیاری)",
                             selected = curChapter,
                             options = chapters,
                             newLabel = "نام فصل تازه (مثلاً فصل ۱)",
@@ -459,7 +459,7 @@ private fun CreateExamCard(
             },
             confirmButton = {
                 TextButton(
-                    enabled = curBook.isNotEmpty() && (action != -1 || curChapter.isNotEmpty()),
+                    enabled = curBook.isNotEmpty(),
                     onClick = {
                         askFor = null
                         if (action == -1) reviewOpen = true else onCreate(action, curBook, curChapter)
@@ -477,7 +477,7 @@ private fun CreateExamCard(
             "خلاصه را خودتان بنویسید یا جواب هوش مصنوعی را بچسبانید",
             onClick = { if (reviewOpen) reviewOpen = false else askFor = -1 }
         )
-        if (reviewOpen && curChapter.isNotEmpty()) {
+        if (reviewOpen && curBook.isNotEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)

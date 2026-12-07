@@ -268,7 +268,7 @@ private fun ReviewBody(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(Ds.spaceLg),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            ManageHeader(title = "بررسی نتیجه", crumb = "معلم ‹ نتیجه‌های رسیده", onBack = onBack)
+            ManageHeader(title = "بررسی نتیجه", crumb = "معلم ‹ ورود آزمون‌های پاسخ داده شده", onBack = onBack)
 
             // ---------- خلاصه ----------
             HeroCard {
@@ -463,13 +463,18 @@ private fun ReviewBody(
                 )
                 Spacer(Modifier.height(8.dp))
                 val found = remember(data.students, query, typed) { InboxLogic.searchStudents(data.students, query, typed) }
-                val shown: List<GStudent> = if (query.isBlank() && !showAll) found.take(5) else found
+                // بدون جست‌وجو فقط نام پیشنهادی (یا نزدیک‌ترین‌ها به نام نوشته‌شده) دیده می‌شود؛ بقیه با جست‌وجو پیدا می‌شوند
+                val shown: List<GStudent> = if (query.isBlank()) {
+                    val sug = found.filter { it.id == suggestedId }
+                    if (sug.isNotEmpty()) sug
+                    else found.filter { com.example.quizapp.InboxLogic.similarity(typed, it.name) >= 1 }.take(3)
+                } else found
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     shown.forEach { st ->
                         PickRow(selId == st.id, st.name, if (st.id == suggestedId) "پیشنهاد" else null) { selId = st.id; newName = null }
                     }
-                    if (query.isBlank() && !showAll && found.size > shown.size) {
-                        TextButton(onClick = { showAll = true }) { Text("نمایش همهٔ ${GradeFmt.fa(found.size.toString())} دانش‌آموز") }
+                    if (query.isBlank() && shown.isEmpty() && data.students.isNotEmpty()) {
+                        Text("نامی پیشنهاد نشد؛ نام را جست‌وجو کنید.", color = cs.onSurfaceVariant, fontSize = Ds.fsSmall)
                     }
                     if (query.isNotBlank() && found.isEmpty()) {
                         Text("دانش‌آموزی با این نام نیست.", color = cs.onSurfaceVariant, fontSize = Ds.fsSmall)

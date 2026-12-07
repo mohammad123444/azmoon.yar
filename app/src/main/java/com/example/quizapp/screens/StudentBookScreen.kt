@@ -20,6 +20,7 @@ fun StudentBookScreen(book: Book, onOpenChapter: (String) -> Unit, onBack: () ->
     val context = androidx.compose.ui.platform.LocalContext.current
     val chapters = com.example.quizapp.NotesStore.visibleChapters(context, book)
     val unsorted = book.unsortedExams
+    val unsortedReview = com.example.quizapp.NotesStore.hasReviews(context, book.name, "")
 
     Column(
         modifier = Modifier
@@ -31,7 +32,7 @@ fun StudentBookScreen(book: Book, onOpenChapter: (String) -> Unit, onBack: () ->
         PageHeader(title = book.name, crumb = "آزمون‌ها", onBack = onBack)
         Spacer(Modifier.height(2.dp))
 
-        if (chapters.isEmpty() && unsorted.isEmpty()) {
+        if (chapters.isEmpty() && unsorted.isEmpty() && !unsortedReview) {
             Text("—", color = MaterialTheme.colorScheme.outline)
         }
         if (chapters.isNotEmpty()) SectionLabel("فصل‌ها", chapters.size)
@@ -45,12 +46,12 @@ fun StudentBookScreen(book: Book, onOpenChapter: (String) -> Unit, onBack: () ->
                 onClick = { onOpenChapter(chapter) }
             )
         }
-        if (unsorted.isNotEmpty()) {
+        if (unsorted.isNotEmpty() || unsortedReview) {
             SectionLabel("سایر")
             ItemCard(
                 icon = "📂",
-                title = "آزمون‌های بدون فصل",
-                subtitle = "${unsorted.size} آزمون",
+                title = if (unsorted.isEmpty()) "مرور درس بدون فصل" else "آزمون‌های بدون فصل",
+                subtitle = if (unsorted.isEmpty()) "مرور درس" else "${unsorted.size} آزمون",
                 onClick = { onOpenChapter("") }
             )
         }

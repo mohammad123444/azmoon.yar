@@ -455,15 +455,20 @@ private fun IntroPart(
                 OutlinedTextField(
                     value = filter,
                     onValueChange = { filter = it.take(40) },
-                    label = { Text("جست‌وجوی نام") },
+                    label = { Text("سه حرف از نامتان را بنویسید") },
                     singleLine = true,
                     shape = RoundedCornerShape(Ds.radiusMd),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
+                // فهرست کامل نشان داده نمی‌شود؛ دانش‌آموز دست‌کم سه حرف از نامش را می‌نویسد تا نامش پیدا شود
+                val ready = filter.trim().length >= 3
                 val shown = remember(filter, shared.roster) {
-                    val q = ExamSearch.tokens(filter)
-                    shared.roster.filter { n -> val k = ExamSearch.normalize(n); q.all { k.contains(it) } }
+                    if (filter.trim().length < 3) emptyList()
+                    else {
+                        val q = ExamSearch.tokens(filter)
+                        shared.roster.filter { n -> val k = ExamSearch.normalize(n); q.all { k.contains(it) } }
+                    }
                 }
                 Surface(
                     shape = RoundedCornerShape(Ds.radiusMd), color = cs.surface,
@@ -471,7 +476,8 @@ private fun IntroPart(
                 ) {
                     if (shown.isEmpty()) {
                         Text(
-                            "نامی با این جست‌وجو پیدا نشد", fontSize = Ds.fsSmall, color = cs.onSurfaceVariant,
+                            if (ready) "نامی با این جست‌وجو پیدا نشد" else "سه حرف از نامتان را بنویسید تا نامتان پیدا شود",
+                            fontSize = Ds.fsSmall, color = cs.onSurfaceVariant,
                             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(Ds.spaceLg)
                         )
                     } else {

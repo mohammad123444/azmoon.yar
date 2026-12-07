@@ -67,5 +67,23 @@ fun main() {
     val rem = Insights.individualRemedial("علی", picks, 1L)!!
     check("remedial title/book/chapter", rem.second.title == "تقویتی فردی: علی" && rem.first == "ریاضی" && rem.second.chapter == "فصل ۴" && rem.second.questions.all { it.id.isEmpty() && it.addedAt == 1L })
     check("no wrong -> null", Insights.individualRemedial("x", emptyList(), 1L) == null)
+
+    // ---- کارنامه ----
+    val cardRes = listOf(res("ریاضی","فصل ۴","c","e2",now-1000,listOf(0,0,0)), res("ریاضی","فصل ۵","h","e3",now-1000,listOf(0,0,0)))
+    val kc = ReportCards.card(cls, "c", cardRes, showRank = true, teacherNote = "یادداشت معلم")!!
+    println(kc.message)
+    check("card overall = avg(12,9,7)", kc.overall == GradeStore.round2((12+9+7)/3.0))
+    check("card rank last-ish", kc.rank == 7 && kc.classSize == 8)
+    check("card points 3 ordered", kc.points.size == 3 && kc.points.map { it.score } == listOf(12.0, 9.0, 7.0))
+    check("card weakness has math", kc.weaknesses.contains("ریاضی") && kc.weaknesses.any { it.contains("فصل ۴") })
+    check("card trend unknown (<4 exams)", kc.trend == ReportCards.TrendKind.UNKNOWN)
+    check("card note appended", kc.message.endsWith("یادداشت معلم"))
+    check("no rank when hidden", ReportCards.card(cls, "c", cardRes, false, "")!!.rank == null)
+    val kd = ReportCards.card(cls, "d", emptyList(), true, "")!!
+    check("d strong math, rank 1", kd.strengths == listOf("ریاضی") && kd.rank == 1 && kd.weaknesses.isEmpty())
+    check("unknown student null", ReportCards.card(cls, "zz", emptyList(), true, "") == null)
+    check("trend up", ReportCards.trendOf(listOf(10.0,10.0,10.0,14.0,14.0,14.0)) == ReportCards.TrendKind.UP)
+    check("trend down", ReportCards.trendOf(listOf(16.0,16.0,16.0,12.0,12.0,12.0)) == ReportCards.TrendKind.DOWN)
+    check("trend steady", ReportCards.trendOf(listOf(15.0,15.0,15.0,15.5,15.0,15.0)) == ReportCards.TrendKind.STEADY)
     println(if (fails == 0) "ALL OK" else "$fails FAILED")
 }

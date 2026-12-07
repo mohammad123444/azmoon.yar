@@ -20,38 +20,38 @@ import java.io.File
  * دانش‌آموزان در خطر و فصل‌های ضعیف. هر بخش به ترتیب و بدون بریدن وسط یک ردیف می‌آید.
  */
 object InsightsPrint {
-    private const val W = 595
-    private const val H = 842
-    private const val M = 32f
+    internal const val W = 595
+    internal const val H = 842
+    internal const val M = 32f
     private const val BOTTOM = H - 44f
-    private const val CONTENT_W = W - 2 * M
+    internal const val CONTENT_W = W - 2 * M
 
-    private val HEAD = Color.rgb(10, 77, 56)
-    private val GREEN = Color.rgb(46, 125, 50)
-    private val GREEN_L = Color.rgb(232, 245, 233)
-    private val BLUE = Color.rgb(21, 101, 192)
-    private val BLUE_L = Color.rgb(227, 242, 253)
-    private val RED = Color.rgb(198, 40, 40)
-    private val RED_L = Color.rgb(253, 236, 234)
-    private val AMBER = Color.rgb(230, 126, 0)
-    private val AMBER_L = Color.rgb(255, 243, 224)
-    private val GRAY_L = Color.rgb(241, 244, 246)
-    private val TRACK = Color.rgb(224, 228, 231)
-    private val LINE = Color.rgb(207, 216, 220)
+    internal val HEAD = Color.rgb(10, 77, 56)
+    internal val GREEN = Color.rgb(46, 125, 50)
+    internal val GREEN_L = Color.rgb(232, 245, 233)
+    internal val BLUE = Color.rgb(21, 101, 192)
+    internal val BLUE_L = Color.rgb(227, 242, 253)
+    internal val RED = Color.rgb(198, 40, 40)
+    internal val RED_L = Color.rgb(253, 236, 234)
+    internal val AMBER = Color.rgb(230, 126, 0)
+    internal val AMBER_L = Color.rgb(255, 243, 224)
+    internal val GRAY_L = Color.rgb(241, 244, 246)
+    internal val TRACK = Color.rgb(224, 228, 231)
+    internal val LINE = Color.rgb(207, 216, 220)
 
     private fun fa(s: String) = GradeFmt.fa(s)
     private fun sc(v: Double) = GradeFmt.fa(ResultLogic.scoreText(v))
 
-    private fun paint(size: Float, bold: Boolean = false, color: Int = Color.BLACK) =
+    internal fun paint(size: Float, bold: Boolean = false, color: Int = Color.BLACK) =
         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = size
             this.color = color
             typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         }
 
-    private fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; this.color = color }
+    internal fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; this.color = color }
 
-    private class Pg(val doc: PdfDocument, val footer: String) {
+    internal class Pg(val doc: PdfDocument, val footer: String) {
         var pageNo = 0
         var page: PdfDocument.Page? = null
         var canvas: Canvas? = null
@@ -82,7 +82,7 @@ object InsightsPrint {
         }
     }
 
-    private fun layout(text: String, p: TextPaint, width: Float, align: Layout.Alignment, maxLines: Int = Int.MAX_VALUE): StaticLayout {
+    internal fun layout(text: String, p: TextPaint, width: Float, align: Layout.Alignment, maxLines: Int = Int.MAX_VALUE): StaticLayout {
         val w = width.toInt().coerceAtLeast(4)
         val b = StaticLayout.Builder.obtain(text, 0, text.length, p, w)
             .setAlignment(align)
@@ -92,7 +92,7 @@ object InsightsPrint {
     }
 
     /** متن داخل یک مستطیل، وسط‌چین عمودی. align: NORMAL = چسبیده به راست (فارسی)، CENTER، OPPOSITE = چپ */
-    private fun cell(c: Canvas, text: String, l: Float, t: Float, w: Float, h: Float, p: TextPaint, align: Layout.Alignment) {
+    internal fun cell(c: Canvas, text: String, l: Float, t: Float, w: Float, h: Float, p: TextPaint, align: Layout.Alignment) {
         if (text.isEmpty()) return
         val pad = 3f
         val ly = layout(text, p, w - 2 * pad, align, maxLines = 1)
@@ -103,7 +103,7 @@ object InsightsPrint {
     }
 
     /** پاراگراف تمام‌عرض در موقعیت فعلی؛ y را پایین می‌برد */
-    private fun para(w: Pg, text: String, p: TextPaint, gapAfter: Float = 4f, align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL) {
+    internal fun para(w: Pg, text: String, p: TextPaint, gapAfter: Float = 4f, align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL) {
         if (text.isEmpty()) return
         val ly = layout(text, p, CONTENT_W, align)
         w.ensure(ly.height.toFloat())

@@ -61,7 +61,8 @@ fun HomeScreen(
     // (کتابی که فقط مرور درس دارد هم نشان داده می‌شود)
     val homeContext = androidx.compose.ui.platform.LocalContext.current
     val visibleBooks = books.filter {
-        it.exams.isNotEmpty() || com.example.quizapp.NotesStore.visibleChapters(homeContext, it).isNotEmpty()
+        it.exams.isNotEmpty() || com.example.quizapp.NotesStore.visibleChapters(homeContext, it).isNotEmpty() ||
+            com.example.quizapp.NotesStore.hasReviews(homeContext, it.name, "")
     }
 
     Column(

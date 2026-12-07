@@ -19,7 +19,17 @@ data class GExam(
 
 data class GSubject(val id: String, val name: String, val exams: List<GExam>)
 
-data class GradeData(val students: List<GStudent>, val subjects: List<GSubject>)
+/** یک «مثبت» یا «منفی» برای یک دانش‌آموز در یک درس (هر زمان که معلم بخواهد؛ تاریخ شمسی با رقم لاتین) */
+data class GMark(
+    val id: String, val studentId: String, val subjectId: String,
+    val positive: Boolean, val date: String, val note: String = ""
+)
+
+data class GradeData(
+    val students: List<GStudent>,
+    val subjects: List<GSubject>,
+    val marks: List<GMark> = emptyList()
+)
 
 /** یک کلاس: سال تحصیلی، مدرسه، پایه و شعبه (همه اختیاری) و دفتر نمرات خودش */
 data class GClass(
@@ -62,7 +72,11 @@ object GradeStore {
             }
             su.put(JSONObject().put("i", s.id).put("n", s.name).put("e", ex))
         }
-        return JSONObject().put("ver", 2).put("students", st).put("subjects", su)
+        val mk = JSONArray()
+        d.marks.forEach {
+            mk.put(JSONObject().put("i", it.id).put("s", it.studentId).put("j", it.subjectId).put("p", it.positive).put("d", it.date).put("n", it.note))
+        }
+        return JSONObject().put("ver", 2).put("students", st).put("subjects", su).put("marks", mk)
     }
 
     fun fromJson(o: JSONObject): GradeData {
@@ -105,7 +119,16 @@ object GradeStore {
             }
             subjects.add(GSubject(x.optString("i").ifBlank { newId() }, name, exams))
         }
-        return GradeData(sortedStudents(students), subjects)
+        val marks = ArrayList<GMark>()
+        val ma = o.optJSONArray("marks")
+        if (ma != null) for (i in 0 until ma.length()) {
+            val x = ma.optJSONObject(i) ?: continue
+            val sid = x.optString("s")
+            val jid = x.optString("j")
+            if (sid.isBlank() || jid.isBlank()) continue
+            marks.add(GMark(x.optString("i").ifBlank { newId() }, sid, jid, x.optBoolean("p", true), x.optString("d"), x.optString("n")))
+        }
+        return GradeData(sortedStudents(students), subjects, marks)
     }
 
     /** دانش‌آموزان همیشه به ترتیب حروف الفبای فارسی */
@@ -228,7 +251,8 @@ object GradeStore {
                 subjects[idx] = old.copy(exams = old.exams + ns.exams.filter { ne -> old.exams.none { it.id == ne.id } })
             }
         }
-        return GradeData(students, subjects)
+        val marks = cur.marks + incoming.marks.filter { m -> cur.marks.none { it.id == m.id } }
+        return GradeData(students, subjects, marks)
     }
 
     /** دفتر نمرات پشتیبان با دفتر فعلی ادغام می‌شود (هر چیز که شناسه‌اش نیست اضافه می‌شود؛ چیزی پاک نمی‌شود) */
@@ -298,7 +322,15 @@ object GradeStore {
 
     fun round2(v: Double): Double = Math.round(v * 100.0) / 100.0
 
-    // ---------- ثبت نمره از «نتیجه‌های رسیده» ----------
+    // ---------- مثبت و منفی ----------
+
+    /** تعداد مثبت و منفی یک دانش‌آموز (subjectId خالی = همهٔ درس‌ها) */
+    fun markCounts(d: GradeData, studentId: String, subjectId: String? = null): Pair<Int, Int> {
+        val l = d.marks.filter { it.studentId == studentId && (subjectId == null || it.subjectId == subjectId) }
+        return l.count { it.positive } to l.count { !it.positive }
+    }
+
+    // ---------- ثبت نمره از «ورود آزمون‌های پاسخ داده شده» ----------
 
     /**
      * جایی که یک نتیجه در دفتر ثبت شده: کلاس، درس، آزمونِ دفتر و دانش‌آموز. نتیجه این را نگه می‌دارد
@@ -360,7 +392,7 @@ object GradeStore {
         val newExams = exams.mapIndexed { i, e -> if (i == eIdx) ex.copy(scores = ex.scores + (sid to v)) else e }
         subjects[sIdx] = subj.copy(exams = newExams)
         val student = students.first { it.id == sid }
-        writeClasses(context, list.mapIndexed { i, c -> if (i == cIdx) c.copy(data = GradeData(students, subjects)) else c })
+        writeClasses(context, list.mapIndexed { i, c -> if (i == cIdx) c.copy(data = c.data.copy(students = students, subjects = subjects)) else c })
         return GradeRef(classId, subj.id, ex.id, sid, student.name, v, System.currentTimeMillis())
     }
 
@@ -374,7 +406,7 @@ object GradeStore {
             if (s.id != ref.subjectId) s
             else s.copy(exams = s.exams.map { e -> if (e.id == ref.examId) e.copy(scores = e.scores - ref.studentId) else e })
         }
-        writeClasses(context, list.mapIndexed { i, c -> if (i == cIdx) c.copy(data = GradeData(d.students, subjects)) else c })
+        writeClasses(context, list.mapIndexed { i, c -> if (i == cIdx) c.copy(data = c.data.copy(subjects = subjects)) else c })
     }
 
     /** نمرهٔ فعلیِ این ثبت در دفتر؛ null = دیگر در دفتر نیست (آزمون، درس یا دانش‌آموز حذف شده) */

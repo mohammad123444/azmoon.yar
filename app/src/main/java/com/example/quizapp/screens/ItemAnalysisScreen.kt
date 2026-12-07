@@ -73,7 +73,7 @@ fun ItemAnalysisScreen(
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)
     ) {
-        ManageHeader(title = "تحلیل آزمون", crumb = group?.title ?: "نتیجه‌های رسیده", onBack = onBack)
+        ManageHeader(title = "تحلیل آزمون", crumb = group?.title ?: "ورود آزمون‌های پاسخ داده شده", onBack = onBack)
         Spacer(Modifier.height(Ds.spaceMd))
 
         if (group == null || report == null) {

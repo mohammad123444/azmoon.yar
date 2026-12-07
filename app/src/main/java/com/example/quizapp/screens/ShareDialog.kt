@@ -571,13 +571,10 @@ fun ShareExamDialog(
                                         },
                                         shape = RoundedCornerShape(Ds.radiusSm)
                                     ) { Text(if (manualOpen) "▲ بستن فهرست" else "✋ انتخاب دستی سوال‌ها") }
-                                    if (manualNow != null) {
-                                        TextButton(onClick = { manualPick = null; manualOpen = false; pickSeed = System.nanoTime() }) {
-                                            Text("↺ تصادفی")
-                                        }
-                                    } else {
-                                        IconAction("🎲", "انتخاب دوباره", { pickSeed = System.nanoTime() }, size = 38.dp, iconSize = 17)
-                                    }
+                                    RandomPawnButton(
+                                        number = selectedIdx.size,
+                                        onPick = { manualPick = null; manualOpen = false; pickSeed = System.nanoTime() }
+                                    )
                                 }
                                 if (manualOpen && manualNow != null) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {

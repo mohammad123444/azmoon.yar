@@ -534,7 +534,7 @@ private fun AddOwnBookDialog(defaultYear: String?, onDismiss: () -> Unit, onAdde
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("افزودن کتاب خودم") },
+        title = { Text("افزودن کتاب از حافظه") },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedButton(
@@ -928,7 +928,7 @@ private fun AddBookBox(onClick: () -> Unit) {
     ) {
         AliveIcon("➕", size = 20)
         Spacer(Modifier.width(10.dp))
-        Text("افزودن کتاب", fontSize = Ds.fsBody, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text("افزودن کتاب از حافظه", fontSize = Ds.fsBody, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         Text("‹", fontSize = Ds.fsXl, color = MaterialTheme.colorScheme.outline)
     }
 }

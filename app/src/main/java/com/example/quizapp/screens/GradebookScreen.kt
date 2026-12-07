@@ -132,6 +132,7 @@ private fun ClassListPane(onBack: () -> Unit, onOpen: (String) -> Unit) {
                                                 ?.let { (it.substring(0, 4).toInt() + 1).toString() } ?: ""
                                             val copy = c.data.copy(
                                                 students = c.data.students.map { it.copy(id = GradeStore.newId()) },
+                                                marks = emptyList(),
                                                 subjects = c.data.subjects.map { GSubject(GradeStore.newId(), it.name, emptyList()) }
                                             )
                                             GradeStore.addClass(context, ny, c.school, c.grade, c.branch, copy)

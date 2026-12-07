@@ -39,7 +39,8 @@ object StudyStats {
     class Snap(val streak: Int, val today: Int, val goal: Int, val goalJustReached: Boolean = false)
 
     private const val PREFS = "study_stats"
-    val GOALS = listOf(5, 10, 20, 30)
+    /** ۰ = «بدون سؤال»: فقط رگهٔ روزانه، بدون هدفِ تعداد سؤال */
+    val GOALS = listOf(0, 5, 10, 20, 30)
 
     private fun dayNumber(): Long {
         val now = System.currentTimeMillis()
@@ -89,7 +90,8 @@ fun StudyStatsCard() {
     var picking by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
     val frac = animatedFraction(if (snap.goal == 0) 0f else snap.today.toFloat() / snap.goal)
-    val done = snap.today >= snap.goal
+    val noGoal = snap.goal == 0
+    val done = !noGoal && snap.today >= snap.goal
     val warn = Tones.warn()
     Card(
         modifier = Modifier.fillMaxWidth().bouncyClickable(MaterialTheme.shapes.medium) { picking = true },
@@ -107,22 +109,24 @@ fun StudyStatsCard() {
                         AliveIcon("🔥", size = 16, color = if (snap.streak > 0) warn.content else cs.outline)
                         Spacer(Modifier.width(Ds.spaceXs))
                         Text(
-                            if (snap.streak > 0) "${faInt(snap.streak)} روز پیاپی" else "رگه را شروع کنید",
+                            if (snap.streak > 0) "${faInt(snap.streak)} روز پیاپی" else "هدف روزانه را شروع کنید",
                             fontSize = Ds.fsCaption, fontWeight = FontWeight.Bold,
                             color = if (snap.streak > 0) warn.content else cs.onSurfaceVariant
                         )
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Text(
+                if (!noGoal) Text(
                     if (done) "هدف امروز انجام شد ✓" else "امروز ${faInt(snap.today)} از ${faInt(snap.goal)} سؤال",
                     fontSize = Ds.fsCaption, color = if (done) cs.primary else cs.onSurfaceVariant,
                     fontWeight = if (done) FontWeight.Bold else FontWeight.Normal
                 )
             }
-            Spacer(Modifier.height(Ds.spaceSm))
-            Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(cs.surfaceVariant)) {
-                Box(modifier = Modifier.fillMaxWidth(frac.coerceIn(0.001f, 1f)).height(6.dp).clip(RoundedCornerShape(50)).background(cs.primary))
+            if (!noGoal) {
+                Spacer(Modifier.height(Ds.spaceSm))
+                Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(cs.surfaceVariant)) {
+                    Box(modifier = Modifier.fillMaxWidth(frac.coerceIn(0.001f, 1f)).height(6.dp).clip(RoundedCornerShape(50)).background(cs.primary))
+                }
             }
         }
     }
@@ -133,7 +137,7 @@ fun StudyStatsCard() {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Ds.spaceSm)) {
                     StudyStats.GOALS.forEach { g ->
-                        SelectRow(selected = snap.goal == g, title = "${faInt(g)} سؤال در روز") {
+                        SelectRow(selected = snap.goal == g, title = if (g == 0) "بدون سؤال" else "${faInt(g)} سؤال در روز") {
                             StudyStats.setGoal(context, g)
                             snap = StudyStats.read(context)
                             picking = false

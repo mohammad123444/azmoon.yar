@@ -271,7 +271,7 @@ fun ClassReportScreen(
                                 })
                                 val made = Insights.individualRemedial(r.name, picks, System.currentTimeMillis())
                                 if (made == null) {
-                                    messages[key] = "نتیجهٔ ثبت‌شده‌ای از این دانش‌آموز نیست که سوال‌های غلطش معلوم باشد. آزمون‌هایش را از «نتیجه‌های رسیده» تأیید و ثبت کنید تا این دکمه سوال‌های غلطش را جمع کند."
+                                    messages[key] = "نتیجهٔ ثبت‌شده‌ای از این دانش‌آموز نیست که سوال‌های غلطش معلوم باشد. آزمون‌هایش را از «ورود آزمون‌های پاسخ داده شده» تأیید و ثبت کنید تا این دکمه سوال‌های غلطش را جمع کند."
                                 } else {
                                     val (bookName, e) = made
                                     val unique = ExamStore.withUniqueTitle(books, bookName, e)

@@ -54,6 +54,7 @@ fun TeacherBookScreen(
     val book = books.firstOrNull { it.name == bookName }
     val chapters = book?.allChapters ?: emptyList()
     val unsorted = book?.unsortedExams ?: emptyList()
+    val unsortedReview = com.example.quizapp.NotesStore.hasReviews(context, bookName, "")
 
     var renameTarget by remember { mutableStateOf<String?>(null) }
     var renameText by remember { mutableStateOf("") }
@@ -125,12 +126,12 @@ fun TeacherBookScreen(
             )
             Spacer(Modifier.height(10.dp))
         }
-        if (unsorted.isNotEmpty()) {
+        if (unsorted.isNotEmpty() || unsortedReview) {
             SectionLabel("سایر")
             ItemCard(
                 icon = "📂",
-                title = "آزمون‌های بدون فصل",
-                subtitle = "${unsorted.size} آزمون",
+                title = if (unsorted.isEmpty()) "مرور درس بدون فصل" else "آزمون‌های بدون فصل",
+                subtitle = if (unsorted.isEmpty()) "مرور درس" else "${unsorted.size} آزمون",
                 onClick = { onOpenChapter("") }
             )
         }

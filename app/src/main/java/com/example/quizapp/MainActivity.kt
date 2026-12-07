@@ -390,7 +390,7 @@ fun AppRoot(
     fun onlyChapter(bookName: String): String? {
         val book = books.firstOrNull { it.name == bookName } ?: return null
         val chapters = NotesStore.visibleChapters(context, book)
-        return if (chapters.size == 1 && book.unsortedExams.isEmpty()) chapters[0] else null
+        return if (chapters.size == 1 && book.unsortedExams.isEmpty() && !NotesStore.hasReviews(context, book.name, "")) chapters[0] else null
     }
 
     val navEnv = NavEnv(
@@ -539,9 +539,15 @@ fun AppRoot(
                     }
                     is Screen.TeacherHub -> com.example.quizapp.screens.TeacherHubScreen(
                         onOpenGradebook = { screen = Screen.Gradebook },
+                        onOpenStudents = { screen = Screen.Students },
                         onOpenResults = { screen = Screen.ResultsList },
                         onOpenAnalysis = { screen = Screen.AnalysisList },
-                        onOpenReport = { screen = Screen.ClassReport(it) }
+                        onOpenReport = { screen = Screen.ClassReport(it) },
+                        onOpenReportCards = { screen = Screen.ReportCards("") }
+                    )
+                    is Screen.ReportCards -> com.example.quizapp.screens.ReportCardsScreen(
+                        presetClassId = s.classId,
+                        onBack = { screen = Screen.TeacherHub }
                     )
                     is Screen.ClassReport -> com.example.quizapp.screens.ClassReportScreen(
                         books = books,
@@ -576,6 +582,9 @@ fun AppRoot(
                         books = books,
                         onBack = { screen = Screen.TeacherHub },
                         onOpen = { screen = Screen.ResultReview(it) }
+                    )
+                    is Screen.Students -> com.example.quizapp.screens.StudentsScreen(
+                        onBack = { screen = Screen.TeacherHub }
                     )
                     is Screen.Gradebook -> com.example.quizapp.screens.GradebookScreen(
                         onBack = { screen = Screen.TeacherHub },
