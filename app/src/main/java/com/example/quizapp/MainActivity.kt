@@ -562,6 +562,7 @@ fun AppRoot(
                     is Screen.ItemAnalysis -> com.example.quizapp.screens.ItemAnalysisScreen(
                         books = books,
                         groupKey = s.groupKey,
+                        onBooksChange = { updateBooks(it) },
                         onBack = { screen = Screen.AnalysisList }
                     )
                     is Screen.ResultsList -> com.example.quizapp.screens.ResultsListScreen(

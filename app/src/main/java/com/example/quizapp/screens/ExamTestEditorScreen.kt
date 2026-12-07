@@ -97,7 +97,7 @@ fun ExamTestEditorScreen(
             .verticalScroll(rememberScrollState())
             .padding(Ds.spaceLg)
     ) {
-        IconAction("→", "بازگشت", onBack, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
+        TextAction("بازگشت", onBack, tone = IconTone.PLAIN)
         Text(
             if (chapter.isBlank()) "کتاب: $bookName" else "کتاب: $bookName — فصل: $chapter",
             color = Color.Gray
@@ -137,7 +137,7 @@ fun ExamTestEditorScreen(
                     ) {
                         Text("سوال ${index + 1}", fontSize = Ds.fsTitle)
                         if (drafts.size > 1) {
-                            IconAction("🗑", "حذف سوال", { drafts.remove(d) }, tone = IconTone.DANGER, size = 38.dp, iconSize = 17)
+                            TextAction("حذف سوال", { drafts.remove(d) }, tone = IconTone.DANGER, height = 36.dp)
                         }
                     }
                     OutlinedTextField(
@@ -169,7 +169,7 @@ fun ExamTestEditorScreen(
         OutlinedButton(
             onClick = { drafts.add(emptyDraft()) },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-        ) { AliveIcon("➕", size = 22) }
+        ) { Text("افزودن سوال") }
         Spacer(Modifier.height(16.dp))
 
         val err = error
@@ -229,7 +229,7 @@ fun ExamTestEditorScreen(
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-        ) { AliveIcon("💾", size = 26) }
+        ) { Text("ذخیره", fontSize = Ds.fsTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
         Spacer(Modifier.height(24.dp))
     }
 }

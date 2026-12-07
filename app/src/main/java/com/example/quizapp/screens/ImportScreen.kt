@@ -466,7 +466,7 @@ private fun CreateExamCard(
                     }
                 ) { Text("ادامه") }
             },
-            dismissButton = { TextButton(onClick = { askFor = null }) { AliveIcon("✕", size = 18) } }
+            dismissButton = { TextButton(onClick = { askFor = null }) { Text("انصراف") } }
         )
     }
 
@@ -586,7 +586,7 @@ private fun NamePicker(
                             if (n.isNotEmpty()) { onAdd(n); newText = ""; open = false }
                         },
                         enabled = newText.isNotBlank()
-                    ) { AliveIcon("➕", size = 20) }
+                    ) { Text("افزودن") }
                 }
             }
         }

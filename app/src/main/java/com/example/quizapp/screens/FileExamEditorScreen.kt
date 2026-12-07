@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -165,7 +166,7 @@ fun FileExamEditorScreen(
             onClick = { questionPicker.launch(mimeTypes) },
             enabled = !loading,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        ) { AliveIcon("📎", size = 22) }
+        ) { Text("افزودن فایل سوال‌ها") }
         Spacer(Modifier.height(24.dp))
 
         // ---- پاسخ‌ها ----
@@ -175,7 +176,7 @@ fun FileExamEditorScreen(
         )
         Spacer(Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("📎 فایل (PDF / عکس)", "✍️ نوشتاری").forEachIndexed { i, label ->
+            listOf("فایل (PDF / عکس)", "نوشتاری").forEachIndexed { i, label ->
                 if (i == answerMode) {
                     Button(
                         onClick = { answerMode = i },
@@ -197,7 +198,7 @@ fun FileExamEditorScreen(
                 onClick = { answerPicker.launch(mimeTypes) },
                 enabled = !loading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) { AliveIcon("📎", size = 22) }
+            ) { Text("افزودن فایل پاسخ‌ها") }
         } else {
             OutlinedTextField(
                 value = answersText,
@@ -271,7 +272,7 @@ fun FileExamEditorScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
         ) {
-            AliveIcon("💾", size = 26)
+            Text("ذخیره", fontSize = Ds.fsTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         }
     }
 }
@@ -303,25 +304,28 @@ private fun FileList(files: MutableList<String>) {
         ) {
             Text(ExamFiles.label(name, i), modifier = Modifier.weight(1f), fontSize = Ds.fsBody)
             if (ExamFiles.isPdf(name)) {
-                IconAction("📤", "ارسال", {
+                TextAction("ارسال", {
                     scope.launch { shareExamFiles(context, listOf(name), "azmoon-pdf-${i + 1}", "ارسال PDF") }
-                }, size = 34.dp, iconSize = 15)
+                }, height = 34.dp)
+                Spacer(Modifier.width(4.dp))
             }
-            IconAction("▲", "بالا", {
+            TextAction("بالا", {
                 if (i > 0) {
                     val t = files[i]
                     files[i] = files[i - 1]
                     files[i - 1] = t
                 }
-            }, enabled = i > 0, size = 34.dp, iconSize = 14)
-            IconAction("▼", "پایین", {
+            }, enabled = i > 0, height = 34.dp)
+            Spacer(Modifier.width(4.dp))
+            TextAction("پایین", {
                 if (i < files.lastIndex) {
                     val t = files[i]
                     files[i] = files[i + 1]
                     files[i + 1] = t
                 }
-            }, enabled = i < files.lastIndex, size = 34.dp, iconSize = 14)
-            IconAction("✕", "حذف", { removeIndex = i }, tone = IconTone.DANGER, size = 34.dp, iconSize = 14)
+            }, enabled = i < files.lastIndex, height = 34.dp)
+            Spacer(Modifier.width(4.dp))
+            TextAction("حذف", { removeIndex = i }, tone = IconTone.DANGER, height = 34.dp)
         }
     }
     removeIndex?.let { idx ->

@@ -257,7 +257,7 @@ fun ExamEditorScreen(
             .verticalScroll(rememberScrollState())
             .padding(Ds.spaceLg)
     ) {
-        IconAction("→", "بازگشت", onBack, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
+        TextAction("بازگشت", onBack, tone = IconTone.PLAIN)
         Text(
             if (chapter.isBlank()) "کتاب: $bookName" else "کتاب: $bookName — فصل: $chapter",
             color = MaterialTheme.colorScheme.outline
@@ -278,31 +278,23 @@ fun ExamEditorScreen(
                     contentColor = if (filled) MaterialTheme.colorScheme.onBackground else Color.White
                 )
             ) {
-                val part = when (kind) {
-                    com.example.quizapp.AiKind.QUESTIONS -> "❓"
-                    com.example.quizapp.AiKind.ANSWERS -> "✅"
-                    else -> "🔍"
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    AliveIcon("📥", size = 18)
-                    AliveIcon(part, size = 18)
-                }
+                Text(label, fontSize = Ds.fsSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            FetchButton("📥 دریافت سوال", com.example.quizapp.AiKind.QUESTIONS, questionsText.isNotBlank())
-            FetchButton("📥 دریافت پاسخ", com.example.quizapp.AiKind.ANSWERS, answersText.isNotBlank())
+            FetchButton("چسباندن سوال", com.example.quizapp.AiKind.QUESTIONS, questionsText.isNotBlank())
+            FetchButton("چسباندن پاسخ", com.example.quizapp.AiKind.ANSWERS, answersText.isNotBlank())
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            FetchButton("📥 دریافت پاسخ تحلیلی", com.example.quizapp.AiKind.ANALYSIS, analysisText.isNotBlank())
+            FetchButton("چسباندن پاسخ تحلیلی", com.example.quizapp.AiKind.ANALYSIS, analysisText.isNotBlank())
             Button(
                 onClick = { saveExam() },
                 enabled = canSave,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-            ) { AliveIcon("💾", size = 22) }
+            ) { Text("ذخیره", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
         }
         if (!canSave) {
             Spacer(Modifier.height(6.dp))
@@ -462,7 +454,7 @@ fun ExamEditorScreen(
                 contentColor = Color.White
             )
         ) {
-            AliveIcon("💾", size = 26)
+            Text("ذخیره", fontSize = Ds.fsTitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         }
         Spacer(Modifier.height(12.dp))
 

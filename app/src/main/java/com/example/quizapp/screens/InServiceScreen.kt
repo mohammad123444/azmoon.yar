@@ -167,7 +167,7 @@ fun InServiceScreen(books: List<Book>, mode: Int = 0, onEnsureBook: (String) -> 
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Ds.spaceSm, vertical = Ds.spaceXs),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
-                IconAction("→", "بازگشت", { viewing = false }, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
+                TextAction("بازگشت", { viewing = false }, tone = IconTone.PLAIN)
                 Text(
                     "فایل آزمون — ${GradeFmt_fa(pages)} صفحه",
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,

@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -186,6 +187,60 @@ fun IconAction(
         Box(Modifier.clearAndSetSemantics { }) {
             AliveIcon(icon, size = iconSize, color = fg, motion = if (enabled) aliveMotionFor(icon) else AliveMotion.PULSE)
         }
+    }
+}
+
+/**
+ * دکمهٔ متنیِ کوچک (جایگزین IconAction در آزمون‌ساز): فقط نوشته، همان رنگ‌بندی و حالت فنری.
+ * نوشتهٔ بلند خودکار کوچک می‌شود تا دو خطی نشود.
+ */
+@Composable
+fun TextAction(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tone: IconTone = IconTone.TONAL,
+    enabled: Boolean = true,
+    height: Dp = 40.dp
+) {
+    val cs = MaterialTheme.colorScheme
+    val bg = when (tone) {
+        IconTone.TONAL -> cs.surfaceVariant
+        IconTone.PRIMARY -> GreenPrimary
+        IconTone.DANGER -> Danger.copy(alpha = 0.12f)
+        IconTone.PLAIN -> Color.Transparent
+    }
+    val fg = when (tone) {
+        IconTone.PRIMARY -> Color.White
+        IconTone.DANGER -> Danger
+        IconTone.PLAIN -> cs.primary
+        else -> cs.onSurfaceVariant
+    }
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val press by animateFloatAsState(
+        if (pressed) 0.94f else 1f,
+        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "textPress"
+    )
+    Box(
+        modifier = modifier
+            .heightIn(min = height)
+            .graphicsLayer { scaleX = press; scaleY = press }
+            .alpha(if (enabled) 1f else 0.38f)
+            .clip(MaterialTheme.shapes.small)
+            .background(bg)
+            .clickable(
+                interactionSource = source,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                onClick = onClick
+            )
+            .padding(horizontal = Ds.spaceMd)
+            .semantics { role = Role.Button },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, fontSize = Ds.fsBody, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
     }
 }
 

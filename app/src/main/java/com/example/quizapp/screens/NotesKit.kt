@@ -93,18 +93,21 @@ fun ReviewEditor(
     )
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        IconAction("🗒", "چسباندن", {
+        TextAction("چسباندن", {
             val t = readClipboard(context)
             if (t.isBlank()) Toast.makeText(context, "چیزی کپی نشده است", Toast.LENGTH_SHORT).show() else text = t
-        }, size = 46.dp, iconSize = 20)
-        IconAction("📝", "کپی پیام خلاصه‌سازی", {
+        }, modifier = Modifier.weight(1f), height = 46.dp)
+        TextAction("کپی پیام خلاصه‌سازی", {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("summary", ExamPrompts.buildSummary()))
             Toast.makeText(context, "پیام خلاصه‌سازی کپی شد", Toast.LENGTH_SHORT).show()
-        }, size = 46.dp, iconSize = 20)
-        IconAction("💾", saveLabel, { onSave(title.trim().ifBlank { defaultTitle }, text.trim()) },
-            tone = IconTone.PRIMARY, enabled = text.isNotBlank(), size = 46.dp, iconSize = 20)
-        if (onCancel != null) IconAction("✕", "انصراف", onCancel, tone = IconTone.PLAIN, size = 46.dp, iconSize = 18)
+        }, modifier = Modifier.weight(1f), height = 46.dp)
+    }
+    Spacer(Modifier.height(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        TextAction(saveLabel, { onSave(title.trim().ifBlank { defaultTitle }, text.trim()) },
+            tone = IconTone.PRIMARY, enabled = text.isNotBlank(), modifier = Modifier.weight(1f), height = 46.dp)
+        if (onCancel != null) TextAction("انصراف", onCancel, tone = IconTone.PLAIN, modifier = Modifier.weight(1f), height = 46.dp)
     }
 }
 
@@ -216,7 +219,7 @@ fun NotesCard(bookName: String, chapter: String, editable: Boolean) {
                                 ReviewLines(r.text)
                                 Spacer(Modifier.height(10.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                    IconAction("📤", "ارسال", {
+                                    TextAction("ارسال", {
                                         val text = bookName + (if (chapter.isNotBlank()) " ‹ $chapter" else "") +
                                             "\n" + reviewTitle(r, i) + "\n\n" + r.text
                                         val send = Intent(Intent.ACTION_SEND).apply {
@@ -230,8 +233,8 @@ fun NotesCard(bookName: String, chapter: String, editable: Boolean) {
                                         }
                                     }, tone = IconTone.PRIMARY)
                                     if (editable) {
-                                        IconAction("✏️", "ویرایش", { editIndex = i })
-                                        IconAction("🗑", "پاک", { deleteIndex = i }, tone = IconTone.DANGER)
+                                        TextAction("ویرایش", { editIndex = i })
+                                        TextAction("حذف", { deleteIndex = i }, tone = IconTone.DANGER)
                                     }
                                 }
                             }
@@ -263,7 +266,7 @@ fun NotesCard(bookName: String, chapter: String, editable: Boolean) {
                         }
                     }
                 } else {
-                    IconAction("➕", "افزودن مرور درس", { editIndex = -2 }, tone = IconTone.PRIMARY, size = 46.dp, iconSize = 20)
+                    TextAction("افزودن مرور درس", { editIndex = -2 }, tone = IconTone.PRIMARY, height = 46.dp)
                 }
             }
         }

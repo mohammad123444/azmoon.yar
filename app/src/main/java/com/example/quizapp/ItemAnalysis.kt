@@ -177,6 +177,29 @@ object ItemAnalysis {
         else -> "تمایز منفی؛ سوال را بازبینی کنید"
     }
 
+    /** سوالی که کمتر از این درصد کلاس درست زده باشد، «ضعف کلاس» حساب می‌شود */
+    const val REMEDIAL_PERCENT = 50
+
+    /** سوال‌ها از سخت به آسان (پایهٔ آزمون تقویتی) */
+    fun hardestFirst(rep: Report): List<Row> = rep.rows.sortedWith(compareBy<Row>({ it.percent }, { it.number }))
+
+    /** تعداد پیشنهادیِ سوال تقویتی: همهٔ ضعف‌ها، حداقل ۳ سوال (یا همهٔ سوال‌ها اگر کمتر است) */
+    fun defaultRemedialCount(rep: Report): Int {
+        val n = rep.rows.size
+        if (n == 0) return 0
+        val below = rep.rows.count { it.percent < REMEDIAL_PERCENT }
+        return below.coerceAtLeast(minOf(3, n)).coerceAtMost(n)
+    }
+
+    /** آزمون تقویتی از سوال‌های انتخاب‌شده؛ به ترتیب شمارهٔ سوال در آزمون اصلی. شناسهٔ سوال‌ها هنگام ذخیره تازه ساخته می‌شود */
+    fun remedialExam(exam: Exam, rows: List<Row>): Exam {
+        val now = System.currentTimeMillis()
+        val qs = rows.sortedBy { it.number }
+            .mapNotNull { exam.questions.getOrNull(it.number - 1) }
+            .map { it.copy(id = "", addedAt = now) }
+        return Exam(title = "تقویتی: " + exam.title, questions = qs, chapter = exam.chapter)
+    }
+
     /** متن خلاصه برای کپی و فرستادن (مثلاً در گروه معلم‌ها) */
     fun summaryText(title: String, rep: Report): String {
         val sb = StringBuilder()

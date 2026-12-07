@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +58,7 @@ private fun levelTone(l: ItemAnalysis.Level): Tone = when (l) {
 fun ItemAnalysisScreen(
     books: List<Book>,
     groupKey: String,
+    onBooksChange: (List<Book>) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -65,6 +67,8 @@ fun ItemAnalysisScreen(
     }
     val report = remember(group) { group?.let { ItemAnalysis.analyze(it.items, it.source.exam) } }
     var sortMode by remember { mutableIntStateOf(0) } // ۰ سخت‌ترین اول، ۱ به ترتیب سوال
+    var remedialCount by remember(report) { mutableIntStateOf(report?.let { ItemAnalysis.defaultRemedialCount(it) } ?: 0) }
+    var createdTitle by remember(groupKey) { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)
@@ -121,6 +125,67 @@ fun ItemAnalysisScreen(
                     }
                 }
                 Text(fa(cnt), fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold, modifier = Modifier.width(32.dp).padding(start = Ds.spaceSm))
+            }
+        }
+
+        // ---- آزمون تقویتی ----
+        val srcExam = group.source.exam
+        if (srcExam != null && !srcExam.isFileExam && report.rows.isNotEmpty()) {
+            SectionLabel("آزمون تقویتی")
+            val hardest = ItemAnalysis.hardestFirst(report)
+            val picked = hardest.take(remedialCount.coerceIn(1, hardest.size))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = Ds.elevCard),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(Ds.spaceMd)) {
+                    Text(
+                        "سوال‌هایی که کلاس بیشتر غلط زده در یک آزمون تازه جمع می‌شود. تعداد سوال‌ها را خودتان تعیین کنید.",
+                        fontSize = Ds.fsSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(Ds.spaceSm))
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        TextAction("کمتر", { remedialCount = (remedialCount - 1).coerceAtLeast(1) }, enabled = picked.size > 1, height = 36.dp)
+                        Text(
+                            "${fa(picked.size)} سوال از ${fa(hardest.size)}",
+                            fontSize = Ds.fsBody, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f).padding(horizontal = Ds.spaceSm),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        TextAction("بیشتر", { remedialCount = (remedialCount + 1).coerceAtMost(hardest.size) }, enabled = picked.size < hardest.size, height = 36.dp)
+                    }
+                    Spacer(Modifier.height(Ds.spaceSm))
+                    Text(
+                        picked.sortedBy { it.number }.joinToString("، ") { "سوال ${fa(it.number)} (${fa(it.percent)}٪)" },
+                        fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(Ds.spaceMd))
+                    val done = createdTitle
+                    if (done == null) {
+                        TextAction(
+                            "ساخت آزمون تقویتی",
+                            {
+                                val bookName = group.source.bookName.ifBlank { "آزمون‌های تقویتی" }
+                                val exam = com.example.quizapp.ExamStore.withUniqueTitle(
+                                    books, bookName, ItemAnalysis.remedialExam(srcExam, picked)
+                                )
+                                onBooksChange(com.example.quizapp.ExamStore.saveExam(books, bookName, null, exam))
+                                createdTitle = "«${exam.title}» در کتاب «$bookName» ساخته شد. از بخش مدیریت می‌توانید برای دانش‌آموزان بفرستید."
+                                Toast.makeText(context, "آزمون تقویتی ساخته شد", Toast.LENGTH_SHORT).show()
+                            },
+                            tone = IconTone.PRIMARY, modifier = Modifier.fillMaxWidth(), height = 48.dp
+                        )
+                    } else {
+                        val ok = Tones.success()
+                        Text(
+                            "✅ $done", fontSize = Ds.fsSmall, color = ok.content,
+                            modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(ok.container).padding(Ds.spaceSm)
+                        )
+                    }
+                }
             }
         }
 
