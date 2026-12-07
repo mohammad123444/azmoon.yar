@@ -137,10 +137,12 @@ fun SectionCard(
         shape = RoundedCornerShape(Ds.radiusLg), color = cs.surface,
         border = BorderStroke(Ds.borderThin, animSel(done, cs.primary.copy(alpha = 0.5f), cs.outlineVariant))
     ) {
+        Box {
+        if (icon != null) CornerTab(icon)
         Column(modifier = Modifier.fillMaxWidth().animateContentSize().padding(Ds.spaceLg)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
-                    IconBadge(icon, 36)
+                    Spacer(Modifier.width(CornerTabWidth + 6.dp - Ds.spaceLg))
                 } else {
                     Box(
                         modifier = Modifier.size(30.dp).popOnSelect(done).clip(CircleShape)
@@ -153,13 +155,14 @@ fun SectionCard(
                         )
                     }
                 }
-                Spacer(Modifier.width(Ds.spaceMd))
+                if (icon == null) Spacer(Modifier.width(Ds.spaceMd))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(title, fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold, color = cs.onSurface)
                 }
             }
             Spacer(Modifier.height(Ds.spaceMd))
             content()
+        }
         }
     }
 }

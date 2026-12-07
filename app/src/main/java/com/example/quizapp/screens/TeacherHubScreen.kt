@@ -84,7 +84,8 @@ fun TeacherHubScreen(
 fun ResultsListScreen(
     books: List<Book>,
     onBack: () -> Unit,
-    onOpen: (resultId: String) -> Unit
+    onOpen: (resultId: String) -> Unit,
+    onAnalyze: (groupKey: String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -250,6 +251,13 @@ fun ResultsListScreen(
             SectionLabel(g.title, items.size)
             if (g.info.isNotBlank()) {
                 Text(g.info, fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = Ds.spaceSm))
+            }
+            if (g.source.exam != null && g.items.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = { onAnalyze(g.key) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                ) { Text("📊 تحلیل سوال‌های این آزمون") }
+                Spacer(Modifier.height(Ds.spaceSm))
             }
             items.forEachIndexed { rowIndex, s ->
               StaggerIn(rowIndex) {

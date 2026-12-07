@@ -184,6 +184,26 @@ fun IconBadge(icon: String, size: Int = 38) {
     ) { AliveIcon(icon, size = size / 2, color = MaterialTheme.colorScheme.primary) }
 }
 
+/** پهنای نشان گوشه + فاصله تا عنوان؛ عنوانِ کارت به‌اندازهٔ همین از لبه فاصله می‌گیرد (بدون پدینگِ کارت) */
+val CornerTabWidth = 30.dp
+val CornerTabTitleInset = CornerTabWidth - 12.dp + 6.dp
+
+/**
+ * نشان گوشهٔ کارت: شکلکِ کوچک، چسبیده به گوشهٔ بالا-شروع کادر (در فارسی بالا-راست).
+ * به‌جای جعبهٔ ۳۸ دی‌پی کنار عنوان، فقط گوشه را می‌گیرد؛ توضیح و برچسب‌های زیر عنوان تا لبهٔ کارت کشیده می‌شوند.
+ * باید اولین فرزندِ Box باشد تا محتوای کارت (و لمس) روی آن بیاید.
+ */
+@Composable
+fun androidx.compose.foundation.layout.BoxScope.CornerTab(icon: String) {
+    Box(
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .size(width = CornerTabWidth, height = 26.dp)
+            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(bottomEnd = Ds.radiusSm)),
+        contentAlignment = Alignment.Center
+    ) { AliveIcon(icon, size = 15, color = MaterialTheme.colorScheme.primary) }
+}
+
 /**
  * کارت فهرست: شکلک، عنوان، توضیح، برچسب‌ها و (اختیاری) نوار دکمه‌ها در پایین کارت.
  * onClick خالی باشد، کارت فقط نمایشی است.
@@ -213,16 +233,24 @@ fun ItemCard(
         elevation = CardDefaults.cardElevation(defaultElevation = Ds.elevCard),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
+        // بدون leading: شکلک به‌صورت نشان گوشه می‌آید. با leading (چک‌باکس انتخاب) همان جعبهٔ کنار عنوان می‌ماند
+        val corner = leading == null
+        Box {
+        if (corner) CornerTab(icon)
         Column(modifier = Modifier.animateContentSize().padding(horizontal = Ds.spaceMd, vertical = Ds.spaceSm + 2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (leading != null) {
                     leading()
                     Spacer(Modifier.width(6.dp))
+                    IconBadge(icon)
+                    Spacer(Modifier.width(12.dp))
                 }
-                IconBadge(icon)
-                Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(
+                        title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = if (corner) Modifier.padding(start = CornerTabTitleInset) else Modifier
+                    )
                     if (showSubtitle && !subtitle.isNullOrBlank() && (!collapsible || expanded)) {
                         Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = Ds.fsSmall, maxLines = 2)
                     }
@@ -237,6 +265,7 @@ fun ItemCard(
                 } else if (onClick != null) Text("‹", fontSize = Ds.fsHero, color = MaterialTheme.colorScheme.outline)
             }
             if (footer != null && (!collapsible || expanded)) footer()
+        }
         }
     }
 }

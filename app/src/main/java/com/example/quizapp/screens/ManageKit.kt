@@ -273,15 +273,18 @@ fun FoldCard(
         elevation = CardDefaults.cardElevation(defaultElevation = Ds.elevCard),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
+        Box {
+        CornerTab(icon)
         Column(modifier = Modifier.padding(horizontal = Ds.spaceMd, vertical = Ds.spaceMd)) {
             Row(
                 modifier = Modifier.fillMaxWidth().clip(shape).clickable { open = !open },
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconBadge(icon)
-                Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = CornerTabTitleInset)
+                    )
                 }
                 Box(
                     modifier = Modifier
@@ -311,6 +314,7 @@ fun FoldCard(
                     content()
                 }
             }
+        }
         }
     }
 }

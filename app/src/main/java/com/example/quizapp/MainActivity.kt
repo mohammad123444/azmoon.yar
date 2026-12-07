@@ -553,10 +553,16 @@ fun AppRoot(
                         onEnsureBook = { n -> if (books.none { it.name == n }) updateBooks(ExamStore.addBook(books, n)) },
                         onBack = { screen = Screen.Import() }
                     )
+                    is Screen.ItemAnalysis -> com.example.quizapp.screens.ItemAnalysisScreen(
+                        books = books,
+                        groupKey = s.groupKey,
+                        onBack = { screen = Screen.ResultsList }
+                    )
                     is Screen.ResultsList -> com.example.quizapp.screens.ResultsListScreen(
                         books = books,
                         onBack = { screen = Screen.TeacherHub },
-                        onOpen = { screen = Screen.ResultReview(it) }
+                        onOpen = { screen = Screen.ResultReview(it) },
+                        onAnalyze = { screen = Screen.ItemAnalysis(it) }
                     )
                     is Screen.Gradebook -> com.example.quizapp.screens.GradebookScreen(
                         onBack = { screen = Screen.TeacherHub },
