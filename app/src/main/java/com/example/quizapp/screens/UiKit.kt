@@ -174,14 +174,14 @@ fun SectionLabel(text: String, count: Int? = null) {
 
 /** نشان گرد با شکلک */
 @Composable
-fun IconBadge(icon: String, size: Int = 44) {
+fun IconBadge(icon: String, size: Int = 38) {
     Box(
         modifier = Modifier
             .size(size.dp)
             .clip(androidx.compose.material3.MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center
-    ) { AliveIcon(icon, size = size / 2) }
+    ) { AliveIcon(icon, size = size / 2, color = MaterialTheme.colorScheme.primary) }
 }
 
 /**
@@ -205,7 +205,7 @@ fun ItemCard(
     // collapsible: توضیح (مثل تعداد آزمون) و نوار دکمه‌ها (▲ ▼ ویرایش حذف) پشت یک فلش تاشو هستند
     var expanded by remember { mutableStateOf(false) }
     val shape = MaterialTheme.shapes.medium
-    val clickMod = if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier
+    val clickMod = if (onClick != null) Modifier.bouncyClickable(shape = shape, onClick = onClick) else Modifier
     Card(
         modifier = modifier.fillMaxWidth().then(clickMod),
         shape = shape,
@@ -213,7 +213,7 @@ fun ItemCard(
         elevation = CardDefaults.cardElevation(defaultElevation = Ds.elevCard),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(modifier = Modifier.animateContentSize().padding(horizontal = Ds.spaceMd, vertical = Ds.spaceMd)) {
+        Column(modifier = Modifier.animateContentSize().padding(horizontal = Ds.spaceMd, vertical = Ds.spaceSm + 2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (leading != null) {
                     leading()
@@ -243,20 +243,20 @@ fun ItemCard(
 
 /** کارت اقدام (مثلاً «ساخت آزمون»): شکلک و عنوان (بدون توضیح). primary = رنگ اصلی */
 @Composable
-fun ActionCard(icon: String, title: String, desc: String = "", onClick: () -> Unit, primary: Boolean = false) {
+fun ActionCard(icon: String, title: String, desc: String = "", onClick: () -> Unit, primary: Boolean = false, modifier: Modifier = Modifier) {
     val shape = MaterialTheme.shapes.medium
     val bg = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
     val fg = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     val sub = if (primary) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
     Card(
-        modifier = Modifier.fillMaxWidth().clip(shape).clickable(onClick = onClick),
+        modifier = modifier.fillMaxWidth().bouncyClickable(shape = shape, onClick = onClick),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = bg),
         elevation = CardDefaults.cardElevation(defaultElevation = if (primary) 3.dp else 1.dp),
         border = if (primary) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Row(modifier = Modifier.padding(Ds.spaceMd), verticalAlignment = Alignment.CenterVertically) {
-            AliveIcon(icon, size = 26)
+        Row(modifier = Modifier.padding(horizontal = Ds.spaceMd, vertical = Ds.spaceSm + 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            AliveIcon(icon, size = 22, color = fg)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, color = fg, fontWeight = FontWeight.Bold, fontSize = Ds.fsTitle)

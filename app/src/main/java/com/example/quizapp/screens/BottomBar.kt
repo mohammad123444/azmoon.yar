@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,14 +82,16 @@ fun RowScope.BarButton(
 ) {
     val shape = androidx.compose.material3.MaterialTheme.shapes.small
     val pad = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-    val mod = Modifier.weight(weight).height(42.dp)
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val mod = Modifier.weight(weight).height(42.dp).pressScale(src)
     if (kind == BarKind.Outline) {
         OutlinedButton(
             onClick = onClick,
             modifier = mod,
             enabled = enabled,
             shape = shape,
-            contentPadding = pad
+            contentPadding = pad,
+            interactionSource = src
         ) { Text(text, fontSize = Ds.fsBody, maxLines = 1) }
     } else {
         val bg: Color
@@ -105,6 +108,7 @@ fun RowScope.BarButton(
             enabled = enabled,
             shape = shape,
             contentPadding = pad,
+            interactionSource = src,
             colors = ButtonDefaults.buttonColors(
                 containerColor = bg,
                 contentColor = fg,

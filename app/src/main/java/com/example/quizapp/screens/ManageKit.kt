@@ -158,7 +158,21 @@ fun ManageTabs(selected: Int, onSelect: (Int) -> Unit) {
 /** دکمهٔ اصلیِ سرتیتر (مثلاً «افزودن فصل»): فقط آیکونِ ➕ ؛ نام برای دسترس‌پذیری می‌ماند */
 @Composable
 fun HeaderActionButton(label: String, onClick: () -> Unit) {
-    IconAction("➕", label.removePrefix("➕").trim(), onClick, tone = IconTone.PRIMARY, size = 42.dp, iconSize = 18)
+    val text = label.removePrefix("➕").trim()
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Row(
+        modifier = Modifier
+            .pressScale(src, 0.94f)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.primary)
+            .clickable(interactionSource = src, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
+            .padding(start = Ds.spaceSm, end = Ds.spaceMd, top = Ds.spaceXs + 1.dp, bottom = Ds.spaceXs + 1.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AliveIcon("➕", size = 15, color = MaterialTheme.colorScheme.onPrimary, animated = false)
+        Spacer(Modifier.width(Ds.spaceXs))
+        Text(text, fontSize = Ds.fsCaption, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary, maxLines = 1)
+    }
 }
 
 /**

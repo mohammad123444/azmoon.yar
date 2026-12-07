@@ -259,10 +259,13 @@ internal fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubje
 
     // ---- حذف ----
     deleteStudent?.let { st ->
+        val undo = LocalUndo.current
         ConfirmDeleteDialog(
             title = "آیا مطمئن هستید؟",
-            message = "«${st.name}» و همهٔ نمره‌هایش پاک می‌شود.",
+            message = "«${st.name}» و همهٔ نمره‌هایش پاک می‌شود. چند ثانیه فرصت دارید برش گردانید.",
             onConfirm = {
+                val before = data
+                undo.offer("«${st.name}» حذف شد") { h.update(before) }
                 h.update(
                     data.copy(
                         students = data.students.filter { it.id != st.id },
@@ -277,10 +280,13 @@ internal fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubje
         )
     }
     deleteSubject?.let { su ->
+        val undo = LocalUndo.current
         ConfirmDeleteDialog(
             title = "آیا مطمئن هستید؟",
-            message = "درس «${su.name}» با ${faInt(su.exams.size)} آزمون و همهٔ نمره‌هایش پاک می‌شود.",
+            message = "درس «${su.name}» با ${faInt(su.exams.size)} آزمون و همهٔ نمره‌هایش پاک می‌شود. چند ثانیه فرصت دارید برش گردانید.",
             onConfirm = {
+                val before = data
+                undo.offer("درس «${su.name}» حذف شد") { h.update(before) }
                 h.update(data.copy(subjects = data.subjects.filter { it.id != su.id }))
                 deleteSubject = null
             },

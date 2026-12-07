@@ -325,11 +325,16 @@ private fun FileList(files: MutableList<String>) {
         }
     }
     removeIndex?.let { idx ->
+        val undo = LocalUndo.current
         ConfirmDeleteDialog(
             title = "آیا مطمئن هستید؟",
-            message = "این فایل از فهرست حذف می‌شود.",
+            message = "این فایل از فهرست حذف می‌شود. چند ثانیه فرصت دارید برش گردانید.",
             onConfirm = {
-                if (idx in files.indices) files.removeAt(idx)
+                if (idx in files.indices) {
+                    val removed = files[idx]
+                    undo.offer("فایل حذف شد") { files.add(idx.coerceAtMost(files.size), removed) }
+                    files.removeAt(idx)
+                }
                 removeIndex = null
             },
             onDismiss = { removeIndex = null }

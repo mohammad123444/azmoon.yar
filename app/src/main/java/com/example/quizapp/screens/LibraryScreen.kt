@@ -919,7 +919,7 @@ private fun AddBookBox(onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = 44.dp)
             .clip(shape)
             .background(libraryBoxColor())
             .clickable(onClick = onClick)

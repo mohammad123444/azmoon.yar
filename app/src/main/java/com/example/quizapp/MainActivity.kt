@@ -41,6 +41,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import com.example.quizapp.screens.Text
 import com.example.quizapp.screens.Ds
+import com.example.quizapp.screens.EmphasizedEasing
+import com.example.quizapp.screens.BounceIcon
 import com.example.quizapp.screens.AliveIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -235,7 +237,7 @@ private fun BottomTabs(screen: Screen, onGo: (Screen) -> Unit) {
         val tabs = listOf(
             Triple("👩‍🏫", "معلم", Screen.TeacherHub as Screen),
             Triple("🎓", "آزمون‌ها", Screen.Home as Screen),
-            Triple("📥", "آزمون‌ساز", Screen.Import() as Screen),
+            Triple("✨", "آزمون‌ساز", Screen.Import() as Screen),
             Triple("🗂️", "مدیریت", Screen.Library as Screen)
         )
         tabs.forEach { (icon, label, target) ->
@@ -248,7 +250,7 @@ private fun BottomTabs(screen: Screen, onGo: (Screen) -> Unit) {
             NavigationBarItem(
                 selected = selected,
                 onClick = { if (!selected) onGo(target) },
-                icon = { Text(icon, fontSize = Ds.fsLarge) },
+                icon = { BounceIcon(selected) { AliveIcon(icon, size = 22, animated = false) } },
                 label = { Text(label, maxLines = 1, fontSize = Ds.fsCaption, overflow = TextOverflow.Ellipsis) },
                 alwaysShowLabel = true
             )
@@ -444,10 +446,12 @@ fun AppRoot(
                     transitionSpec = {
                         val back = parentOf(initialState) == targetState
                         val dir = (if (back) -1 else 1) * (if (rtl) -1 else 1)
-                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240, delayMillis = 60)) +
-                            androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(280)) { dir * it / 12 }) togetherWith
-                            (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) +
-                                androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(280)) { -dir * it / 12 })
+                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(300, delayMillis = 90, easing = EmphasizedEasing)) +
+                            androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(420, easing = EmphasizedEasing)) { dir * it / 5 } +
+                            androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(420, easing = EmphasizedEasing), initialScale = 0.94f)) togetherWith
+                            (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) +
+                                androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(420, easing = EmphasizedEasing)) { -dir * it / 8 } +
+                                androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(300, easing = EmphasizedEasing), targetScale = 0.96f))
                     },
                     label = "screen"
                 ) { s ->

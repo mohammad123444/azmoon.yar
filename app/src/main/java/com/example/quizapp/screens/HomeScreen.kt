@@ -166,23 +166,27 @@ private fun ColumnScope.HomeContent(
     } else {
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(Ds.spaceSm)
         ) {
+            item {
+                Spacer(Modifier.height(Ds.spaceSm))
+                StudyStatsCard()
+            }
             if (resume != null) {
                 item {
-                    Spacer(Modifier.height(8.dp))
                     ResumeCard(session = resume.first, exam = resume.second, onResume = { onResume(resume.first, resume.second) })
                 }
             }
             item { SectionLabel("آزمون‌های من", visibleBooks.size) }
             val bookKeys = uniqueKeys(visibleBooks.map { it.name })
-            itemsIndexed(visibleBooks, key = { i, _ -> bookKeys[i] }) { _, book ->
-                ItemCard(
-                    icon = "📚",
-                    title = book.name,
-                    onClick = { onOpenBook(book.name) },
-                    modifier = Modifier.animateItem()
-                )
+            itemsIndexed(visibleBooks, key = { i, _ -> bookKeys[i] }) { i, book ->
+                StaggerIn(i, Modifier.animateItem()) {
+                    ItemCard(
+                        icon = "📚",
+                        title = book.name,
+                        onClick = { onOpenBook(book.name) }
+                    )
+                }
             }
             item { Spacer(Modifier.height(8.dp)) }
         }
@@ -221,8 +225,9 @@ private fun EmptyHome(onGoImport: () -> Unit, onGoTeacher: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         EmptyHint("🎓", "هنوز آزمونی ندارید\nیک آزمون بسازید یا فایل آزمونی را که معلم فرستاده دریافت کنید.")
         Spacer(Modifier.height(12.dp))
-        ActionCard("📥", "آزمون‌ساز", onClick = onGoImport, primary = true)
-        Spacer(Modifier.height(8.dp))
-        ActionCard("🗂️", "مدیریت", onClick = onGoTeacher)
+        Row(horizontalArrangement = Arrangement.spacedBy(Ds.spaceSm)) {
+            ActionCard("✨", "آزمون‌ساز", onClick = onGoImport, primary = true, modifier = Modifier.weight(1f))
+            ActionCard("🗂️", "مدیریت", onClick = onGoTeacher, modifier = Modifier.weight(1f))
+        }
     }
 }

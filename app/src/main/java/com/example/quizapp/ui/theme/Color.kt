@@ -2,12 +2,12 @@ package com.example.quizapp.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val GreenPrimary = Color(0xFF2E7D32)
-val GreenDark = Color(0xFF1B5E20)
-val GreenLight = Color(0xFFE8F5E9)
-val BlueSecondary = Color(0xFF4FC3F7)
+val GreenPrimary = Color(0xFF0F8B63)
+val GreenDark = Color(0xFF0A4D38)
+val GreenLight = Color(0xFFDDF3EA)
+val BlueSecondary = Color(0xFF6EC3F4)
 val LinkBlue = Color(0xFF0277BD)
-val GreenPrimaryDarkMode = Color(0xFF66BB6A)
+val GreenPrimaryDarkMode = Color(0xFF4FD1A1)
 
 // ---------------------------------------------------------------------------
 // پالت معنایی یکدست: خطا، هشدار، اطلاعات، موفقیت، و خاکستری‌های خنثی.
@@ -32,7 +32,7 @@ object Tones {
     private fun dark() = androidx.compose.foundation.isSystemInDarkTheme()
 
     @androidx.compose.runtime.Composable
-    fun success() = if (dark()) Tone(Color(0xFF1E3A27), Color(0xFFBFE8C8)) else Tone(Color(0xFFE8F5E9), Color(0xFF1B5E20))
+    fun success() = if (dark()) Tone(Color(0xFF17382C), Color(0xFFBDEBD6)) else Tone(Color(0xFFDDF3EA), Color(0xFF0A4D38))
 
     @androidx.compose.runtime.Composable
     fun warn() = if (dark()) Tone(Color(0xFF3E3418), Color(0xFFFFE082)) else Tone(Color(0xFFFFF3CD), Color(0xFF5D4300))

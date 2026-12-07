@@ -193,6 +193,9 @@ fun ExamModeScreen(
     LaunchedEffect(finished, marks.toMap()) {
         if (finished) WrongStore.record(wrongContext, bookName, exam.chapter, questions, marks.toMap())
     }
+    androidx.compose.runtime.LaunchedEffect(finished) {
+        if (finished && questions.isNotEmpty()) StudyStats.record(wrongContext, questions.size)
+    }
 
     // ذخیرهٔ خودکار (با کمی تأخیر تا با هر حرف نوشتن ذخیره نشود) و ذخیره هنگام خروج از صفحه
     LaunchedEffect(index, finished, answers.toMap(), marks.toMap()) {

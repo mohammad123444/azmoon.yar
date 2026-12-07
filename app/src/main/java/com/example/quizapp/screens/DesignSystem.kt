@@ -62,7 +62,7 @@ object Ds {
     val headerElevation = 3.dp
 
     // ارتفاع کارت‌ها
-    val elevCard = 1.dp
+    val elevCard = 0.dp
     val elevRaised = 4.dp
 
     // مقیاس اندازهٔ متن (فقط از همین‌ها استفاده شود)

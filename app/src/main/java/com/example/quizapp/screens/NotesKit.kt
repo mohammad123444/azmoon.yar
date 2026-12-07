@@ -271,10 +271,13 @@ fun NotesCard(bookName: String, chapter: String, editable: Boolean) {
 
     if (deleteIndex in reviews.indices) {
         val r = reviews[deleteIndex]
+        val undo = LocalUndo.current
         ConfirmDeleteDialog(
             title = "آیا مطمئن هستید؟",
-            message = "«${reviewTitle(r, deleteIndex)}» پاک می‌شود.",
+            message = "«${reviewTitle(r, deleteIndex)}» پاک می‌شود. چند ثانیه فرصت دارید برش گردانید.",
             onConfirm = {
+                val before = reviews.toList()
+                undo.offer("«${reviewTitle(r, deleteIndex)}» حذف شد") { commit(before) }
                 commit(reviews.toMutableList().also { it.removeAt(deleteIndex) })
                 openIndex = -1
                 editIndex = -1

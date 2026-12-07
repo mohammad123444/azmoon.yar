@@ -93,33 +93,41 @@ fun aliveMotionFor(icon: String): AliveMotion = when {
     else -> AliveMotion.PULSE
 }
 
-/** شکلکِ زنده (بدون دکمه): آرام نفس می‌کشد / تکان می‌خورد */
+/** شکلکِ زنده (بدون دکمه): آیکن برداریِ مدرن (یا ایموجی اگر نگاشتی نداشته باشد)؛ animated=false یعنی ساکن */
 @Composable
 fun AliveIcon(
     icon: String,
     modifier: Modifier = Modifier,
     size: Int = 20,
     color: Color = Color.Unspecified,
-    motion: AliveMotion = aliveMotionFor(icon)
+    motion: AliveMotion = aliveMotionFor(icon),
+    animated: Boolean = true
 ) {
     val clock = LocalAliveClock.current
     val offset = remember(icon) { ((icon.hashCode() and 0x7fffffff) % 100) / 100f }
-    Text(
-        icon,
-        fontSize = size.sp,
-        color = color,
-        modifier = modifier.graphicsLayer {
-            val p = (clock.value + offset) % 1f
-            val s = sin(p * 2f * PI.toFloat())
-            when (motion) {
-                AliveMotion.PULSE -> { val k = 1f + 0.07f * s; scaleX = k; scaleY = k }
-                AliveMotion.WIGGLE -> rotationZ = 9f * s
-                AliveMotion.FLOAT -> translationY = -3.dp.toPx() * s
-                AliveMotion.SHAKE -> rotationZ = 7f * sin(p * 4f * PI.toFloat()) * (if (p < 0.25f) 1f else 0.25f)
-                AliveMotion.SWAY -> translationX = 2.5.dp.toPx() * s
-            }
+    val vec = remember(icon) { vectorFor(icon) }
+    val moving = modifier.graphicsLayer {
+        if (!animated) return@graphicsLayer
+        val p = (clock.value + offset) % 1f
+        val s = sin(p * 2f * PI.toFloat())
+        when (motion) {
+            AliveMotion.PULSE -> { val k = 1f + 0.05f * s; scaleX = k; scaleY = k }
+            AliveMotion.WIGGLE -> rotationZ = 7f * s
+            AliveMotion.FLOAT -> translationY = -2.dp.toPx() * s
+            AliveMotion.SHAKE -> rotationZ = 6f * sin(p * 4f * PI.toFloat()) * (if (p < 0.25f) 1f else 0.2f)
+            AliveMotion.SWAY -> translationX = 2.dp.toPx() * s
         }
-    )
+    }
+    if (vec != null) {
+        androidx.compose.material3.Icon(
+            imageVector = vec,
+            contentDescription = null,
+            modifier = moving.size((size * 1.1f).dp),
+            tint = if (color == Color.Unspecified) androidx.compose.material3.LocalContentColor.current else color
+        )
+    } else {
+        Text(icon, fontSize = size.sp, color = color, modifier = moving)
+    }
 }
 
 /** رنگ‌بندی دکمهٔ آیکونی */
@@ -137,8 +145,8 @@ fun IconAction(
     modifier: Modifier = Modifier,
     tone: IconTone = IconTone.TONAL,
     enabled: Boolean = true,
-    size: Dp = 40.dp,
-    iconSize: Int = 19
+    size: Dp = 36.dp,
+    iconSize: Int = 18
 ) {
     val cs = MaterialTheme.colorScheme
     val bg = when (tone) {

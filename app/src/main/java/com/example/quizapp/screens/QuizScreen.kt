@@ -121,6 +121,8 @@ fun QuizScreen(
     LaunchedEffect(finished, results.toMap()) {
         if (finished) WrongStore.record(wrongContext, bookName, exam.chapter, questions, results.toMap())
     }
+    // رگه و هدف روزانه: فقط یک‌بار هنگام تمام‌شدن آزمون ثبت می‌شود (با رفتن به مرور و برگشت، دوباره شمرده نمی‌شود)
+    val stats = remember(finished) { if (finished && total > 0) StudyStats.record(wrongContext, total) else null }
     LaunchedEffect(index, finished, results.toMap()) {
         if (!discarded && total > 0) {
             // آزمونِ تمام‌شده دیگر «نیمه‌تمام» نیست؛ ذخیره نمی‌شود و وضعیتش پاک می‌شود
@@ -149,6 +151,7 @@ fun QuizScreen(
             QuizReview(questions = questions, results = results, onBack = { reviewing = false })
         } else {
             QuizResult(
+                stats = stats,
                 total = total,
                 correct = results.values.count { it },
                 wrong = results.values.count { !it },
@@ -335,6 +338,7 @@ fun QuizScreen(
 
 @Composable
 private fun QuizResult(
+    stats: StudyStats.Snap?,
     total: Int,
     correct: Int,
     wrong: Int,
@@ -343,53 +347,39 @@ private fun QuizResult(
     onFinish: () -> Unit
 ) {
     val percent = if (total == 0) 0 else correct * 100 / total
+    val good = percent >= 70
+    val strongTick = rememberStrongTick()
+    LaunchedEffect(Unit) { if (good) strongTick() }
 
-    Column(modifier = Modifier.fillMaxSize().padding(Ds.spaceLg)) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text("پایان آزمون 🎉", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(24.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = GreenLight)
+    androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().padding(Ds.spaceLg)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(Ds.spaceXl),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("✅ تعداد صحیح", color = GreenDark, fontSize = Ds.fsTitle)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "$correct از $total",
-                        color = GreenDark,
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text("$percent٪", color = GreenDark, fontSize = Ds.fsHeading)
+                ScoreCelebration(correct = correct, total = total, wrong = wrong)
+                if (stats != null) {
+                    Spacer(Modifier.height(Ds.spaceMd))
+                    StreakResultChip(stats)
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            Text("❌ اشتباه: $wrong", fontSize = Ds.fsTitle)
-        }
 
-        Spacer(Modifier.height(8.dp))
-        BottomBar {
-            BarRow {
-                BarButton("📋 مرور", onClick = onReview, kind = BarKind.Info)
-                BarButton("🔁 شروع مجدد", onClick = onRetry)
-            }
-            BarRow {
-                BarButton("بازگشت", onClick = onFinish, kind = BarKind.Outline)
+            Spacer(Modifier.height(8.dp))
+            BottomBar {
+                BarRow {
+                    BarButton("📋 مرور", onClick = onReview, kind = BarKind.Info)
+                    BarButton("🔁 شروع مجدد", onClick = onRetry)
+                }
+                BarRow {
+                    BarButton("بازگشت", onClick = onFinish, kind = BarKind.Outline)
+                }
             }
         }
+        if (good) FinishBurst(Modifier.fillMaxSize())
     }
 }
 

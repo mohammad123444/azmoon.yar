@@ -1,6 +1,14 @@
 package com.example.quizapp.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloat
@@ -40,6 +48,53 @@ import androidx.compose.ui.graphics.graphicsLayer
  * زمان‌ها کوتاه‌اند (۲۰۰ تا ۶۰۰ میلی‌ثانیه) تا برنامه کند نشود.
  */
 
+/** منحنی «تند شروع، نرم فرود» (Material emphasized)؛ حرکت‌های بزرگ همه با همین‌اند */
+val EmphasizedEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+/** با فشردن، نرم کوچک می‌شود و با فنر برمی‌گردد (حسِ دکمهٔ فیزیکی) */
+@Composable
+fun Modifier.pressScale(source: MutableInteractionSource, pressed: Float = 0.95f): Modifier {
+    val down by source.collectIsPressedAsState()
+    val s by animateFloatAsState(
+        if (down) pressed else 1f,
+        spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
+        label = "press"
+    )
+    return this.graphicsLayer { scaleX = s; scaleY = s }
+}
+
+/** جایگزین clickable برای کارت‌ها: موج لمس + فشردنِ فنری */
+@Composable
+fun Modifier.bouncyClickable(
+    shape: Shape = RectangleShape,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+): Modifier {
+    val src = remember { MutableInteractionSource() }
+    return this.pressScale(src, 0.97f).clip(shape).clickable(
+        interactionSource = src,
+        indication = LocalIndication.current,
+        enabled = enabled,
+        onClick = onClick
+    )
+}
+
+/** آیکن تب: انتخاب‌شدن با جهشِ فنری بزرگ می‌شود و کمی بالا می‌آید */
+@Composable
+fun BounceIcon(selected: Boolean, content: @Composable () -> Unit) {
+    val s by animateFloatAsState(
+        if (selected) 1.2f else 1f,
+        spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium),
+        label = "navBounce"
+    )
+    val lift by animateFloatAsState(
+        if (selected) -3f else 0f,
+        spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow),
+        label = "navLift"
+    )
+    Box(modifier = Modifier.graphicsLayer { scaleX = s; scaleY = s; translationY = lift * density }) { content() }
+}
+
 /** رنگی که با انتخاب‌شدن نرم عوض می‌شود */
 @Composable
 fun animSel(selected: Boolean, on: Color, off: Color): Color =
@@ -59,30 +114,36 @@ fun Modifier.popOnSelect(selected: Boolean): Modifier {
 /** کسر پیشرفت (۰ تا ۱) که نرم به مقدار تازه می‌رود */
 @Composable
 fun animatedFraction(target: Float): Float =
-    animateFloatAsState(target.coerceIn(0f, 1f), tween(450), label = "frac").value
+    animateFloatAsState(target.coerceIn(0f, 1f), tween(700, easing = EmphasizedEasing), label = "frac").value
 
 /** عددی که اولین بار از صفر و بعد از هر تغییر از مقدار قبلی تا مقدار تازه شمرده می‌شود */
 @Composable
 fun animatedCount(target: Int): Int {
     val a = remember { Animatable(0f) }
-    LaunchedEffect(target) { a.animateTo(target.toFloat(), tween(700)) }
+    LaunchedEffect(target) { a.animateTo(target.toFloat(), tween(1000, easing = EmphasizedEasing)) }
     return a.value.roundToInt()
 }
 
 /** عدد اعشاری که نرم عوض می‌شود (برای نمره) */
 @Composable
 fun animatedNumber(target: Float): Float =
-    animateFloatAsState(target, tween(600), label = "num").value
+    animateFloatAsState(target, tween(800, easing = EmphasizedEasing), label = "num").value
 
-/** هنگام اولین نمایش، آهسته و پله‌پله (بر اساس شمارهٔ ردیف) محو و لغزان وارد می‌شود */
+/** هنگام اولین نمایش، پله‌پله (بر اساس شمارهٔ ردیف) محو، لغزان و با کمی بزرگ‌شدن وارد می‌شود؛ ردیف‌های بعد از دهم بی‌انیمیشن‌اند */
 @Composable
-fun StaggerIn(index: Int, content: @Composable () -> Unit) {
+fun StaggerIn(index: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    if (index >= 10) {
+        Box(modifier = modifier) { content() }
+        return
+    }
     val state = remember { MutableTransitionState(false).apply { targetState = true } }
-    val delay = minOf(index, 8) * 40
+    val delay = index * 55
     AnimatedVisibility(
         visibleState = state,
-        enter = fadeIn(tween(300, delayMillis = delay)) +
-            slideInVertically(tween(300, delayMillis = delay)) { it / 6 }
+        modifier = modifier,
+        enter = fadeIn(tween(350, delayMillis = delay, easing = EmphasizedEasing)) +
+            slideInVertically(tween(480, delayMillis = delay, easing = EmphasizedEasing)) { it / 5 } +
+            scaleIn(tween(480, delayMillis = delay, easing = EmphasizedEasing), initialScale = 0.94f)
     ) { content() }
 }
 
