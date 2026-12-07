@@ -63,7 +63,7 @@ private fun MathWebView(text: String, color: Color, fontSizeSp: Float, modifier:
     val cssColor = "rgb(${(argb shr 16) and 255},${(argb shr 8) and 255},${argb and 255})"
     val html = remember(text, cssColor, fontPx) { MathText.buildHtml(text, cssColor, fontPx) }
 
-    val heightState = remember { mutableIntStateOf(40) }
+    val heightState = remember(html) { mutableIntStateOf(40) }
     val holder = remember { arrayOfNulls<WebView>(1) }
     DisposableEffect(Unit) {
         onDispose {

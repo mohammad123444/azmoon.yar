@@ -368,7 +368,7 @@ private fun ReviewBody(
                                         )
                                     }
                                     Spacer(Modifier.height(6.dp))
-                                    Text(q.q, fontSize = Ds.fsBody, lineHeight = 22.sp, color = tone.content)
+                                    RichText(text = q.q, color = tone.content, fontSize = Ds.fsBody, lineHeight = 22.sp)
                                     Spacer(Modifier.height(8.dp))
                                     Text("پاسخ دانش‌آموز: $given", fontSize = Ds.fsSmall, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = tone.content)
                                     if (!ok) Text("پاسخ درست: ${q.answerText}", fontSize = Ds.fsSmall, lineHeight = 20.sp, color = tone.content)
@@ -392,7 +392,7 @@ private fun ReviewBody(
                                         Pill(GradeFmt.fa(ResultLogic.scoreText(w)) + " نمره", cs.surfaceVariant, cs.onSurfaceVariant)
                                     }
                                     Spacer(Modifier.height(8.dp))
-                                    Text(q.q, fontSize = Ds.fsBody, lineHeight = 22.sp, color = cs.onSurface)
+                                    RichText(text = q.q, color = cs.onSurface, fontSize = Ds.fsBody, lineHeight = 22.sp)
                                     Spacer(Modifier.height(10.dp))
                                     Text("پاسخ دانش‌آموز", fontSize = Ds.fsCaption, color = cs.onSurfaceVariant)
                                     Text(

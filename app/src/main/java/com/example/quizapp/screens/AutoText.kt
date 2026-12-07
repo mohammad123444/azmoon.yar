@@ -3,6 +3,7 @@ package com.example.quizapp.screens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -71,6 +72,19 @@ fun Text(
 
     val minScale = if (text.length <= SHORT_TEXT_MAX) MIN_SCALE else MIN_SCALE_MEDIUM
     var scale by remember(text, base) { mutableFloatStateOf(1f) }
+    // اگر حتی با کوچک‌ترین اندازه در یک خط جا نشد و برای نوشته محدودیت خط نگذاشته‌اند (مثل سوال و گزینه)،
+    // نوشته هرگز با «…» بریده نمی‌شود؛ با اندازهٔ اصلی چندخطی و کامل نمایش داده می‌شود.
+    var wrapFully by remember(text, base) { mutableStateOf(false) }
+    if (wrapFully) {
+        M3Text(
+            text = text, modifier = modifier, color = color, fontSize = fontSize, fontStyle = fontStyle,
+            fontWeight = fontWeight, fontFamily = fontFamily, letterSpacing = letterSpacing,
+            textDecoration = textDecoration, textAlign = textAlign, lineHeight = lineHeight,
+            overflow = TextOverflow.Clip, softWrap = true, maxLines = Int.MAX_VALUE,
+            onTextLayout = { onTextLayout?.invoke(it) }, style = style
+        )
+        return
+    }
     M3Text(
         text = text, modifier = modifier, color = color,
         fontSize = (base.value * scale).sp,
@@ -78,9 +92,12 @@ fun Text(
         textDecoration = textDecoration, textAlign = textAlign,
         // ارتفاع خط ثابت، با کوچک شدن نوشته به‌هم نمی‌ریزد
         lineHeight = if (lineHeight != TextUnit.Unspecified) (lineHeight.value * scale).sp else lineHeight,
-        overflow = if (scale <= minScale) TextOverflow.Ellipsis else TextOverflow.Clip, softWrap = false, maxLines = 1,
+        overflow = if (scale <= minScale && maxLines == 1) TextOverflow.Ellipsis else TextOverflow.Clip, softWrap = false, maxLines = 1,
         onTextLayout = {
-            if (it.didOverflowWidth && scale > minScale) scale = (scale * 0.92f).coerceAtLeast(minScale)
+            if (it.didOverflowWidth) {
+                if (scale > minScale) scale = (scale * 0.92f).coerceAtLeast(minScale)
+                else if (maxLines == Int.MAX_VALUE) wrapFully = true
+            }
             onTextLayout?.invoke(it)
         },
         style = style

@@ -389,7 +389,7 @@ fun ExamEditorScreen(
                         built.forEachIndexed { i, b ->
                             val ans = if (b.isTest && b.correct in b.options.indices) b.options[b.correct] else b.answer
                             Text(
-                                "${numOf(i)}. " + b.stem.replace("\n", " ").take(70) + " ← " + ans.replace("\n", " ").take(40),
+                                "${numOf(i)}. " + b.stem.trim() + "\n← " + ans.trim(),
                                 fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
