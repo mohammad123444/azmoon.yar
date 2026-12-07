@@ -93,14 +93,14 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Ds.spaceMd),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = exam.title + if (showingAnswers) " — پاسخ‌نامه" else "",
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                fontSize = Ds.fsBody,
                 maxLines = 1,
                 modifier = Modifier.weight(1f)
             )
@@ -134,27 +134,27 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
             val q = exam.questions.getOrNull(n - 1)
             val answer = q?.a.orEmpty()
             Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Ds.spaceMd, vertical = 6.dp),
                 colors = CardDefaults.cardColors(containerColor = GreenLight)
             ) {
                 Column(
                     modifier = Modifier
                         .heightIn(max = 230.dp)
                         .verticalScroll(rememberScrollState())
-                        .padding(14.dp)
+                        .padding(Ds.spaceMd)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("پاسخ سوال $n", color = GreenDark, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("پاسخ سوال $n", color = GreenDark, fontWeight = FontWeight.Bold, fontSize = Ds.fsTitle)
                         IconAction("✕", "بستن", { shown = null }, tone = IconTone.PLAIN, size = 36.dp, iconSize = 16)
                     }
                     if (answer.isBlank()) {
-                        Text("برای این شماره پاسخی ثبت نشده است.", color = GreenDark, fontSize = 15.sp)
+                        Text("برای این شماره پاسخی ثبت نشده است.", color = GreenDark, fontSize = Ds.fsBody)
                     } else {
-                        RichText(text = answer, color = GreenDark, fontSize = 17.sp, lineHeight = 26.sp)
+                        RichText(text = answer, color = GreenDark, fontSize = Ds.fsTitle, lineHeight = 26.sp)
                         val note = q?.analysis.orEmpty()
                         if (note.isNotBlank()) {
                             var showNote by remember(n) { mutableStateOf(false) }
@@ -163,7 +163,7 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
                                 RichText(
                                     text = "🔍 تحلیل: $note",
                                     color = FileAnalysisText,
-                                    fontSize = 15.sp,
+                                    fontSize = Ds.fsBody,
                                     lineHeight = 23.sp
                                 )
                             }
@@ -184,7 +184,7 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
                                     containerColor = if (graded == false) com.example.quizapp.ui.theme.NeutralBg else GreenPrimary,
                                     contentColor = if (graded == false) com.example.quizapp.ui.theme.NeutralText else Color.White
                                 )
-                            ) { Text(if (graded == true) "✔ صحیح" else "صحیح", fontSize = 14.sp) }
+                            ) { Text(if (graded == true) "✔ صحیح" else "صحیح", fontSize = Ds.fsBody) }
                             Button(
                                 onClick = { results[n] = false },
                                 modifier = Modifier.weight(1f).heightIn(min = 40.dp),
@@ -192,7 +192,7 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
                                     containerColor = if (graded == true) com.example.quizapp.ui.theme.NeutralBg else FileRed,
                                     contentColor = if (graded == true) com.example.quizapp.ui.theme.NeutralText else Color.White
                                 )
-                            ) { Text(if (graded == false) "✔ اشتباه" else "اشتباه", fontSize = 14.sp) }
+                            ) { Text(if (graded == false) "✔ اشتباه" else "اشتباه", fontSize = Ds.fsBody) }
                         }
                     }
                 }
@@ -250,13 +250,13 @@ fun FileExamScreen(exam: Exam, onFinish: () -> Unit) {
             text = {
                 Column {
                     Text("✅ صحیح: ${correct.size}", fontWeight = FontWeight.Bold)
-                    if (correct.isNotEmpty()) Text("سوال‌های " + correct.joinToString("، "), fontSize = 13.sp, color = Color.Gray)
+                    if (correct.isNotEmpty()) Text("سوال‌های " + correct.joinToString("، "), fontSize = Ds.fsSmall, color = Color.Gray)
                     Spacer(Modifier.height(8.dp))
                     Text("❌ اشتباه: ${wrong.size}", fontWeight = FontWeight.Bold)
-                    if (wrong.isNotEmpty()) Text("سوال‌های " + wrong.joinToString("، "), fontSize = 13.sp, color = Color.Gray)
+                    if (wrong.isNotEmpty()) Text("سوال‌های " + wrong.joinToString("، "), fontSize = Ds.fsSmall, color = Color.Gray)
                     if (correct.isEmpty() && wrong.isEmpty()) {
                         Spacer(Modifier.height(8.dp))
-                        Text("هنوز برای هیچ سوالی «صحیح» یا «اشتباه» را نزده‌اید.", fontSize = 13.sp, color = Color.Gray)
+                        Text("هنوز برای هیچ سوالی «صحیح» یا «اشتباه» را نزده‌اید.", fontSize = Ds.fsSmall, color = Color.Gray)
                     }
                 }
             },
@@ -299,7 +299,7 @@ private fun NumberGrid(
                     n.toString(),
                     color = if (isSel) Color.White else GreenDark,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
+                    fontSize = Ds.fsSmall
                 )
             }
         }

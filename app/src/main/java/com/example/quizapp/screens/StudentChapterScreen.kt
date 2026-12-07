@@ -42,7 +42,7 @@ fun StudentChapterScreen(book: Book, chapter: String, onSelect: (Exam) -> Unit, 
     val chosenQuestions = chosen.sumOf { it.questions.size }
     val allSelected = textExams.isNotEmpty() && chosen.size == textExams.size
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Ds.spaceLg)) {
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -145,7 +145,7 @@ fun StudentChapterScreen(book: Book, chapter: String, onSelect: (Exam) -> Unit, 
                     contentColor = Color.Black
                 )
             ) {
-                Text("🔀 ترکیب ${chosen.size} آزمون ($chosenQuestions سوال)", fontSize = 16.sp)
+                Text("🔀 ترکیب ${chosen.size} آزمون ($chosenQuestions سوال)", fontSize = Ds.fsTitle)
             }
         }
     }

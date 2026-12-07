@@ -221,7 +221,7 @@ fun SmartSearchBox(
             {
                 Text(
                     "✕",
-                    fontSize = 18.sp,
+                    fontSize = Ds.fsHeading,
                     modifier = Modifier.clip(androidx.compose.material3.MaterialTheme.shapes.large).clickable {
                         onQueryChange("")
                         showSug = false
@@ -234,7 +234,7 @@ fun SmartSearchBox(
 
     if (showSug && suggestions.isNotEmpty()) {
         Card(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = Ds.spaceXs),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
@@ -242,7 +242,7 @@ fun SmartSearchBox(
                 suggestions.forEach { s ->
                     Text(
                         s,
-                        fontSize = 15.sp,
+                        fontSize = Ds.fsBody,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -251,7 +251,7 @@ fun SmartSearchBox(
                                 onQueryChange(s)
                                 go()
                             }
-                            .padding(horizontal = 14.dp, vertical = 11.dp)
+                            .padding(horizontal = Ds.spaceMd, vertical = 11.dp)
                     )
                 }
             }
@@ -284,13 +284,13 @@ fun SmartSearchBox(
         enabled = query.isNotBlank() && !busy,
         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-    ) { Text(if (busy) "در حال جستجو..." else "جستجو", fontSize = 16.sp) }
+    ) { Text(if (busy) "در حال جستجو..." else "جستجو", fontSize = Ds.fsTitle) }
 
     Spacer(Modifier.height(6.dp))
     Text(
         "بدون فیلترشکن جستجو کنید",
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontSize = 12.sp,
+        fontSize = Ds.fsCaption,
         lineHeight = 18.sp
     )
 }
@@ -304,11 +304,11 @@ fun ChoicePill(text: String, selected: Boolean, onClick: () -> Unit) {
             .clip(androidx.compose.material3.MaterialTheme.shapes.medium)
             .background(animSel(selected, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.surfaceVariant))
             .clickable { tick(); onClick() }
-            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .padding(horizontal = Ds.spaceMd, vertical = 7.dp)
     ) {
         Text(
             text,
-            fontSize = 13.sp,
+            fontSize = Ds.fsSmall,
             maxLines = 1,
             color = animSel(selected, MaterialTheme.colorScheme.onPrimary, MaterialTheme.colorScheme.onSurfaceVariant)
         )
@@ -377,23 +377,23 @@ fun SearchResultCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(Ds.spaceMd)) {
             Text(
                 r.title.removeSuffix(".pdf").removeSuffix(".PDF").trim().ifEmpty { r.title },
                 color = MaterialTheme.colorScheme.primary,
-                fontSize = 16.sp,
+                fontSize = Ds.fsTitle,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(6.dp))
-            Text(fmtMetaLine(meta), color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp)
+            Text(fmtMetaLine(meta), color = Color.Gray, fontSize = Ds.fsCaption, lineHeight = 18.sp)
             Spacer(Modifier.height(8.dp))
             if (progress != null) {
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                Text("در حال دانلود... ${fmtFaNum((progress * 100).toLong())}٪", fontSize = 12.sp, color = Color.Gray)
+                Text("در حال دانلود... ${fmtFaNum((progress * 100).toLong())}٪", fontSize = Ds.fsCaption, color = Color.Gray)
             } else if (doneText != null) {
-                Text(doneText, color = GreenDark, fontSize = 14.sp)
+                Text(doneText, color = GreenDark, fontSize = Ds.fsBody)
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
@@ -478,12 +478,12 @@ fun PdfPreviewPanel(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(Ds.spaceLg)
     ) {
         Text("👁 پیش‌نمایش", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(4.dp))
-        Text(title, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(fmtMetaLine(meta), color = Color.Gray, fontSize = 12.sp, lineHeight = 18.sp)
+        Text(title, fontSize = Ds.fsBody, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(fmtMetaLine(meta), color = Color.Gray, fontSize = Ds.fsCaption, lineHeight = 18.sp)
         Spacer(Modifier.height(10.dp))
 
         when {
@@ -491,16 +491,16 @@ fun PdfPreviewPanel(
                 Text(
                     "پیش‌نمایش باز نشد؛ فایل را کامل دانلود کنید.",
                     color = MaterialTheme.colorScheme.error,
-                    fontSize = 14.sp,
+                    fontSize = Ds.fsBody,
                     lineHeight = 21.sp
                 )
             }
             !ready -> {
-                Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.fillMaxWidth().padding(Ds.spaceXl), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator()
                         Spacer(Modifier.height(10.dp))
-                        Text("در حال گرفتن ۵ صفحهٔ اول...", fontSize = 14.sp)
+                        Text("در حال گرفتن ۵ صفحهٔ اول...", fontSize = Ds.fsBody)
                     }
                 }
             }
@@ -511,7 +511,7 @@ fun PdfPreviewPanel(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconAction("▶", "قبلی", { if (page > 1) page -= 1 }, enabled = page > 1, size = 40.dp, iconSize = 16)
-                    Text("صفحهٔ ${fmtFaNum(page.toLong())} از ${fmtFaNum(shown.toLong())}", fontSize = 14.sp)
+                    Text("صفحهٔ ${fmtFaNum(page.toLong())} از ${fmtFaNum(shown.toLong())}", fontSize = Ds.fsBody)
                     IconAction("◀", "بعدی", { if (page < shown) page += 1 }, enabled = page < shown, size = 40.dp, iconSize = 16)
                 }
                 val b = bmp
@@ -523,7 +523,7 @@ fun PdfPreviewPanel(
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
-                    Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(Ds.spaceXl), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
                     }
                 }
@@ -532,7 +532,7 @@ fun PdfPreviewPanel(
                     Text(
                         "${fmtFaNum(shown.toLong())} از ${fmtFaNum(total.toLong())} صفحه",
                         color = Color.Gray,
-                        fontSize = 13.sp,
+                        fontSize = Ds.fsSmall,
                         lineHeight = 19.sp
                     )
                 }
@@ -543,7 +543,7 @@ fun PdfPreviewPanel(
             onClick = onDownload,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-        ) { Text(downloadLabel, fontSize = 16.sp) }
+        ) { Text(downloadLabel, fontSize = Ds.fsTitle) }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = onClose,

@@ -177,8 +177,8 @@ fun AnswerFinder(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = GreenLight)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text("🧩 فایل پاسخ ندارد؟", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = GreenDark)
+        Column(modifier = Modifier.padding(Ds.spaceMd)) {
+            Text("🧩 فایل پاسخ ندارد؟", fontWeight = FontWeight.Bold, fontSize = Ds.fsTitle, color = GreenDark)
 
             Spacer(Modifier.height(10.dp))
             Button(
@@ -198,7 +198,7 @@ fun AnswerFinder(
                     Text(
                         if (webCount > 0) "✅ پاسخ اضافه شد ($webCount فایل)"
                         else "✅ پاسخ $typedCount سوال اضافه شد",
-                        fontSize = 14.sp,
+                        fontSize = Ds.fsBody,
                         color = GreenDark,
                         modifier = Modifier.weight(1f)
                     )
@@ -207,26 +207,26 @@ fun AnswerFinder(
             }
 
             Spacer(Modifier.height(10.dp))
-            Text("پاسخ را اضافه کنید:", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("پاسخ را اضافه کنید:", fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = { mode = if (mode == 1) 0 else 1 },
                     enabled = busyText == null,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) { Text("✍️ به‌صورت متن", fontSize = 13.sp) }
+                ) { Text("✍️ به‌صورت متن", fontSize = Ds.fsSmall) }
                 OutlinedButton(
                     onClick = { mode = if (mode == 2) 0 else 2 },
                     enabled = busyText == null,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) { Text("🖼 عکس یا PDF", fontSize = 13.sp) }
+                ) { Text("🖼 عکس یا PDF", fontSize = Ds.fsSmall) }
             }
 
             if (mode == 1) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "۱) ب   ۲) الف   ۳) x = ۴",
-                    fontSize = 12.sp,
+                    fontSize = Ds.fsCaption,
                     color = Color.Gray,
                     lineHeight = 18.sp
                 )
@@ -245,7 +245,7 @@ fun AnswerFinder(
                         else "✅ ${keyed.size} پاسخ شناسایی شد (تا سوال $maxN)" +
                             if (missing.isNotEmpty() && missing.size <= 30) "\n⚠️ بدون پاسخ: " + missing.joinToString("، ")
                             else if (missing.size > 30) "\n⚠️ ${missing.size} سوال بدون پاسخ" else "",
-                        fontSize = 12.sp,
+                        fontSize = Ds.fsCaption,
                         color = if (keyed.isEmpty()) com.example.quizapp.ui.theme.Danger else GreenDark,
                         lineHeight = 18.sp
                     )
@@ -273,8 +273,8 @@ fun AnswerFinder(
             if (busy != null) {
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(modifier = Modifier.padding(end = 12.dp))
-                    Text(busy, fontSize = 14.sp)
+                    CircularProgressIndicator(modifier = Modifier.padding(end = Ds.spaceMd))
+                    Text(busy, fontSize = Ds.fsBody)
                 }
             }
         }

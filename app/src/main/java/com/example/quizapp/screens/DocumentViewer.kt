@@ -278,16 +278,16 @@ private fun PageViewer(pages: List<DocPage>, pool: PdfPool, state: ViewerState, 
 
         if (pages.size > 1) {
             Row(
-                modifier = Modifier.fillMaxWidth().wrapContentHeight().padding(horizontal = 8.dp),
+                modifier = Modifier.fillMaxWidth().wrapContentHeight().padding(horizontal = Ds.spaceSm),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = { if (pageNo > 0) state.goTo(pageNo - 1) }, enabled = pageNo > 0) {
-                    Text("▶ صفحهٔ قبل", fontSize = 13.sp)
+                    Text("▶ صفحهٔ قبل", fontSize = Ds.fsSmall)
                 }
-                Text("صفحهٔ ${pageNo + 1} از ${pages.size}", fontSize = 13.sp)
+                Text("صفحهٔ ${pageNo + 1} از ${pages.size}", fontSize = Ds.fsSmall)
                 TextButton(onClick = { if (pageNo < pages.lastIndex) state.goTo(pageNo + 1) }, enabled = pageNo < pages.lastIndex) {
-                    Text("صفحهٔ بعد ◀", fontSize = 13.sp)
+                    Text("صفحهٔ بعد ◀", fontSize = Ds.fsSmall)
                 }
             }
         }

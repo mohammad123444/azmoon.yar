@@ -255,7 +255,7 @@ fun ExamEditorScreen(
             .fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(Ds.spaceLg)
     ) {
         IconAction("→", "بازگشت", onBack, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
         Text(
@@ -312,7 +312,7 @@ fun ExamEditorScreen(
                     pairError != null || analysisError != null -> "برای ذخیره: خطای قرمزِ پایین را برطرف کنید."
                     else -> "برای ذخیره: نام آزمون را بنویسید."
                 },
-                fontSize = 12.sp, color = MaterialTheme.colorScheme.outline
+                fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.outline
             )
         }
         if (formulaIssues.isNotEmpty()) {
@@ -321,16 +321,16 @@ fun ExamEditorScreen(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = errTone.container)
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(modifier = Modifier.padding(Ds.spaceMd)) {
                     Text(
                         "❗ فرمول سوال ${formulaIssues.take(8).joinToString("، ")}" +
                             (if (formulaIssues.size > 8) " و ${formulaIssues.size - 8} مورد دیگر" else "") + " را بررسی کنید",
-                        fontWeight = FontWeight.Bold, fontSize = 14.sp, color = errTone.content
+                        fontWeight = FontWeight.Bold, fontSize = Ds.fsBody, color = errTone.content
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "در پیش‌نمایش ببینید و [؟] را پاک کنید.",
-                        fontSize = 12.sp, lineHeight = 18.sp, color = errTone.content
+                        fontSize = Ds.fsCaption, lineHeight = 18.sp, color = errTone.content
                     )
                 }
             }
@@ -341,20 +341,20 @@ fun ExamEditorScreen(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = warnTone.container)
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(modifier = Modifier.padding(Ds.spaceMd)) {
                     Text(
                         "⚠️ ${dupHits.size} سوال شبیه سوال‌های قبلی است",
-                        fontWeight = FontWeight.Bold, fontSize = 14.sp, color = warnTone.content
+                        fontWeight = FontWeight.Bold, fontSize = Ds.fsBody, color = warnTone.content
                     )
                     dupHits.take(3).forEach { h ->
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "سوال ${h.number} ≈ «${h.similar.replace("\n", " ").take(45)}» (${h.where})",
-                            fontSize = 12.sp, lineHeight = 18.sp, color = warnTone.content
+                            fontSize = Ds.fsCaption, lineHeight = 18.sp, color = warnTone.content
                         )
                     }
                     if (dupHits.size > 3) {
-                        Text("و ${dupHits.size - 3} مورد دیگر", fontSize = 12.sp, color = warnTone.content)
+                        Text("و ${dupHits.size - 3} مورد دیگر", fontSize = Ds.fsCaption, color = warnTone.content)
                     }
                     Spacer(Modifier.height(4.dp))
                     
@@ -368,37 +368,37 @@ fun ExamEditorScreen(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = if (okColor) okTone.container else warnTone.container)
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text("🔎 بررسی پیش از ذخیره", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                Column(modifier = Modifier.padding(Ds.spaceMd)) {
+                    Text("🔎 بررسی پیش از ذخیره", fontWeight = FontWeight.Bold, fontSize = Ds.fsBody, color = MaterialTheme.colorScheme.onSurface)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "${built.size} سوال  •  تستی: $testCount  •  تشریحی: ${built.size - testCount}  •  پاسخ: ${answerItems.size}",
-                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface
+                        fontSize = Ds.fsSmall, color = MaterialTheme.colorScheme.onSurface
                     )
                     if (questionItems.size != answerItems.size) {
                         Text(
                             "⚠️ تعداد سوال‌ها (${questionItems.size}) با تعداد پاسخ‌ها (${answerItems.size}) برابر نیست.",
-                            fontSize = 12.sp, lineHeight = 18.sp, color = errTone.content
+                            fontSize = Ds.fsCaption, lineHeight = 18.sp, color = errTone.content
                         )
                     }
                     if (flagged.isEmpty()) {
-                        if (pairError == null) Text("✅ مورد مشکوکی پیدا نشد.", fontSize = 12.sp, color = okTone.content)
+                        if (pairError == null) Text("✅ مورد مشکوکی پیدا نشد.", fontSize = Ds.fsCaption, color = okTone.content)
                     } else {
                         Spacer(Modifier.height(4.dp))
                         flagged.take(15).forEach { (n, tags) ->
-                            Text("• سوال $n: " + tags.joinToString(" · "), fontSize = 12.sp, lineHeight = 18.sp, color = warnTone.content)
+                            Text("• سوال $n: " + tags.joinToString(" · "), fontSize = Ds.fsCaption, lineHeight = 18.sp, color = warnTone.content)
                         }
-                        if (flagged.size > 15) Text("و ${flagged.size - 15} مورد دیگر", fontSize = 12.sp, color = warnTone.content)
+                        if (flagged.size > 15) Text("و ${flagged.size - 15} مورد دیگر", fontSize = Ds.fsCaption, color = warnTone.content)
                     }
                     TextButton(onClick = { reviewAll = !reviewAll }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                        Text(if (reviewAll) "▲ بستن فهرست سوال‌ها" else "▼ دیدن فهرست کوتاه همهٔ سوال‌ها و پاسخ‌ها", fontSize = 12.sp)
+                        Text(if (reviewAll) "▲ بستن فهرست سوال‌ها" else "▼ دیدن فهرست کوتاه همهٔ سوال‌ها و پاسخ‌ها", fontSize = Ds.fsCaption)
                     }
                     if (reviewAll) {
                         built.forEachIndexed { i, b ->
                             val ans = if (b.isTest && b.correct in b.options.indices) b.options[b.correct] else b.answer
                             Text(
                                 "${numOf(i)}. " + b.stem.replace("\n", " ").take(70) + " ← " + ans.replace("\n", " ").take(40),
-                                fontSize = 12.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -473,22 +473,22 @@ fun ExamEditorScreen(
             shape = MaterialTheme.shapes.medium,
             color = if (hasError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
         ) {
-            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Column(modifier = Modifier.padding(horizontal = Ds.spaceMd, vertical = 10.dp)) {
                 val fg = if (hasError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
                 Text(
                     "سوال: ${questionItems.size}  •  پاسخ: ${answerItems.size}" +
                         if (pairs.isNotEmpty()) "  •  تستی: $testCount  •  تشریحی: ${pairs.size - testCount}" else "",
                     color = fg,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp
+                    fontSize = Ds.fsBody
                 )
-                if (pairError != null) Text(pairError, color = fg, fontSize = 13.sp)
-                if (analysisError != null) Text(analysisError, color = fg, fontSize = 13.sp)
+                if (pairError != null) Text(pairError, color = fg, fontSize = Ds.fsSmall)
+                if (analysisError != null) Text(analysisError, color = fg, fontSize = Ds.fsSmall)
                 if (unresolvedCount > 0) {
                     Text(
                         "⚠️ در $unresolvedCount سوال گزینه هست ولی پاسخ به یکی از گزینه‌ها وصل نشد (مثلاً «ب»)؛ این سوال‌ها تشریحی ذخیره می‌شوند.",
                         color = fg,
-                        fontSize = 13.sp,
+                        fontSize = Ds.fsSmall,
                         lineHeight = 20.sp
                     )
                 }
@@ -509,7 +509,7 @@ fun ExamEditorScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { showPreview = !showPreview }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = Ds.spaceMd, vertical = Ds.spaceMd),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -521,7 +521,7 @@ fun ExamEditorScreen(
                     }
                     if (showPreview) {
                         Column(
-                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                            modifier = Modifier.padding(start = Ds.spaceMd, end = Ds.spaceMd, bottom = Ds.spaceMd),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             built.forEachIndexed { i, bq ->
@@ -532,7 +532,7 @@ fun ExamEditorScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                                 ) {
-                                    Column(modifier = Modifier.padding(12.dp)) {
+                                    Column(modifier = Modifier.padding(Ds.spaceMd)) {
                                         RichText("${i + 1}. ${bq.stem}", onCard, 14.sp)
                                         Spacer(Modifier.height(4.dp))
                                         if (bq.isTest) {
@@ -543,10 +543,10 @@ fun ExamEditorScreen(
                                                     13.sp
                                                 )
                                             }
-                                            Text("نوع: تستی", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                                            Text("نوع: تستی", fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.outline)
                                         } else {
                                             RichText("پاسخ: ${bq.answer}", GreenPrimary, 14.sp)
-                                            Text("نوع: تشریحی", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                                            Text("نوع: تشریحی", fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.outline)
                                         }
                                         if (note.isNotBlank()) {
                                             Spacer(Modifier.height(4.dp))
@@ -556,7 +556,7 @@ fun ExamEditorScreen(
                                             Spacer(Modifier.height(4.dp))
                                             Text(
                                                 "📅 تاریخ بارگذاری: " + PersianDate.format(date),
-                                                fontSize = 11.sp,
+                                                fontSize = Ds.fsCaption,
                                                 color = MaterialTheme.colorScheme.outline
                                             )
                                         }
@@ -582,8 +582,8 @@ private fun EditorCard(title: String, content: @Composable ColumnScope.() -> Uni
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Column(modifier = Modifier.padding(Ds.spaceMd)) {
+            Text(title, fontSize = Ds.fsBody, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(8.dp))
             content()
         }

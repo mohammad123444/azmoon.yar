@@ -74,7 +74,7 @@ fun RowMenu(actions: List<MenuAction>) {
                             Text(
                                 a.label,
                                 color = if (a.danger) DangerRed else MaterialTheme.colorScheme.onSurface,
-                                fontSize = 15.sp
+                                fontSize = Ds.fsBody
                             )
                         }
                     },
@@ -107,7 +107,7 @@ fun ManageHeader(
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             crumb.orEmpty(),
-            fontSize = 12.sp,
+            fontSize = Ds.fsCaption,
             color = MaterialTheme.colorScheme.outline,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -127,10 +127,10 @@ fun ManageTabs(selected: Int, onSelect: (Int) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = Ds.spaceLg, vertical = Ds.spaceSm)
             .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(4.dp),
+            .padding(Ds.spaceXs),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         labels.forEachIndexed { i, label ->
@@ -146,7 +146,7 @@ fun ManageTabs(selected: Int, onSelect: (Int) -> Unit) {
             ) {
                 Text(
                     label,
-                    fontSize = 15.sp,
+                    fontSize = Ds.fsBody,
                     fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
                     color = if (sel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -178,7 +178,7 @@ fun EmptyHint(icon: String, text: String, actionLabel: String? = null, onAction:
         label = "emptyBob"
     )
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp, start = 16.dp, end = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = Ds.spaceXl, bottom = Ds.spaceSm, start = Ds.spaceLg, end = Ds.spaceLg),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         PopIn {
@@ -190,7 +190,7 @@ fun EmptyHint(icon: String, text: String, actionLabel: String? = null, onAction:
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = cs.onSurface,
+            title, fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold, color = cs.onSurface,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
         if (actionLabel != null && onAction != null) {
@@ -256,10 +256,10 @@ fun FoldCard(
             containerColor = container
                 ?: if (highlight) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = Ds.elevCard),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(modifier = Modifier.padding(horizontal = Ds.spaceMd, vertical = Ds.spaceMd)) {
             Row(
                 modifier = Modifier.fillMaxWidth().clip(shape).clickable { open = !open },
                 verticalAlignment = Alignment.CenterVertically
@@ -280,7 +280,7 @@ fun FoldCard(
                         if (open) 180f else 0f, androidx.compose.animation.core.tween(260), label = "foldArrow"
                     )
                     Text(
-                        "⌄", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        "⌄", fontSize = Ds.fsLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.graphicsLayer { rotationZ = rot }
                     )
                 }
@@ -312,11 +312,11 @@ fun SearchBarButton(text: String, container: Color? = null, onClick: () -> Unit)
             .clip(shape)
             .background(container ?: MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = Ds.spaceMd),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AliveIcon("🔎", size = 18)
         Spacer(Modifier.width(10.dp))
-        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = Ds.fsBody, modifier = Modifier.weight(1f))
     }
 }

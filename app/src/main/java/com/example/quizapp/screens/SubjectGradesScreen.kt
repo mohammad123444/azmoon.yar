@@ -70,7 +70,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
     val data = h.data
     val subject = data.subjects.firstOrNull { it.id == subjectId }
     if (subject == null) {
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(Ds.spaceLg)) {
             IconAction("→", "بازگشت", onBack, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
             Text("این درس پیدا نشد.", color = Color.Gray)
         }
@@ -99,7 +99,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
         onRegister = { bulkFor = detailExam },
         onEdit = { examDialog = detailExam },
         onDelete = { deleteExam = detailExam }
-    ) else Column(modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    ) else Column(modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)) {
         ManageHeader(
             icon = "📘",
             title = subject.name,
@@ -134,11 +134,11 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
                                 .padding(1.dp)
                                 .background(GreenLight, MaterialTheme.shapes.small)
                                 .clickable { detailId = e.id }
-                                .padding(vertical = 14.dp, horizontal = 2.dp),
+                                .padding(vertical = Ds.spaceMd, horizontal = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             // فقط تاریخ؛ با لمس آن، صفحهٔ جزئیات آزمون باز می‌شود
-                            Text(GradeFmt.showDate(e.date), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = GreenDark, maxLines = 1)
+                            Text(GradeFmt.showDate(e.date), fontWeight = FontWeight.Bold, fontSize = Ds.fsCaption, color = GreenDark, maxLines = 1)
                         }
                     }
                 }
@@ -228,20 +228,20 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
             title = { Text("نمره‌ها — ${GradeFmt.showDate(e.date)}" + if (e.title.isNotBlank()) " ${e.title}" else "") },
             text = {
                 Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    Text("نمره از ${GradeFmt.score(e.max)}", color = Color.Gray, fontSize = 12.sp)
+                    Text("نمره از ${GradeFmt.score(e.max)}", color = Color.Gray, fontSize = Ds.fsCaption)
                     Spacer(Modifier.height(6.dp))
                     data.students.forEach { st ->
                         val v = texts[st.id].orEmpty()
                         val bad = v.isNotBlank() && GradeFmt.parseScore(v, e.max) == null
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
-                            Text(st.name, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                            Text(st.name, modifier = Modifier.weight(1f), fontSize = Ds.fsBody)
                             OutlinedTextField(
                                 value = v,
                                 onValueChange = { texts[st.id] = it.take(7) },
                                 singleLine = true,
                                 isError = bad,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, textAlign = TextAlign.Center),
+                                textStyle = androidx.compose.ui.text.TextStyle(fontSize = Ds.fsBody, textAlign = TextAlign.Center),
                                 modifier = Modifier.width(92.dp)
                             )
                         }
@@ -279,7 +279,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
             title = { Text(st.name) },
             text = {
                 Column {
-                    Text("آزمون ${GradeFmt.showDate(e.date)} · نمره از ${GradeFmt.score(e.max)}" + (if (e.max != 20.0) " (در دفتر روی ۲۰ ذخیره می‌شود)" else ""), color = Color.Gray, fontSize = 13.sp)
+                    Text("آزمون ${GradeFmt.showDate(e.date)} · نمره از ${GradeFmt.score(e.max)}" + (if (e.max != 20.0) " (در دفتر روی ۲۰ ذخیره می‌شود)" else ""), color = Color.Gray, fontSize = Ds.fsSmall)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = t,
@@ -318,8 +318,8 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
 @Composable
 private fun StatRow(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, modifier = Modifier.weight(1f), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(label, modifier = Modifier.weight(1f), fontSize = Ds.fsBody, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontSize = Ds.fsBody, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -340,7 +340,7 @@ private fun ExamDetailPage(
     val lo = scored.lastOrNull()
     val avg = GradeStore.examAverage(exam)
     val pass = scored.count { it.second >= 10.0 }
-    Column(modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)) {
         ManageHeader(
             icon = "📝",
             title = "جزئیات آزمون",
@@ -354,7 +354,7 @@ private fun ExamDetailPage(
             colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(Ds.spaceMd)) {
                 StatRow("تاریخ آزمون", GradeFmt.showDate(exam.date))
                 StatRow("نام آزمون", exam.title.ifBlank { "—" })
                 StatRow("نمره از", GradeFmt.score(exam.max))
@@ -370,7 +370,7 @@ private fun ExamDetailPage(
                 }
                 Text(
                     if (exam.max != 20.0) "روی مبنای ۲۰ (آزمون از ${GradeFmt.score(exam.max)})" else "",
-                    fontSize = 12.sp, color = Color.Gray, modifier = Modifier.padding(top = 6.dp)
+                    fontSize = Ds.fsCaption, color = Color.Gray, modifier = Modifier.padding(top = 6.dp)
                 )
             }
         }
@@ -394,11 +394,11 @@ private fun ExamDetailPage(
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
                         .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = Ds.spaceMd, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(st.name, modifier = Modifier.weight(1f), fontSize = 14.sp)
-                    Text(GradeFmt.score(v), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(st.name, modifier = Modifier.weight(1f), fontSize = Ds.fsBody)
+                    Text(GradeFmt.score(v), fontWeight = FontWeight.Bold, fontSize = Ds.fsBody)
                 }
             }
         }
@@ -414,9 +414,9 @@ private fun HeaderCell(text: String, width: androidx.compose.ui.unit.Dp, accent:
             .width(width)
             .padding(1.dp)
             .background(if (accent) GreenPrimary else Color(0xFF455A64), MaterialTheme.shapes.small)
-            .padding(vertical = 14.dp, horizontal = 4.dp),
+            .padding(vertical = Ds.spaceMd, horizontal = Ds.spaceXs),
         contentAlignment = Alignment.Center
-    ) { Text(text, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+    ) { Text(text, color = Color.White, fontSize = Ds.fsCaption, fontWeight = FontWeight.Bold, maxLines = 1) }
 }
 
 @Composable
@@ -440,12 +440,12 @@ private fun BodyCell(
             .padding(1.dp)
             .background(bg, MaterialTheme.shapes.small)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
+            .padding(horizontal = 6.dp, vertical = Ds.spaceSm),
         contentAlignment = if (left) Alignment.CenterStart else Alignment.Center
     ) {
         Text(
             text,
-            fontSize = 13.sp,
+            fontSize = Ds.fsSmall,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             color = if (dim) Color.Gray else if (accent) Color(0xFF1A1A1A) else MaterialTheme.colorScheme.onSurface,
             maxLines = 2
@@ -472,7 +472,7 @@ private fun ExamInfoDialog(
                 OutlinedTextField(
                     value = date,
                     onValueChange = { date = it.take(10) },
-                    label = { Text("تاریخ آزمون (مثل ۱۴۰۵/۰۹/۱۳)", fontSize = 12.sp) },
+                    label = { Text("تاریخ آزمون (مثل ۱۴۰۵/۰۹/۱۳)", fontSize = Ds.fsCaption) },
                     singleLine = true,
                     isError = GradeFmt.normalizeDate(date) == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -481,14 +481,14 @@ private fun ExamInfoDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it.take(20) },
-                    label = { Text("عنوان (اختیاری؛ مثل میان‌ترم)", fontSize = 12.sp) },
+                    label = { Text("عنوان (اختیاری؛ مثل میان‌ترم)", fontSize = Ds.fsCaption) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = max,
                     onValueChange = { max = it.take(6) },
-                    label = { Text("نمره از", fontSize = 12.sp) },
+                    label = { Text("نمره از", fontSize = Ds.fsCaption) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()

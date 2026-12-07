@@ -69,7 +69,7 @@ fun TeacherChapterScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(Ds.spaceLg)
     ) {
         ManageHeader(
             icon = "📖",
@@ -259,7 +259,7 @@ private fun PrintExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit)
         title = { Text("🖨 خروجی چاپی") },
         text = {
             Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                Text("«${exam.title}»", fontSize = 13.sp)
+                Text("«${exam.title}»", fontSize = Ds.fsSmall)
                 if (busy) {
                     Text("در حال ساخت...", color = androidx.compose.ui.graphics.Color.Gray)
                 } else {

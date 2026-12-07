@@ -219,7 +219,7 @@ fun PdfSearchScreen(
                 .fillMaxSize()
                 .imePadding()
                 .verticalScroll(state.scroll)
-                .padding(16.dp)
+                .padding(Ds.spaceLg)
         ) {
             IconAction("→", "بازگشت", onBack, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
             Text("جستجوی آزمون در اینترنت", style = MaterialTheme.typography.headlineSmall)
@@ -247,7 +247,7 @@ fun PdfSearchScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "${fmtFaNum(shown.size.toLong())} فایل" + (if (stillChecking) " (در حال بررسی بقیه...)" else ""),
-                        color = Color.Gray, fontSize = 12.sp
+                        color = Color.Gray, fontSize = Ds.fsCaption
                     )
                     Spacer(Modifier.height(6.dp))
                 }
@@ -255,7 +255,7 @@ fun PdfSearchScreen(
                     Text(
                         "فایل PDF قابل دانلود پیدا نشد. عبارت ساده‌تری بنویسید (مثلاً «ریاضی هشتم نمونه سوال») یا فیلتر «فقط با پاسخ» را بردارید.",
                         color = Color.Gray,
-                        fontSize = 14.sp
+                        fontSize = Ds.fsBody
                     )
                 }
                 shown.forEach { r ->
@@ -307,15 +307,15 @@ fun PdfSearchScreen(
             ) {
                 Card(modifier = Modifier.padding(32.dp)) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+                        modifier = Modifier.padding(horizontal = 28.dp, vertical = Ds.spaceXl),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         if (progress in 0f..1f) CircularProgressIndicator(progress = progress) else CircularProgressIndicator()
                         Spacer(Modifier.height(14.dp))
-                        Text(busy, fontSize = 16.sp)
+                        Text(busy, fontSize = Ds.fsTitle)
                         if (progressNote.isNotEmpty()) {
                             Spacer(Modifier.height(4.dp))
-                            Text(progressNote, color = Color.Gray, fontSize = 13.sp)
+                            Text(progressNote, color = Color.Gray, fontSize = Ds.fsSmall)
                         }
                         Spacer(Modifier.height(4.dp))
                         TextButton(onClick = { cancelBusy() }) { AliveIcon("✕", size = 18) }

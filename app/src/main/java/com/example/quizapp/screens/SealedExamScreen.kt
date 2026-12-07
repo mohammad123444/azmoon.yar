@@ -165,17 +165,17 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                 LaunchedEffect(lowTime) { if (lowTime) strongTick() }
                 val errTone = Tones.error()
                 // ---- نوار بالا: عنوان، پیشرفت، زمان و شمارهٔ سوال‌ها ----
-                Surface(color = cs.surface, shadowElevation = 3.dp) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp)) {
+                Surface(color = cs.surface, shadowElevation = Ds.headerElevation) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(top = Ds.spaceMd, bottom = 10.dp)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = Ds.spaceLg),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(exam.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cs.onSurface, maxLines = 1)
+                                Text(exam.title, fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold, color = cs.onSurface, maxLines = 1)
                                 Text(
                                     "${faNum(answered)} از ${faNum(n)} سوال پاسخ داده شد",
-                                    fontSize = 12.sp, color = cs.onSurfaceVariant
+                                    fontSize = Ds.fsCaption, color = cs.onSurfaceVariant
                                 )
                             }
                             if (remain >= 0) {
@@ -187,9 +187,9 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                                 ) {
                                     Text(
                                         "⏱ " + ResultLogic.durationText(remain.toInt()),
-                                        fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                                        fontSize = Ds.fsBody, fontWeight = FontWeight.Bold,
                                         color = animSel(lowTime, errTone.content, cs.onPrimaryContainer),
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                        modifier = Modifier.padding(horizontal = Ds.spaceMd, vertical = 6.dp)
                                     )
                                 }
                             }
@@ -197,7 +197,7 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                         Spacer(Modifier.height(10.dp))
                         // نوار پیشرفت
                         Box(
-                            modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(6.dp)
+                            modifier = Modifier.padding(horizontal = Ds.spaceLg).fillMaxWidth().height(6.dp)
                                 .clip(RoundedCornerShape(50)).background(cs.surfaceVariant)
                         ) {
                             Box(
@@ -223,7 +223,7 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        faNum(qi + 1), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                        faNum(qi + 1), fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold,
                                         color = animSel(done, cs.onPrimary, cs.onSurfaceVariant)
                                     )
                                 }
@@ -242,18 +242,18 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                         val done = if (q.isTest) chosen[qi] >= 0 else texts[qi].isNotBlank()
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(Ds.radiusLg),
                             colors = CardDefaults.cardColors(containerColor = cs.surface),
                             border = BorderStroke(1.dp, animSel(done, cs.primary.copy(alpha = 0.55f), cs.outlineVariant)),
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
+                            Column(modifier = Modifier.padding(Ds.spaceLg)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(
                                         modifier = Modifier.size(32.dp).clip(CircleShape).background(cs.primary),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text(faNum(qi + 1), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = cs.onPrimary)
+                                        Text(faNum(qi + 1), fontSize = Ds.fsBody, fontWeight = FontWeight.Bold, color = cs.onPrimary)
                                     }
                                     Spacer(Modifier.width(10.dp))
                                     Pill(
@@ -265,10 +265,10 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                                         Pill("${faNum2(ResultLogic.scoreText(q.points))} نمره", cs.surfaceVariant, cs.onSurfaceVariant)
                                     }
                                     Spacer(Modifier.weight(1f))
-                                    if (done) Text("✓ پاسخ داده شد", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.primary)
+                                    if (done) Text("✓ پاسخ داده شد", fontSize = Ds.fsCaption, fontWeight = FontWeight.Bold, color = cs.primary)
                                 }
                                 Spacer(Modifier.height(14.dp))
-                                RichText(text = q.q, color = cs.onSurface, fontSize = 17.sp, lineHeight = 28.sp)
+                                RichText(text = q.q, color = cs.onSurface, fontSize = Ds.fsTitle, lineHeight = 28.sp)
                                 Spacer(Modifier.height(14.dp))
                                 if (!q.isTest) {
                                     OutlinedTextField(
@@ -280,13 +280,13 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                                         },
                                         label = { Text("پاسخ خود را اینجا بنویسید") },
                                         minLines = 4,
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(Ds.radiusMd),
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                 }
                                 q.options.forEachIndexed { oi, opt ->
                                     val sel = chosen[qi] == oi
-                                    val shape = RoundedCornerShape(14.dp)
+                                    val shape = RoundedCornerShape(Ds.radiusMd)
                                     Row(
                                         modifier = Modifier.fillMaxWidth().popOnSelect(sel).clip(shape)
                                             .background(animSel(sel, cs.primaryContainer, Color.Transparent))
@@ -297,7 +297,7 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                                                 l[qi] = if (sel) -1 else oi // زدن دوباره، انتخاب را برمی‌دارد
                                                 chosenText = l.joinToString(",")
                                             }
-                                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                                            .padding(horizontal = Ds.spaceMd, vertical = Ds.spaceMd),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Box(
@@ -306,13 +306,13 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
-                                                if (sel) "✓" else faNum(oi + 1), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                                                if (sel) "✓" else faNum(oi + 1), fontSize = Ds.fsBody, fontWeight = FontWeight.Bold,
                                                 color = animSel(sel, cs.onPrimary, cs.onSurfaceVariant)
                                             )
                                         }
                                         Spacer(Modifier.width(12.dp))
                                         Text(
-                                            opt, fontSize = 15.sp, lineHeight = 23.sp,
+                                            opt, fontSize = Ds.fsBody, lineHeight = 23.sp,
                                             fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
                                             color = animSel(sel, cs.onPrimaryContainer, cs.onSurface),
                                             modifier = Modifier.weight(1f)
@@ -325,18 +325,18 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                     }
                 }
                 // ---- نوار پایین ----
-                Surface(color = cs.surface, shadowElevation = 8.dp) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Surface(color = cs.surface, shadowElevation = Ds.barElevation) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Ds.spaceLg, vertical = 10.dp)) {
                         Button(
                             onClick = { strongTick(); if (answered < n) confirmFinish = true else finish() },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(Ds.radiusMd),
                             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                        ) { Text("پایان آزمون", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                        ) { Text("پایان آزمون", fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold) }
                         if (answered < n) {
                             Text(
                                 "${faNum(n - answered)} سوال هنوز بی‌پاسخ است",
-                                fontSize = 12.sp, color = cs.onSurfaceVariant, textAlign = TextAlign.Center,
+                                fontSize = Ds.fsCaption, color = cs.onSurfaceVariant, textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
                             )
                         }
@@ -388,7 +388,7 @@ private fun IntroPart(
     val useRoster = shared.roster.isNotEmpty() && !typeManually
     val tick = rememberTick()
     Column(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Ds.spaceLg, vertical = Ds.spaceMd)) {
             // ---- سربرگ آزمون ----
             HeroCard(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
@@ -397,13 +397,13 @@ private fun IntroPart(
                     ) { Text("📝", fontSize = 28.sp) }
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        exam.title, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                        exam.title, fontSize = Ds.fsXl, fontWeight = FontWeight.Bold, color = Color.White,
                         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
                     )
                     val sub = shared.book + (if (exam.chapter.isNotBlank()) " ‹ ${exam.chapter}" else "")
                     if (sub.isNotBlank()) {
                         Spacer(Modifier.height(4.dp))
-                        Text(sub, fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                        Text(sub, fontSize = Ds.fsSmall, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     }
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -415,7 +415,7 @@ private fun IntroPart(
                         Spacer(Modifier.height(8.dp))
                         Text(
                             "${faNum(tests)} تستی • ${faNum(essays)} تشریحی",
-                            fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f)
+                            fontSize = Ds.fsCaption, color = Color.White.copy(alpha = 0.85f)
                         )
                     }
             }
@@ -423,31 +423,31 @@ private fun IntroPart(
             // ---- توضیح ----
             val info = Tones.info()
             Row(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(info.container).padding(14.dp),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Ds.radiusMd)).background(info.container).padding(Ds.spaceMd),
                 verticalAlignment = Alignment.Top
             ) {
-                Text("🔒", fontSize = 18.sp)
+                Text("🔒", fontSize = Ds.fsHeading)
                 Spacer(Modifier.width(10.dp))
                 Text(
                     "پاسخ‌های درست نمایش داده نمی‌شود.",
-                    fontSize = 13.sp, lineHeight = 21.sp, color = info.content, modifier = Modifier.weight(1f)
+                    fontSize = Ds.fsSmall, lineHeight = 21.sp, color = info.content, modifier = Modifier.weight(1f)
                 )
             }
             Spacer(Modifier.height(18.dp))
             // ---- نام ----
-            Text("نام شما", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
+            Text("نام شما", fontSize = Ds.fsBody, fontWeight = FontWeight.Bold, color = cs.onSurface)
             Spacer(Modifier.height(8.dp))
             if (useRoster) {
                 if (name.isNotBlank()) {
                     val ok = Tones.success()
                     Row(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ok.container).padding(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Ds.radiusMd)).background(ok.container).padding(horizontal = Ds.spaceMd, vertical = Ds.spaceMd),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("✓", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = ok.content)
+                        Text("✓", fontSize = Ds.fsHeading, fontWeight = FontWeight.Bold, color = ok.content)
                         Spacer(Modifier.width(10.dp))
-                        Text(name, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = ok.content, modifier = Modifier.weight(1f))
-                        Text("تغییر", fontSize = 12.sp, color = ok.content, modifier = Modifier.clickable { onName("") })
+                        Text(name, fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold, color = ok.content, modifier = Modifier.weight(1f))
+                        Text("تغییر", fontSize = Ds.fsCaption, color = ok.content, modifier = Modifier.clickable { onName("") })
                     }
                     Spacer(Modifier.height(10.dp))
                 } else {
@@ -457,7 +457,7 @@ private fun IntroPart(
                     onValueChange = { filter = it.take(40) },
                     label = { Text("جست‌وجوی نام") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(Ds.radiusMd),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
@@ -466,13 +466,13 @@ private fun IntroPart(
                     shared.roster.filter { n -> val k = ExamSearch.normalize(n); q.all { k.contains(it) } }
                 }
                 Surface(
-                    shape = RoundedCornerShape(16.dp), color = cs.surface,
+                    shape = RoundedCornerShape(Ds.radiusMd), color = cs.surface,
                     border = BorderStroke(1.dp, cs.outlineVariant)
                 ) {
                     if (shown.isEmpty()) {
                         Text(
-                            "نامی با این جست‌وجو پیدا نشد", fontSize = 13.sp, color = cs.onSurfaceVariant,
-                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(20.dp)
+                            "نامی با این جست‌وجو پیدا نشد", fontSize = Ds.fsSmall, color = cs.onSurfaceVariant,
+                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(Ds.spaceLg)
                         )
                     } else {
                         val shownKeys = remember(shown) { uniqueKeys(shown) }
@@ -483,7 +483,7 @@ private fun IntroPart(
                                     modifier = Modifier.fillMaxWidth().animateItem()
                                         .background(animSel(sel, cs.primaryContainer, Color.Transparent))
                                         .clickable { tick(); onName(n) }
-                                        .padding(horizontal = 14.dp, vertical = 13.dp),
+                                        .padding(horizontal = Ds.spaceMd, vertical = 13.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Box(
@@ -491,10 +491,10 @@ private fun IntroPart(
                                             .border(2.dp, animSel(sel, cs.primary, cs.outline), CircleShape)
                                             .background(animSel(sel, cs.primary, Color.Transparent)),
                                         contentAlignment = Alignment.Center
-                                    ) { if (sel) Text("✓", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.onPrimary) }
+                                    ) { if (sel) Text("✓", fontSize = Ds.fsCaption, fontWeight = FontWeight.Bold, color = cs.onPrimary) }
                                     Spacer(Modifier.width(12.dp))
                                     Text(
-                                        n, fontSize = 16.sp,
+                                        n, fontSize = Ds.fsTitle,
                                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
                                         color = if (sel) cs.onPrimaryContainer else cs.onSurface,
                                         modifier = Modifier.weight(1f)
@@ -516,7 +516,7 @@ private fun IntroPart(
                     onValueChange = onName,
                     label = { Text("نام و نام خانوادگی (کامل بنویسید)") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(Ds.radiusMd),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (shared.roster.isNotEmpty()) {
@@ -525,15 +525,15 @@ private fun IntroPart(
             }
         }
         // ---- دکمه‌ها (همیشه پایین صفحه) ----
-        Surface(color = cs.surface, shadowElevation = 8.dp) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Surface(color = cs.surface, shadowElevation = Ds.barElevation) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Ds.spaceLg, vertical = 10.dp)) {
                 Button(
                     onClick = onStart,
                     enabled = name.isNotBlank(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(Ds.radiusMd),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                ) { Text(if (name.isBlank()) "ابتدا نام خود را انتخاب کنید" else "شروع آزمون", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                ) { Text(if (name.isBlank()) "ابتدا نام خود را انتخاب کنید" else "شروع آزمون", fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold) }
                 IconAction("✕", "بستن", onExit, tone = IconTone.PLAIN, size = 44.dp, iconSize = 18)
             }
         }
@@ -581,7 +581,7 @@ private fun DonePart(
     val unanswered = n - answered
     Box(modifier = Modifier.fillMaxSize()) {
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Ds.spaceLg, vertical = Ds.spaceXl),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -592,9 +592,9 @@ private fun DonePart(
             ) { Text("✓", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = cs.primary) }
         }
         Spacer(Modifier.height(16.dp))
-        Text("آزمون تمام شد", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
+        Text("آزمون تمام شد", fontSize = Ds.fsXl, fontWeight = FontWeight.Bold, color = cs.onSurface)
         Spacer(Modifier.height(4.dp))
-        Text(name, fontSize = 15.sp, color = cs.onSurfaceVariant)
+        Text(name, fontSize = Ds.fsBody, color = cs.onSurfaceVariant)
         Spacer(Modifier.height(22.dp))
         StaggerIn(1) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -608,15 +608,15 @@ private fun DonePart(
         StaggerIn(2) {
             Text(
                 if (unanswered > 0) "${faNum(unanswered)} سوال بی‌پاسخ" else "همه پاسخ داده شد ✓",
-                fontSize = 14.sp, lineHeight = 22.sp, textAlign = TextAlign.Center, color = tone.content,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tone.container).padding(14.dp)
+                fontSize = Ds.fsBody, lineHeight = 22.sp, textAlign = TextAlign.Center, color = tone.content,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Ds.radiusMd)).background(tone.container).padding(Ds.spaceMd)
             )
         }
         Spacer(Modifier.height(22.dp))
         StaggerIn(3) {
             Button(
                 onClick = { shareTextMessage(context, ResultCodec.toSealedShareText(result, answered), "ارسال پاسخ‌ها به معلم") },
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(Ds.radiusMd),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
             ) { AliveIcon("📤", size = 26) }

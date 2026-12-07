@@ -52,7 +52,7 @@ fun BottomBar(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
         shadowElevation = 6.dp
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = Ds.spaceSm),
             verticalArrangement = Arrangement.spacedBy(6.dp),
             content = content
         )
@@ -89,7 +89,7 @@ fun RowScope.BarButton(
             enabled = enabled,
             shape = shape,
             contentPadding = pad
-        ) { Text(text, fontSize = 14.sp, maxLines = 1) }
+        ) { Text(text, fontSize = Ds.fsBody, maxLines = 1) }
     } else {
         val bg: Color
         val fg: Color
@@ -111,7 +111,7 @@ fun RowScope.BarButton(
                 disabledContainerColor = BarGrayBg,
                 disabledContentColor = BarDisabledText
             )
-        ) { Text(text, fontSize = 14.sp, maxLines = 1, fontWeight = FontWeight.Medium) }
+        ) { Text(text, fontSize = Ds.fsBody, maxLines = 1, fontWeight = FontWeight.Medium) }
     }
 }
 
@@ -139,7 +139,7 @@ fun BarSegments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
             ) {
                 Text(
                     label,
-                    fontSize = 12.sp,
+                    fontSize = Ds.fsCaption,
                     maxLines = 1,
                     fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
                     color = if (sel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant

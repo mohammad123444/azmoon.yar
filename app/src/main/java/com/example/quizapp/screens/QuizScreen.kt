@@ -140,7 +140,7 @@ fun QuizScreen(
     BackHandler(enabled = finished && reviewing) { reviewing = false }
 
     if (total == 0) {
-        Text("برای این آزمون سوالی وجود ندارد", modifier = Modifier.padding(24.dp))
+        Text("برای این آزمون سوالی وجود ندارد", modifier = Modifier.padding(Ds.spaceXl))
         return
     }
 
@@ -173,7 +173,7 @@ fun QuizScreen(
     val graded = results[current]
     val canGoNext = showAnswer && graded != null
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Ds.spaceLg)) {
         // بخش قابل اسکرول: سوال، پاسخ و پاسخ تحلیلی
         Column(
             modifier = Modifier
@@ -184,20 +184,20 @@ fun QuizScreen(
             Text(
                 "${exam.title} — سوال ${current + 1} از $total",
                 color = Color.Gray,
-                fontSize = 13.sp
+                fontSize = Ds.fsSmall
             )
             Spacer(Modifier.height(12.dp))
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = Ds.elevRaised)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
+                Column(modifier = Modifier.padding(Ds.spaceLg)) {
                     RichText(
                         text = question.displayText,
                         color = Color.Black,
-                        fontSize = 18.sp,
+                        fontSize = Ds.fsHeading,
                         lineHeight = 28.sp
                     )
                     if (settings.showDate) {
@@ -205,7 +205,7 @@ fun QuizScreen(
                         Text(
                             "📅 تاریخ بارگذاری: ${PersianDate.format(question.addedAt)}",
                             color = Color.Gray,
-                            fontSize = 12.sp
+                            fontSize = Ds.fsCaption
                         )
                     }
                 }
@@ -218,13 +218,13 @@ fun QuizScreen(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = GreenLight)
                 ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Text("پاسخ:", color = GreenDark, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Column(modifier = Modifier.padding(Ds.spaceLg)) {
+                        Text("پاسخ:", color = GreenDark, fontWeight = FontWeight.Bold, fontSize = Ds.fsTitle)
                         Spacer(Modifier.height(6.dp))
                         RichText(
                             text = question.answerText,
                             color = GreenDark,
-                            fontSize = 18.sp,
+                            fontSize = Ds.fsHeading,
                             lineHeight = 28.sp
                         )
                     }
@@ -245,18 +245,18 @@ fun QuizScreen(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = AnalysisBg)
                         ) {
-                            Column(modifier = Modifier.padding(20.dp)) {
+                            Column(modifier = Modifier.padding(Ds.spaceLg)) {
                                 Text(
                                     "پاسخ تحلیلی:",
                                     color = AnalysisText,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
+                                    fontSize = Ds.fsTitle
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 RichText(
                                     text = question.analysis,
                                     color = AnalysisText,
-                                    fontSize = 17.sp,
+                                    fontSize = Ds.fsTitle,
                                     lineHeight = 27.sp
                                 )
                             }
@@ -344,7 +344,7 @@ private fun QuizResult(
 ) {
     val percent = if (total == 0) 0 else correct * 100 / total
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Ds.spaceLg)) {
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -361,10 +361,10 @@ private fun QuizResult(
                 colors = CardDefaults.cardColors(containerColor = GreenLight)
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    modifier = Modifier.fillMaxWidth().padding(Ds.spaceXl),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("✅ تعداد صحیح", color = GreenDark, fontSize = 16.sp)
+                    Text("✅ تعداد صحیح", color = GreenDark, fontSize = Ds.fsTitle)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "$correct از $total",
@@ -373,11 +373,11 @@ private fun QuizResult(
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(6.dp))
-                    Text("$percent٪", color = GreenDark, fontSize = 18.sp)
+                    Text("$percent٪", color = GreenDark, fontSize = Ds.fsHeading)
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Text("❌ اشتباه: $wrong", fontSize = 16.sp)
+            Text("❌ اشتباه: $wrong", fontSize = Ds.fsTitle)
         }
 
         Spacer(Modifier.height(8.dp))
@@ -410,7 +410,7 @@ private fun QuizReview(
         "اشتباه (${wrongIdx.size})"
     )
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Ds.spaceLg)) {
         Text("مرور آزمون", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(10.dp))
 
@@ -421,12 +421,12 @@ private fun QuizReview(
                         "✅ صحیح (${correctIdx.size})",
                         color = GreenDark,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        fontSize = Ds.fsTitle,
+                        modifier = Modifier.padding(bottom = Ds.spaceSm)
                     )
                 }
                 if (correctIdx.isEmpty()) {
-                    item { Text("موردی نیست.", color = Color.Gray, fontSize = 14.sp) }
+                    item { Text("موردی نیست.", color = Color.Gray, fontSize = Ds.fsBody) }
                 }
                 items(correctIdx, key = { "c$it" }) { i ->
                     ReviewCard(i + 1, questions[i], GreenLight, GreenDark, Modifier.animateItem())
@@ -440,12 +440,12 @@ private fun QuizReview(
                         "❌ اشتباه (${wrongIdx.size})",
                         color = RedWrong,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        fontSize = Ds.fsTitle,
+                        modifier = Modifier.padding(bottom = Ds.spaceSm)
                     )
                 }
                 if (wrongIdx.isEmpty()) {
-                    item { Text("موردی نیست.", color = Color.Gray, fontSize = 14.sp) }
+                    item { Text("موردی نیست.", color = Color.Gray, fontSize = Ds.fsBody) }
                 }
                 items(wrongIdx, key = { "w$it" }) { i ->
                     ReviewCard(i + 1, questions[i], RedLight, RedWrong, Modifier.animateItem())
@@ -470,18 +470,18 @@ private fun ReviewCard(number: Int, q: Question, background: Color, accent: Colo
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = background)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("سوال $number", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Column(modifier = Modifier.padding(Ds.spaceLg)) {
+            Text("سوال $number", color = accent, fontSize = Ds.fsCaption, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
-            RichText(text = q.displayText, color = Color.Black, fontSize = 16.sp, lineHeight = 24.sp)
+            RichText(text = q.displayText, color = Color.Black, fontSize = Ds.fsTitle, lineHeight = 24.sp)
             Spacer(Modifier.height(8.dp))
-            RichText(text = "پاسخ: " + q.answerText, color = accent, fontSize = 16.sp, lineHeight = 24.sp)
+            RichText(text = "پاسخ: " + q.answerText, color = accent, fontSize = Ds.fsTitle, lineHeight = 24.sp)
             if (q.analysis.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 RichText(
                     text = "🔍 تحلیل: " + q.analysis,
                     color = AnalysisText,
-                    fontSize = 14.sp,
+                    fontSize = Ds.fsBody,
                     lineHeight = 22.sp
                 )
             }

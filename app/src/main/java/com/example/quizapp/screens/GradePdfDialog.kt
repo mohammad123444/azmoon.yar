@@ -68,21 +68,21 @@ internal fun GradePdfDialog(data: GradeData, onlySubjectId: String?, onDismiss: 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
                 if (onlySubjectId == null) {
-                    Text("چه چیزی در PDF بیاید؟", color = Color.Gray, fontSize = 13.sp)
+                    Text("چه چیزی در PDF بیاید؟", color = Color.Gray, fontSize = Ds.fsSmall)
                     listOf<Pair<String?, String>>(null to "همهٔ دروس + خلاصهٔ میانگین دانش‌آموزان").plus(
                         data.subjects.filter { it.exams.isNotEmpty() }.map { it.id to "فقط درس ${it.name}" }
                     ).forEach { (id, label) ->
                         if (scopeSubject == id) {
                             Button(onClick = { scopeSubject = id }, modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)) { Text(label, fontSize = 14.sp) }
+                                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)) { Text(label, fontSize = Ds.fsBody) }
                         } else {
-                            OutlinedButton(onClick = { scopeSubject = id }, modifier = Modifier.fillMaxWidth()) { Text(label, fontSize = 14.sp) }
+                            OutlinedButton(onClick = { scopeSubject = id }, modifier = Modifier.fillMaxWidth()) { Text(label, fontSize = Ds.fsBody) }
                         }
                     }
                 } else {
-                    Text("جدول این درس", fontSize = 14.sp)
+                    Text("جدول این درس", fontSize = Ds.fsBody)
                 }
-                if (busy) Text("در حال ساخت PDF...", color = GreenDark, fontSize = 13.sp)
+                if (busy) Text("در حال ساخت PDF...", color = GreenDark, fontSize = Ds.fsSmall)
             }
         },
         confirmButton = {

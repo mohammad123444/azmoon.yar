@@ -188,7 +188,7 @@ fun ImportScreen(
             .fillMaxSize()
             .imePadding()
             .verticalScroll(scroll)
-            .padding(16.dp)
+            .padding(Ds.spaceLg)
     ) {
         val info = inspection
         if (info != null) {
@@ -270,7 +270,7 @@ fun ImportScreen(
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-            ) { Text("انتخاب فایل از حافظه", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            ) { Text("انتخاب فایل از حافظه", fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold) }
         }
 
         if (OnlineApi.configured) {
@@ -290,7 +290,7 @@ fun ImportScreen(
                 val om = onlineMsg
                 if (om != null) {
                     Spacer(Modifier.height(6.dp))
-                    Text("❌ $om", color = ImportRed, fontSize = 14.sp, lineHeight = 21.sp)
+                    Text("❌ $om", color = ImportRed, fontSize = Ds.fsBody, lineHeight = 21.sp)
                 }
                 Spacer(Modifier.height(8.dp))
                 Button(
@@ -298,7 +298,7 @@ fun ImportScreen(
                     enabled = !onlineBusy && onlineCode.isNotBlank(),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                ) { Text(if (onlineBusy) "در حال دریافت..." else "دریافت آزمون", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                ) { Text(if (onlineBusy) "در حال دریافت..." else "دریافت آزمون", fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold) }
             }
         }
 
@@ -321,9 +321,9 @@ private fun MakerTab(icon: String, title: String, selected: Boolean, modifier: M
         colors = CardDefaults.cardColors(containerColor = bg),
         border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) GreenPrimary else MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(modifier = Modifier.padding(12.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(icon, fontSize = 26.sp)
-            Text(title, color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Column(modifier = Modifier.padding(Ds.spaceMd).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(icon, fontSize = Ds.fsHero)
+            Text(title, color = fg, fontWeight = FontWeight.Bold, fontSize = Ds.fsTitle)
         }
     }
 }
@@ -331,13 +331,13 @@ private fun MakerTab(icon: String, title: String, selected: Boolean, modifier: M
 /** عنوان یک دسته در صفحهٔ آزمون‌ساز: شکلک، نام و یک خط توضیح */
 @Composable
 private fun GroupHeader(icon: String, title: String, hint: String) {
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = Ds.spaceMd, bottom = Ds.spaceSm)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(icon, fontSize = 22.sp)
+            Text(icon, fontSize = Ds.fsXl)
             Spacer(Modifier.width(8.dp))
-            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text(title, fontSize = Ds.fsHeading, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         }
-        Text(hint, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+        Text(hint, fontSize = Ds.fsSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
         Spacer(Modifier.height(6.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
     }
@@ -366,19 +366,19 @@ private fun ChoiceCard(
         },
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = Ds.elevCard),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
-            modifier = Modifier.padding(14.dp).then(if (enabled) Modifier else Modifier.alpha(0.5f)),
+            modifier = Modifier.padding(Ds.spaceMd).then(if (enabled) Modifier else Modifier.alpha(0.5f)),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AliveIcon(icon, size = 26)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(title, fontWeight = FontWeight.Bold, fontSize = Ds.fsTitle)
             }
-            Text("‹", fontSize = 26.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("‹", fontSize = Ds.fsHero, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -482,7 +482,7 @@ private fun CreateExamCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(modifier = Modifier.padding(Ds.spaceMd)) {
                     ReviewEditor(
                         initialTitle = "",
                         initialText = "",
@@ -557,7 +557,7 @@ private fun NamePicker(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
-            Column(modifier = Modifier.padding(8.dp)) {
+            Column(modifier = Modifier.padding(Ds.spaceSm)) {
                 options.forEach { opt ->
                     val on = opt == selected
                     TextButton(
@@ -575,7 +575,7 @@ private fun NamePicker(
                     OutlinedTextField(
                         value = newText,
                         onValueChange = { newText = it },
-                        label = { Text(newLabel, fontSize = 12.sp) },
+                        label = { Text(newLabel, fontSize = Ds.fsCaption) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -605,7 +605,7 @@ private fun SearchCard(enabled: Boolean, onClick: () -> Unit, container: Color) 
             onClick = onClick,
             enabled = enabled,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-        ) { Text("جست‌وجوی آزمون", fontSize = 16.sp) }
+        ) { Text("جست‌وجوی آزمون", fontSize = Ds.fsTitle) }
     }
 }
 
@@ -622,21 +622,21 @@ private fun InspectionCard(
     val bg = if (ok) GreenLight else ImportRedLight
     val fg = if (ok) GreenDark else ImportRed
     Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = bg)) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("فایل انتخاب‌شده", color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Column(modifier = Modifier.padding(Ds.spaceLg)) {
+            Text("فایل انتخاب‌شده", color = fg, fontWeight = FontWeight.Bold, fontSize = Ds.fsTitle)
             Spacer(Modifier.height(6.dp))
-            Text("نام: ${info.name}", color = Color.Black, fontSize = 14.sp)
-            Text("نوع: ${info.kindLabel}", color = Color.Black, fontSize = 14.sp)
-            Text("اندازه: ${FileInspector.sizeText(info.sizeBytes)}", color = Color.Black, fontSize = 14.sp)
+            Text("نام: ${info.name}", color = Color.Black, fontSize = Ds.fsBody)
+            Text("نوع: ${info.kindLabel}", color = Color.Black, fontSize = Ds.fsBody)
+            Text("اندازه: ${FileInspector.sizeText(info.sizeBytes)}", color = Color.Black, fontSize = Ds.fsBody)
             Spacer(Modifier.height(8.dp))
             if (ok) {
-                Text("✅ " + info.detail, color = fg, fontSize = 14.sp, lineHeight = 21.sp)
+                Text("✅ " + info.detail, color = fg, fontSize = Ds.fsBody, lineHeight = 21.sp)
             } else {
-                Text("❌ " + info.problem, color = fg, fontSize = 14.sp, lineHeight = 21.sp)
+                Text("❌ " + info.problem, color = fg, fontSize = Ds.fsBody, lineHeight = 21.sp)
             }
             if (error != null) {
                 Spacer(Modifier.height(8.dp))
-                Text("❌ $error", color = ImportRed, fontSize = 14.sp, lineHeight = 21.sp)
+                Text("❌ $error", color = ImportRed, fontSize = Ds.fsBody, lineHeight = 21.sp)
             }
             Spacer(Modifier.height(12.dp))
             if (ok) {
@@ -651,7 +651,7 @@ private fun InspectionCard(
                             busy -> "در حال وارد کردن..."
                             else -> "ذخیرهٔ آزمون"
                         },
-                        fontSize = 16.sp
+                        fontSize = Ds.fsTitle
                     )
                 }
                 Spacer(Modifier.height(8.dp))

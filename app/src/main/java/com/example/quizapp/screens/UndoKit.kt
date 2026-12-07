@@ -78,17 +78,17 @@ fun androidx.compose.foundation.layout.BoxScope.UndoHost(state: UndoState) {
         state.expire()
     }
     Card(
-        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
+        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(Ds.spaceMd),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.inverseSurface)
     ) {
-        Row(modifier = Modifier.padding(start = 14.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.padding(start = Ds.spaceMd, top = Ds.spaceXs, bottom = Ds.spaceXs), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                msg, fontSize = 13.sp, lineHeight = 19.sp,
+                msg, fontSize = Ds.fsSmall, lineHeight = 19.sp,
                 color = MaterialTheme.colorScheme.inverseOnSurface,
                 modifier = Modifier.weight(1f)
             )
             TextButton(onClick = { state.undo() }) {
-                Text("برگردان", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.inversePrimary)
+                Text("برگردان", fontSize = Ds.fsBody, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.inversePrimary)
             }
         }
     }

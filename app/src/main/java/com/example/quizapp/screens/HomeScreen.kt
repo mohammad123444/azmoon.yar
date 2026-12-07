@@ -67,7 +67,7 @@ fun HomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = Ds.spaceLg, vertical = Ds.spaceSm)
     ) {
         ManageHeader(title = "آزمون‌ها")
         var showBackup by remember { mutableStateOf(visibleBooks.isNotEmpty() && com.example.quizapp.BackupTarget.reminderDue(homeContext)) }
@@ -77,17 +77,17 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
             ) {
-                Row(modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = Modifier.padding(start = Ds.spaceMd, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     val lastB = com.example.quizapp.BackupTarget.lastTime(homeContext)
                     Text(
                         if (lastB <= 0L) "💾 هنوز پشتیبان نگرفته‌اید"
                         else "💾 آخرین پشتیبان ${com.example.quizapp.BackupTarget.agoText(lastB)} بود؛ پشتیبان تازه بگیرید",
-                        fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f)
+                        fontSize = Ds.fsSmall, lineHeight = 19.sp, modifier = Modifier.weight(1f)
                     )
-                    TextButton(onClick = onGoSettings) { Text("پشتیبان‌گیری", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = onGoSettings) { Text("پشتیبان‌گیری", fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold) }
                     TextButton(onClick = {
                         com.example.quizapp.BackupTarget.snoozeReminder(homeContext); showBackup = false
-                    }) { Text("بعداً", fontSize = 13.sp) }
+                    }) { Text("بعداً", fontSize = Ds.fsSmall) }
                 }
             }
         }
@@ -197,11 +197,11 @@ private fun ResumeCard(session: SavedSession, exam: Exam, onResume: () -> Unit) 
         shape = androidx.compose.material3.MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text("▶ ادامهٔ آزمون قبلی", color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Column(modifier = Modifier.padding(Ds.spaceMd)) {
+            Text("▶ ادامهٔ آزمون قبلی", color = fg, fontWeight = FontWeight.Bold, fontSize = Ds.fsTitle)
             Spacer(Modifier.height(4.dp))
-            Text("${session.bookName} — ${exam.title}", color = fg, fontSize = 14.sp, maxLines = 1)
-            Text(SessionLogic.progressText(session), color = fg.copy(alpha = 0.8f), fontSize = 13.sp)
+            Text("${session.bookName} — ${exam.title}", color = fg, fontSize = Ds.fsBody, maxLines = 1)
+            Text(SessionLogic.progressText(session), color = fg.copy(alpha = 0.8f), fontSize = Ds.fsSmall)
             Spacer(Modifier.height(10.dp))
             Button(
                 onClick = onResume,
@@ -210,7 +210,7 @@ private fun ResumeCard(session: SavedSession, exam: Exam, onResume: () -> Unit) 
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 )
-            ) { Text("ادامه", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            ) { Text("ادامه", fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold) }
         }
     }
 }

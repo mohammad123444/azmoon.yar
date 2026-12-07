@@ -75,7 +75,7 @@ internal fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubje
     var deleteSubject by remember { mutableStateOf<GSubject?>(null) }
 
     Column(
-        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)
+        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)
     ) {
         ManageHeader(
             icon = "🎓",
@@ -91,10 +91,10 @@ internal fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubje
                         onClick = { tab = t },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                    ) { Text(label, fontSize = 15.sp) }
+                    ) { Text(label, fontSize = Ds.fsBody) }
                 } else {
                     OutlinedButton(onClick = { tab = t }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Text(label, fontSize = 15.sp)
+                        Text(label, fontSize = Ds.fsBody)
                     }
                 }
             }
@@ -112,7 +112,7 @@ internal fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubje
             OutlinedTextField(
                 value = newName,
                 onValueChange = { newName = it.take(60) },
-                label = { Text(if (tab == 0) "نام درس (مثلاً ریاضی)" else "نام دانش‌آموز", fontSize = 12.sp) },
+                label = { Text(if (tab == 0) "نام درس (مثلاً ریاضی)" else "نام دانش‌آموز", fontSize = Ds.fsCaption) },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )

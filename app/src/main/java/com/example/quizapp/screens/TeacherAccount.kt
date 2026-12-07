@@ -76,12 +76,12 @@ fun TeacherAccountCard(onChanged: (Account?) -> Unit = {}) {
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(Ds.spaceMd)) {
             if (OnlineApi.configured) {
                 val acc = account
                 if (acc != null) {
-                    Text("👤 حساب شما", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(acc.email, color = GreenDark, fontSize = 14.sp)
+                    Text("👤 حساب شما", fontWeight = FontWeight.Bold, fontSize = Ds.fsTitle)
+                    Text(acc.email, color = GreenDark, fontSize = Ds.fsBody)
                     Spacer(Modifier.height(6.dp))
                     OutlinedButton(
                         onClick = {
@@ -118,7 +118,7 @@ fun TeacherAccountCard(onChanged: (Account?) -> Unit = {}) {
                     val msg = message
                     if (msg != null) {
                         Spacer(Modifier.height(6.dp))
-                        Text("❌ $msg", color = com.example.quizapp.ui.theme.Danger, fontSize = 13.sp, lineHeight = 19.sp)
+                        Text("❌ $msg", color = com.example.quizapp.ui.theme.Danger, fontSize = Ds.fsSmall, lineHeight = 19.sp)
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

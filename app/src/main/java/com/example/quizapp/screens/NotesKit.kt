@@ -78,7 +78,7 @@ fun ReviewEditor(
     OutlinedTextField(
         value = title,
         onValueChange = { title = it },
-        label = { Text("عنوان مرور درس (اختیاری؛ مثلاً $defaultTitle)", fontSize = 12.sp) },
+        label = { Text("عنوان مرور درس (اختیاری؛ مثلاً $defaultTitle)", fontSize = Ds.fsCaption) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth()
     )
@@ -86,7 +86,7 @@ fun ReviewEditor(
     OutlinedTextField(
         value = text,
         onValueChange = { text = it },
-        label = { Text("# عنوان\n1. نکته", fontSize = 12.sp) },
+        label = { Text("# عنوان\n1. نکته", fontSize = Ds.fsCaption) },
         minLines = 6,
         maxLines = 14,
         modifier = Modifier.fillMaxWidth()
@@ -116,7 +116,7 @@ private fun ReviewLines(text: String) {
         if (l.heading) {
             n = 0
             Spacer(Modifier.height(8.dp))
-            Text(l.text, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
+            Text(l.text, fontWeight = FontWeight.Bold, fontSize = Ds.fsBody, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(4.dp))
         } else {
             n++
@@ -127,9 +127,9 @@ private fun ReviewLines(text: String) {
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
-                ) { Text(faNum(n), fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold) }
+                ) { Text(faNum(n), fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold) }
                 Spacer(Modifier.width(10.dp))
-                Text(l.text, fontSize = 15.sp, lineHeight = 24.sp, modifier = Modifier.weight(1f))
+                Text(l.text, fontSize = Ds.fsBody, lineHeight = 24.sp, modifier = Modifier.weight(1f))
             }
         }
     }
@@ -178,7 +178,7 @@ fun NotesCard(bookName: String, chapter: String, editable: Boolean) {
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
+                        Column(modifier = Modifier.padding(Ds.spaceMd)) {
                             ReviewEditor(
                                 initialTitle = r.title,
                                 initialText = r.text,
@@ -200,17 +200,17 @@ fun NotesCard(bookName: String, chapter: String, editable: Boolean) {
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
+                        Column(modifier = Modifier.padding(Ds.spaceMd)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
                                     .clickable { openIndex = if (open) -1 else i },
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(reviewTitle(r, i), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                    Text("${faNum(count)} نکته", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(reviewTitle(r, i), fontWeight = FontWeight.Bold, fontSize = Ds.fsTitle)
+                                    Text("${faNum(count)} نکته", fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Text(if (open) "⌃" else "⌄", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(if (open) "⌃" else "⌄", fontSize = Ds.fsLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (open) {
                                 ReviewLines(r.text)
@@ -246,7 +246,7 @@ fun NotesCard(bookName: String, chapter: String, editable: Boolean) {
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
+                        Column(modifier = Modifier.padding(Ds.spaceMd)) {
                             ReviewEditor(
                                 initialTitle = "",
                                 initialText = "",

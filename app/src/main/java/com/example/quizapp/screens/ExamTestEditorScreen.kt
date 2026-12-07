@@ -95,7 +95,7 @@ fun ExamTestEditorScreen(
             .fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(Ds.spaceLg)
     ) {
         IconAction("→", "بازگشت", onBack, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
         Text(
@@ -129,13 +129,13 @@ fun ExamTestEditorScreen(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(modifier = Modifier.padding(Ds.spaceMd)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("سوال ${index + 1}", fontSize = 16.sp)
+                        Text("سوال ${index + 1}", fontSize = Ds.fsTitle)
                         if (drafts.size > 1) {
                             IconAction("🗑", "حذف سوال", { drafts.remove(d) }, tone = IconTone.DANGER, size = 38.dp, iconSize = 17)
                         }
@@ -148,7 +148,7 @@ fun ExamTestEditorScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(6.dp))
-                    Text("۴ گزینه", color = Color.Gray, fontSize = 12.sp)
+                    Text("۴ گزینه", color = Color.Gray, fontSize = Ds.fsCaption)
                     d.options.forEachIndexed { oi, text ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = d.correct == oi, onClick = { d.correct = oi })
@@ -174,7 +174,7 @@ fun ExamTestEditorScreen(
 
         val err = error
         if (err != null) {
-            Text("❌ $err", color = com.example.quizapp.ui.theme.Danger, fontSize = 14.sp, lineHeight = 21.sp)
+            Text("❌ $err", color = com.example.quizapp.ui.theme.Danger, fontSize = Ds.fsBody, lineHeight = 21.sp)
             Spacer(Modifier.height(8.dp))
         }
 

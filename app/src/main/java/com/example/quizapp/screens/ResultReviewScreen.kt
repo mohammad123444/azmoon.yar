@@ -90,7 +90,7 @@ fun ResultReviewScreen(
     val context = LocalContext.current
     val stored = remember(resultId) { ResultStore.get(context, resultId) }
     if (stored == null) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(Ds.spaceLg)) {
             IconAction("→", "بازگشت", onBack, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
             Text("این نتیجه پیدا نشد (شاید حذف شده است).")
         }
@@ -122,19 +122,19 @@ private fun PickRow(selected: Boolean, label: String, badge: String? = null, onC
 private fun StepChip(label: String, done: Boolean, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     Row(
-        modifier = modifier.clip(RoundedCornerShape(14.dp))
+        modifier = modifier.clip(RoundedCornerShape(Ds.radiusMd))
             .background(animSel(done, cs.primaryContainer, cs.surfaceVariant))
-            .padding(horizontal = 8.dp, vertical = 9.dp),
+            .padding(horizontal = Ds.spaceSm, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
         Text(
-            if (done) "✓" else "○", fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            if (done) "✓" else "○", fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold,
             color = if (done) cs.primary else cs.onSurfaceVariant
         )
         Spacer(Modifier.width(5.dp))
         Text(
-            label, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+            label, fontSize = Ds.fsCaption, fontWeight = FontWeight.Medium, maxLines = 1,
             color = if (done) cs.onPrimaryContainer else cs.onSurfaceVariant
         )
     }
@@ -265,19 +265,19 @@ private fun ReviewBody(
 
     Column(modifier = Modifier.fillMaxSize().imePadding()) {
         Column(
-            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(Ds.spaceLg),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             ManageHeader(title = "بررسی نتیجه", crumb = "معلم ‹ نتیجه‌های رسیده", onBack = onBack)
 
             // ---------- خلاصه ----------
             HeroCard {
-                    Text("نامی که دانش‌آموز نوشته", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
-                    Text(r.studentName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                    Text("نامی که دانش‌آموز نوشته", color = Color.White.copy(alpha = 0.8f), fontSize = Ds.fsCaption)
+                    Text(r.studentName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = Ds.fsXl)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "آزمون «${r.examTitle}»" + (if (r.finishedAt > 0L) " • " + PersianDate.format(r.finishedAt) else ""),
-                        color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp, lineHeight = 19.sp
+                        color = Color.White.copy(alpha = 0.9f), fontSize = Ds.fsSmall, lineHeight = 19.sp
                     )
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -297,12 +297,12 @@ private fun ReviewBody(
                             color = Color.White, fontWeight = FontWeight.Bold, fontSize = 46.sp
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("از ۲۰", color = Color.White.copy(alpha = 0.85f), fontSize = 18.sp, modifier = Modifier.padding(bottom = 8.dp))
+                        Text("از ۲۰", color = Color.White.copy(alpha = 0.85f), fontSize = Ds.fsHeading, modifier = Modifier.padding(bottom = Ds.spaceSm))
                     }
                     if (ev.ungraded > 0 && !manual) {
                         Text(
                             "${GradeFmt.fa(ev.ungraded.toString())} سوال تشریحی هنوز نمره ندارد",
-                            color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp
+                            color = Color.White.copy(alpha = 0.9f), fontSize = Ds.fsCaption
                         )
                     }
             }
@@ -321,8 +321,8 @@ private fun ReviewBody(
                 Text(
                     if (same) "✅ در دفتر ثبت شده: ${describeRef(context, oldRef)} (نمره ${GradeFmt.score(oldRef.score20)})"
                     else "⚠️ این نتیجه قبلاً ثبت شده بود، ولی نمرهٔ آن در دفتر تغییر کرده یا پاک شده است. دوباره تأیید کنید تا یکی شوند.",
-                    color = tone.content, fontSize = 13.sp, lineHeight = 21.sp,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tone.container).padding(14.dp)
+                    color = tone.content, fontSize = Ds.fsSmall, lineHeight = 21.sp,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Ds.radiusMd)).background(tone.container).padding(Ds.spaceMd)
                 )
             }
 
@@ -332,16 +332,16 @@ private fun ReviewBody(
                     val tone = Tones.error()
                     Text(
                         "این آزمون (یا نسخهٔ فعلی‌اش) روی این گوشی نیست؛ پاسخ‌ها دیده نمی‌شود و نمرهٔ اعلام‌شدهٔ دانش‌آموز نشان داده می‌شود. اگر لازم است، نمرهٔ نهایی را پایین خودتان بنویسید.",
-                        color = tone.content, fontSize = 13.sp, lineHeight = 20.sp,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(tone.container).padding(12.dp)
+                        color = tone.content, fontSize = Ds.fsSmall, lineHeight = 20.sp,
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Ds.radiusMd)).background(tone.container).padding(Ds.spaceMd)
                     )
                 } else {
                     if (ev.changed > 0) {
                         val tone = Tones.warn()
                         Text(
                             "⚠️ ${GradeFmt.fa(ev.changed.toString())} سوال بعد از ارسال تغییر کرده یا حذف شده و در نمره حساب نشد.",
-                            color = tone.content, fontSize = 12.sp, lineHeight = 18.sp,
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(tone.container).padding(12.dp)
+                            color = tone.content, fontSize = Ds.fsCaption, lineHeight = 18.sp,
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Ds.radiusMd)).background(tone.container).padding(Ds.spaceMd)
                         )
                         Spacer(Modifier.height(10.dp))
                     }
@@ -357,21 +357,21 @@ private fun ReviewBody(
                                 val given = if (answered) "${GradeFmt.fa((chosen + 1).toString())}) ${q.options[chosen]}" else "بی‌پاسخ"
                                 val tone = if (ok) Tones.success() else if (answered) Tones.error() else Tones.warn()
                                 Column(
-                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tone.container).padding(14.dp)
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Ds.radiusMd)).background(tone.container).padding(Ds.spaceMd)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("سوال ${GradeFmt.fa((i + 1).toString())}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = tone.content)
+                                        Text("سوال ${GradeFmt.fa((i + 1).toString())}", fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold, color = tone.content)
                                         Spacer(Modifier.weight(1f))
                                         Text(
                                             if (ok) "✓ درست" else if (answered) "✗ نادرست" else "○ بی‌پاسخ",
-                                            fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tone.content
+                                            fontSize = Ds.fsCaption, fontWeight = FontWeight.Bold, color = tone.content
                                         )
                                     }
                                     Spacer(Modifier.height(6.dp))
-                                    Text(q.q, fontSize = 14.sp, lineHeight = 22.sp, color = tone.content)
+                                    Text(q.q, fontSize = Ds.fsBody, lineHeight = 22.sp, color = tone.content)
                                     Spacer(Modifier.height(8.dp))
-                                    Text("پاسخ دانش‌آموز: $given", fontSize = 13.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = tone.content)
-                                    if (!ok) Text("پاسخ درست: ${q.answerText}", fontSize = 13.sp, lineHeight = 20.sp, color = tone.content)
+                                    Text("پاسخ دانش‌آموز: $given", fontSize = Ds.fsSmall, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = tone.content)
+                                    if (!ok) Text("پاسخ درست: ${q.answerText}", fontSize = Ds.fsSmall, lineHeight = 20.sp, color = tone.content)
                                 }
                             } else {
                                 val answer = r.textAt(i)
@@ -381,35 +381,35 @@ private fun ReviewBody(
                                 val half = Math.round(w / 2.0 * 100.0) / 100.0
                                 val graded = qScores[i] != null
                                 Column(
-                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                        .border(1.dp, cs.outlineVariant, RoundedCornerShape(16.dp)).padding(14.dp)
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Ds.radiusMd))
+                                        .border(1.dp, cs.outlineVariant, RoundedCornerShape(Ds.radiusMd)).padding(Ds.spaceMd)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("سوال ${GradeFmt.fa((i + 1).toString())}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
+                                        Text("سوال ${GradeFmt.fa((i + 1).toString())}", fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold, color = cs.onSurface)
                                         Spacer(Modifier.width(8.dp))
                                         Pill("✍️ تشریحی", cs.secondaryContainer, cs.onSecondaryContainer)
                                         Spacer(Modifier.weight(1f))
                                         Pill(GradeFmt.fa(ResultLogic.scoreText(w)) + " نمره", cs.surfaceVariant, cs.onSurfaceVariant)
                                     }
                                     Spacer(Modifier.height(8.dp))
-                                    Text(q.q, fontSize = 14.sp, lineHeight = 22.sp, color = cs.onSurface)
+                                    Text(q.q, fontSize = Ds.fsBody, lineHeight = 22.sp, color = cs.onSurface)
                                     Spacer(Modifier.height(10.dp))
-                                    Text("پاسخ دانش‌آموز", fontSize = 11.sp, color = cs.onSurfaceVariant)
+                                    Text("پاسخ دانش‌آموز", fontSize = Ds.fsCaption, color = cs.onSurfaceVariant)
                                     Text(
                                         answer.ifBlank { "بی‌پاسخ" },
-                                        fontSize = 14.sp, lineHeight = 22.sp,
+                                        fontSize = Ds.fsBody, lineHeight = 22.sp,
                                         color = if (answer.isBlank()) cs.onSurfaceVariant else cs.onSurface,
-                                        modifier = Modifier.fillMaxWidth().padding(top = 3.dp).clip(RoundedCornerShape(12.dp))
-                                            .background(cs.surfaceVariant.copy(alpha = 0.6f)).padding(12.dp)
+                                        modifier = Modifier.fillMaxWidth().padding(top = 3.dp).clip(RoundedCornerShape(Ds.radiusSm))
+                                            .background(cs.surfaceVariant.copy(alpha = 0.6f)).padding(Ds.spaceMd)
                                     )
                                     if (q.a.isNotBlank()) {
                                         val ok = Tones.success()
                                         Spacer(Modifier.height(8.dp))
-                                        Text("پاسخ شما (پاسخ‌نامه)", fontSize = 11.sp, color = cs.onSurfaceVariant)
+                                        Text("پاسخ شما (پاسخ‌نامه)", fontSize = Ds.fsCaption, color = cs.onSurfaceVariant)
                                         Text(
-                                            q.a, fontSize = 13.sp, lineHeight = 20.sp, color = ok.content,
-                                            modifier = Modifier.fillMaxWidth().padding(top = 3.dp).clip(RoundedCornerShape(12.dp))
-                                                .background(ok.container).padding(12.dp)
+                                            q.a, fontSize = Ds.fsSmall, lineHeight = 20.sp, color = ok.content,
+                                            modifier = Modifier.fillMaxWidth().padding(top = 3.dp).clip(RoundedCornerShape(Ds.radiusSm))
+                                                .background(ok.container).padding(Ds.spaceMd)
                                         )
                                     }
                                     Spacer(Modifier.height(12.dp))
@@ -423,7 +423,7 @@ private fun ReviewBody(
                                             },
                                             label = { Text("نمره از ${GradeFmt.fa(ResultLogic.scoreText(w))}") },
                                             singleLine = true,
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(Ds.radiusSm),
                                             isError = !graded && answer.isNotBlank(),
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                             modifier = Modifier.weight(1f)
@@ -458,7 +458,7 @@ private fun ReviewBody(
                     onValueChange = { query = it.take(60); showAll = false },
                     label = { Text("🔎 جست‌وجو یا نوشتنِ نام دانش‌آموز") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(Ds.radiusMd),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
@@ -472,7 +472,7 @@ private fun ReviewBody(
                         TextButton(onClick = { showAll = true }) { Text("نمایش همهٔ ${GradeFmt.fa(found.size.toString())} دانش‌آموز") }
                     }
                     if (query.isNotBlank() && found.isEmpty()) {
-                        Text("دانش‌آموزی با این نام نیست.", color = cs.onSurfaceVariant, fontSize = 13.sp)
+                        Text("دانش‌آموزی با این نام نیست.", color = cs.onSurfaceVariant, fontSize = Ds.fsSmall)
                     }
                     val addName = (if (query.isBlank()) typed else query).trim()
                     if (addName.isNotEmpty() && data.students.none { GradeStore.nameKey(it.name) == GradeStore.nameKey(addName) }) {
@@ -483,7 +483,7 @@ private fun ReviewBody(
 
             // ---------- ۳) درس و آزمونِ دفتر ----------
             StepCard("۳", "ثبت در کدام درس و آزمون؟", step3Done) {
-                Text("درس", color = cs.onSurfaceVariant, fontSize = 12.sp)
+                Text("درس", color = cs.onSurfaceVariant, fontSize = Ds.fsCaption)
                 Spacer(Modifier.height(6.dp))
                 PillRow {
                     data.subjects.forEach { s -> ChoicePill(s.name, subjectId == s.id) { subjectId = s.id } }
@@ -493,12 +493,12 @@ private fun ReviewBody(
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = newSubject, onValueChange = { newSubject = it.take(60) },
-                        label = { Text("نام درس") }, singleLine = true, shape = RoundedCornerShape(14.dp),
+                        label = { Text("نام درس") }, singleLine = true, shape = RoundedCornerShape(Ds.radiusMd),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
                 Spacer(Modifier.height(14.dp))
-                Text("آزمون در دفتر", color = cs.onSurfaceVariant, fontSize = 12.sp)
+                Text("آزمون در دفتر", color = cs.onSurfaceVariant, fontSize = Ds.fsCaption)
                 Spacer(Modifier.height(6.dp))
                 PillRow {
                     (subject?.exams?.sortedByDescending { it.date }.orEmpty()).forEach { e ->
@@ -514,7 +514,7 @@ private fun ReviewBody(
                     OutlinedTextField(
                         value = date, onValueChange = { date = it.take(10) },
                         label = { Text("تاریخ (مثل ۱۴۰۵/۰۹/۱۳)") }, singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(Ds.radiusMd),
                         isError = GradeFmt.normalizeDate(date) == null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
@@ -522,7 +522,7 @@ private fun ReviewBody(
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = title, onValueChange = { title = it.take(20) },
-                        label = { Text("عنوان آزمون (اختیاری)") }, singleLine = true, shape = RoundedCornerShape(14.dp),
+                        label = { Text("عنوان آزمون (اختیاری)") }, singleLine = true, shape = RoundedCornerShape(Ds.radiusMd),
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
@@ -535,8 +535,8 @@ private fun ReviewBody(
                     val tone = Tones.warn()
                     Text(
                         "✍️ ${GradeFmt.fa(ev.ungraded.toString())} سوال تشریحی هنوز نمره ندارد (در بخش «پاسخ‌ها و نمره‌دهی» نمره بدهید).",
-                        color = tone.content, fontSize = 13.sp, lineHeight = 19.sp,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(tone.container).padding(12.dp)
+                        color = tone.content, fontSize = Ds.fsSmall, lineHeight = 19.sp,
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Ds.radiusMd)).background(tone.container).padding(Ds.spaceMd)
                     )
                     Spacer(Modifier.height(10.dp))
                 }
@@ -546,7 +546,7 @@ private fun ReviewBody(
                         onValueChange = { manual = true; scoreText = it.take(6) },
                         label = { Text("نمره (از ۲۰)") },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(Ds.radiusMd),
                         isError = finalScore == null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f)
@@ -562,29 +562,29 @@ private fun ReviewBody(
 
             OutlinedButton(
                 onClick = { confirmDelete = true },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(Ds.radiusMd),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) { AliveIcon("🗑", size = 20) }
             Spacer(Modifier.height(4.dp))
         }
 
         // ---------- نوار پایین: خلاصه و تأیید ----------
-        Surface(color = cs.surface, shadowElevation = 8.dp) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Surface(color = cs.surface, shadowElevation = Ds.barElevation) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Ds.spaceLg, vertical = 10.dp)) {
                 Text(
                     if (canConfirm) "«$studentName» ← $subjectName ← ${GradeFmt.fa(shownScore)} از ۲۰"
                     else "دانش‌آموز، درس، آزمون و نمره را کامل کنید",
                     color = if (canConfirm) cs.primary else cs.onSurfaceVariant,
-                    fontSize = 13.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                    fontSize = Ds.fsSmall, lineHeight = 20.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = Ds.spaceSm)
                 )
                 Button(
                     onClick = { strongTick(); if (ev.ungraded > 0 && !manual) confirmZero = true else doConfirm() },
                     enabled = canConfirm,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(Ds.radiusMd),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                ) { Text(if (oldRef != null) "✅ تأیید دوباره و ثبت" else "✅ تأیید و ثبت نمره", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                ) { Text(if (oldRef != null) "✅ تأیید دوباره و ثبت" else "✅ تأیید و ثبت نمره", fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold) }
             }
         }
     }

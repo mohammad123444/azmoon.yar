@@ -58,7 +58,7 @@ fun TeacherScreen(
             .fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(Ds.spaceLg)
     ) {
         ManageHeader(
             title = "مدیریت",

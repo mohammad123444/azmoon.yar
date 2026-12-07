@@ -123,7 +123,7 @@ fun RestoreBackupDialog(
         text = {
             Column {
                 Text("این پشتیبان ${restoring.size} کتاب و $backupExams آزمون دارد.")
-                Text("الان در برنامه: ${books.size} کتاب و $currentExams آزمون.", color = Color.Gray, fontSize = 13.sp)
+                Text("الان در برنامه: ${books.size} کتاب و $currentExams آزمون.", color = Color.Gray, fontSize = Ds.fsSmall)
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = { if (conflicts > 0) stage = 1 else doMerge() },
@@ -131,7 +131,7 @@ fun RestoreBackupDialog(
                 ) { Text("ادغام (پیشنهادی)") }
                 Text(
                     "داده‌های فعلی می‌ماند و موارد پشتیبان اضافه می‌شود.",
-                    fontSize = 12.sp,
+                    fontSize = Ds.fsCaption,
                     color = Color.Gray
                 )
                 Spacer(Modifier.height(12.dp))
@@ -141,7 +141,7 @@ fun RestoreBackupDialog(
                 ) { Text("جایگزینی همه‌چیز") }
                 Text(
                     "داده‌های فعلی پاک و با پشتیبان عوض می‌شود.",
-                    fontSize = 12.sp,
+                    fontSize = Ds.fsCaption,
                     color = Color.Gray
                 )
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { AliveIcon("✕", size = 18) }

@@ -129,7 +129,7 @@ fun FileExamEditorScreen(
             .fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(Ds.spaceLg)
     ) {
         TextButton(onClick = {
             ExamFiles.discard(context, qFiles + aFiles, originalFiles)
@@ -180,12 +180,12 @@ fun FileExamEditorScreen(
                     Button(
                         onClick = { answerMode = i },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) { Text(label, fontSize = 13.sp) }
+                    ) { Text(label, fontSize = Ds.fsSmall) }
                 } else {
                     OutlinedButton(
                         onClick = { answerMode = i },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) { Text(label, fontSize = 13.sp) }
+                    ) { Text(label, fontSize = Ds.fsSmall) }
                 }
             }
         }
@@ -221,16 +221,16 @@ fun FileExamEditorScreen(
             Text(
                 "تعداد پاسخ‌های واردشده: ${answerItems.size}",
                 color = if (textError == null) GreenPrimary else com.example.quizapp.ui.theme.Danger,
-                fontSize = 14.sp
+                fontSize = Ds.fsBody
             )
             if (textError != null) {
-                Text(textError, color = com.example.quizapp.ui.theme.Danger, fontSize = 13.sp)
+                Text(textError, color = com.example.quizapp.ui.theme.Danger, fontSize = Ds.fsSmall)
             }
         }
 
         Spacer(Modifier.height(20.dp))
         if (loading) {
-            Text("در حال کپی فایل‌ها...", color = Color.Gray, fontSize = 13.sp)
+            Text("در حال کپی فایل‌ها...", color = Color.Gray, fontSize = Ds.fsSmall)
             Spacer(Modifier.height(8.dp))
         }
 
@@ -301,7 +301,7 @@ private fun FileList(files: MutableList<String>) {
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(ExamFiles.label(name, i), modifier = Modifier.weight(1f), fontSize = 15.sp)
+            Text(ExamFiles.label(name, i), modifier = Modifier.weight(1f), fontSize = Ds.fsBody)
             if (ExamFiles.isPdf(name)) {
                 IconAction("📤", "ارسال", {
                     scope.launch { shareExamFiles(context, listOf(name), "azmoon-pdf-${i + 1}", "ارسال PDF") }

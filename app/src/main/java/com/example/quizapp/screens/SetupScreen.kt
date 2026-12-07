@@ -69,7 +69,7 @@ fun SetupScreen(
             .fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(Ds.spaceLg)
     ) {
         IconAction("→", "بازگشت", onBack, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
         Text("کتاب: $bookName", color = Color.Gray)
@@ -88,7 +88,7 @@ fun SetupScreen(
                 onClick = onResume,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-            ) { Text("▶ ادامهٔ آزمون قبلی (${SessionLogic.progressText(saved)})", fontSize = 16.sp) }
+            ) { Text("▶ ادامهٔ آزمون قبلی (${SessionLogic.progressText(saved)})", fontSize = Ds.fsTitle) }
             Spacer(Modifier.height(16.dp))
         }
 
@@ -103,7 +103,7 @@ fun SetupScreen(
         )
         Spacer(Modifier.height(16.dp))
 
-        Text("نوع آزمون", color = Color.Gray, fontSize = 13.sp)
+        Text("نوع آزمون", color = Color.Gray, fontSize = Ds.fsSmall)
         Spacer(Modifier.height(2.dp))
         Spacer(Modifier.height(6.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -113,13 +113,13 @@ fun SetupScreen(
                         onClick = { mode = m },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         contentPadding = PaddingValues(horizontal = 4.dp)
-                    ) { Text(label, maxLines = 1, fontSize = 16.sp) }
+                    ) { Text(label, maxLines = 1, fontSize = Ds.fsTitle) }
                 } else {
                     OutlinedButton(
                         onClick = { mode = m },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         contentPadding = PaddingValues(horizontal = 4.dp)
-                    ) { Text(label, maxLines = 1, fontSize = 16.sp) }
+                    ) { Text(label, maxLines = 1, fontSize = Ds.fsTitle) }
                 }
             }
         }
@@ -143,7 +143,7 @@ fun SetupScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
         ) {
-            Text(if (mode == SessionLogic.MODE_EXAM) "شروع امتحان تمرینی" else "شروع تمرین", fontSize = 18.sp)
+            Text(if (mode == SessionLogic.MODE_EXAM) "شروع امتحان تمرینی" else "شروع تمرین", fontSize = Ds.fsHeading)
         }
     }
 }

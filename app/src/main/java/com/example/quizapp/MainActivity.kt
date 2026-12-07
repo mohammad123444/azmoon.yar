@@ -40,6 +40,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import com.example.quizapp.screens.Text
+import com.example.quizapp.screens.Ds
 import com.example.quizapp.screens.AliveIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -178,7 +179,7 @@ private fun AppHeader(title: String, showBack: Boolean, onBack: () -> Unit, onHo
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = Ds.spaceLg, vertical = Ds.spaceSm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Image(
@@ -203,7 +204,7 @@ private fun AppHeader(title: String, showBack: Boolean, onBack: () -> Unit, onHo
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .clickable { onBack() },
                 contentAlignment = Alignment.Center
-            ) { Text("→", fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+            ) { Text("→", fontSize = Ds.fsLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
             Spacer(Modifier.width(8.dp))
         }
         Box(
@@ -213,7 +214,7 @@ private fun AppHeader(title: String, showBack: Boolean, onBack: () -> Unit, onHo
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .clickable { onHome() },
             contentAlignment = Alignment.Center
-        ) { Text("🏠", fontSize = 20.sp) }
+        ) { Text("🏠", fontSize = Ds.fsLarge) }
         Spacer(Modifier.width(8.dp))
         Box(
             modifier = Modifier
@@ -222,7 +223,7 @@ private fun AppHeader(title: String, showBack: Boolean, onBack: () -> Unit, onHo
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .clickable { onSettings() },
             contentAlignment = Alignment.Center
-        ) { Text("⚙️", fontSize = 20.sp) }
+        ) { Text("⚙️", fontSize = Ds.fsLarge) }
     }
     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
 }
@@ -247,8 +248,8 @@ private fun BottomTabs(screen: Screen, onGo: (Screen) -> Unit) {
             NavigationBarItem(
                 selected = selected,
                 onClick = { if (!selected) onGo(target) },
-                icon = { Text(icon, fontSize = 20.sp) },
-                label = { Text(label, maxLines = 1, fontSize = 11.sp, overflow = TextOverflow.Ellipsis) },
+                icon = { Text(icon, fontSize = Ds.fsLarge) },
+                label = { Text(label, maxLines = 1, fontSize = Ds.fsCaption, overflow = TextOverflow.Ellipsis) },
                 alwaysShowLabel = true
             )
         }

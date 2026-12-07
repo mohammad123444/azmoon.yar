@@ -199,7 +199,7 @@ fun Modifier.shimmer(): Modifier {
 /** یک خط یا مستطیلِ اسکلتی */
 @Composable
 fun SkeletonBox(modifier: Modifier = Modifier) {
-    Box(modifier = modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).shimmer())
+    Box(modifier = modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(Ds.radiusXs)).shimmer())
 }
 
 /** کارتِ اسکلتی هم‌شکل با ItemCard */
@@ -209,9 +209,9 @@ fun SkeletonCard() {
     androidx.compose.foundation.layout.Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(Ds.radiusMd))
             .background(cs.surface)
-            .padding(14.dp),
+            .padding(Ds.spaceMd),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
         SkeletonBox(Modifier.size(44.dp))

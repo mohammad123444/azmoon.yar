@@ -227,7 +227,7 @@ fun SendPagesDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Brush.horizontalGradient(listOf(GreenDark, GreenPrimary)))
-                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                        .padding(horizontal = Ds.spaceLg, vertical = Ds.spaceLg)
                 ) {
                     Column {
                         AliveIcon("📤", size = 26)
@@ -236,7 +236,7 @@ fun SendPagesDialog(
                             Text(
                                 baseName,
                                 color = Color.White.copy(alpha = 0.85f),
-                                fontSize = 13.sp,
+                                fontSize = Ds.fsSmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -249,7 +249,7 @@ fun SendPagesDialog(
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = Ds.spaceLg, vertical = Ds.spaceMd),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (!loaded) {
@@ -269,9 +269,9 @@ fun SendPagesDialog(
                                     Text(
                                         "کل: $total صفحه",
                                         color = GreenDark,
-                                        fontSize = 12.sp,
+                                        fontSize = Ds.fsCaption,
                                         fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = Ds.spaceMd, vertical = Ds.spaceXs)
                                     )
                                 }
                             }
@@ -298,9 +298,9 @@ fun SendPagesDialog(
                             }
                             Spacer(Modifier.height(6.dp))
                             if (rangeOk && f != null && t != null) {
-                                Text("✓ ${t - f + 1} صفحه ساخته و فرستاده می‌شود", color = GreenDark, fontSize = 12.sp)
+                                Text("✓ ${t - f + 1} صفحه ساخته و فرستاده می‌شود", color = GreenDark, fontSize = Ds.fsCaption)
                             } else {
-                                Text("بازهٔ صفحه‌ها درست نیست (۱ تا $total)", color = com.example.quizapp.ui.theme.Danger, fontSize = 12.sp)
+                                Text("بازهٔ صفحه‌ها درست نیست (۱ تا $total)", color = com.example.quizapp.ui.theme.Danger, fontSize = Ds.fsCaption)
                             }
                         }
 
@@ -326,7 +326,7 @@ fun SendPagesDialog(
                                     ) {
                                         Text(
                                             if (sampleFiles.isNotEmpty()) "📎 نمونه معلم ($samplePageCount صفحه) ✕" else "📎 شبیه‌سازی آزمون با آزمون معلم",
-                                            fontSize = 12.sp
+                                            fontSize = Ds.fsCaption
                                         )
                                     }
                                 }
@@ -376,7 +376,7 @@ fun SendPagesDialog(
                                     Text(
                                         (if (moreOpen) "▲ " else "▼ ") + (if (tickSummary) "چه چیزهایی در مرور درس نیاید؟" else "تنظیمات بیشتر: بخش‌هایی که سوال نشود") +
                                             (if (skipChosen.isNotEmpty() || skipCustom.isNotBlank()) " ✓" else ""),
-                                        fontSize = 13.sp
+                                        fontSize = Ds.fsSmall
                                     )
                                 }
                                 if (moreOpen) {
@@ -400,7 +400,7 @@ fun SendPagesDialog(
                                             Text(
                                                 if (tickSummary) "موارد دیگری که در مرور درس نیاید (مثلاً مثال‌ها، شعرها، داستان‌ها؛ هر مورد در یک خط)"
                                                 else "عنوان‌های دیگر (هر عنوان در یک خط؛ برای عنوان بعدی اینتر بزنید)",
-                                                fontSize = 12.sp
+                                                fontSize = Ds.fsCaption
                                             )
                                         },
                                         minLines = 2,
@@ -439,7 +439,7 @@ fun SendPagesDialog(
                                     ) {
                                         SendTitle("متن پیام")
                                         TextButton(onClick = { editing = !editing }) {
-                                            Text(if (editing) "بستن ویرایش ▲" else "ویرایش ▼", fontSize = 13.sp)
+                                            Text(if (editing) "بستن ویرایش ▲" else "ویرایش ▼", fontSize = Ds.fsSmall)
                                         }
                                     }
                                     if (editing) {
@@ -457,7 +457,7 @@ fun SendPagesDialog(
                                             maxLines = 3,
                                             overflow = TextOverflow.Ellipsis,
                                             color = Color.Gray,
-                                            fontSize = 12.sp,
+                                            fontSize = Ds.fsCaption,
                                             lineHeight = 18.sp
                                         )
                                     }
@@ -465,7 +465,7 @@ fun SendPagesDialog(
                             } else {
                                 Text(
                                     "هیچ‌چیز انتخاب نشده؛ فقط فایل فرستاده می‌شود.",
-                                    color = Color.Gray, fontSize = 12.sp
+                                    color = Color.Gray, fontSize = Ds.fsCaption
                                 )
                             }
                         }
@@ -474,7 +474,7 @@ fun SendPagesDialog(
 
                 // ---- پایین: دو دکمهٔ کوچک ----
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Ds.spaceLg, vertical = Ds.spaceMd),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -517,7 +517,7 @@ private fun PickButton(text: String, options: List<String>, modifier: Modifier, 
             shape = androidx.compose.material3.MaterialTheme.shapes.small,
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
         ) {
-            Text(text.ifBlank { "—" } + " ▾", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text.ifBlank { "—" } + " ▾", fontSize = Ds.fsSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { o ->
@@ -537,20 +537,20 @@ private fun SendCard(content: @Composable () -> Unit) {
         shape = androidx.compose.material3.MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) { content() }
+        Column(modifier = Modifier.padding(Ds.spaceMd)) { content() }
     }
 }
 
 @Composable
 private fun SendTitle(text: String) {
-    Text(text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+    Text(text, fontWeight = FontWeight.Bold, fontSize = Ds.fsBody)
 }
 
 @Composable
 private fun SendLabel(text: String) {
     Text(
         text,
-        fontSize = 12.sp,
+        fontSize = Ds.fsCaption,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(bottom = 6.dp)
     )
@@ -583,7 +583,7 @@ private fun SelectChip(
         Text(
             (if (selected && enabled) "✓ " else "") + label,
             color = fg,
-            fontSize = 14.sp,
+            fontSize = Ds.fsBody,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1
         )
@@ -599,14 +599,14 @@ private fun CountRow(title: String, value: String, onChange: (String) -> Unit) {
             .fillMaxWidth()
             .clip(androidx.compose.material3.MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = Ds.spaceMd, vertical = Ds.spaceSm)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(title, fontSize = 13.sp)
+            Text(title, fontSize = Ds.fsSmall)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 StepBox("−") { onChange((n - 1).coerceAtLeast(1).toString()) }
                 BasicTextField(
@@ -615,7 +615,7 @@ private fun CountRow(title: String, value: String, onChange: (String) -> Unit) {
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     textStyle = TextStyle(
-                        fontSize = 17.sp,
+                        fontSize = Ds.fsTitle,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurface
@@ -639,13 +639,13 @@ private fun CountRow(title: String, value: String, onChange: (String) -> Unit) {
                         .clip(androidx.compose.material3.MaterialTheme.shapes.small)
                         .background(if (sel) GreenPrimary else GreenLight)
                         .clickable { onChange(k.toString()) }
-                        .padding(horizontal = 14.dp),
+                        .padding(horizontal = Ds.spaceMd),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         "$k",
                         color = if (sel) Color.White else GreenDark,
-                        fontSize = 13.sp,
+                        fontSize = Ds.fsSmall,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -664,6 +664,6 @@ private fun StepBox(symbol: String, onClick: () -> Unit) {
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        Text(symbol, color = GreenDark, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(symbol, color = GreenDark, fontSize = Ds.fsLarge, fontWeight = FontWeight.Bold)
     }
 }

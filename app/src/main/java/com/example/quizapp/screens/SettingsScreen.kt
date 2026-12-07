@@ -183,7 +183,7 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = Ds.spaceLg, vertical = Ds.spaceMd)
     ) {
 
         SettingsCard(icon = "🎨", title = "ظاهر برنامه") {
@@ -236,13 +236,13 @@ fun SettingsScreen(
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = MaterialTheme.shapes.medium
-            ) { Text(if (busy) "در حال پشتیبان‌گیری..." else "💾 گرفتن پشتیبان", fontSize = 15.sp) }
+            ) { Text(if (busy) "در حال پشتیبان‌گیری..." else "💾 گرفتن پشتیبان", fontSize = Ds.fsBody) }
             Spacer(Modifier.height(6.dp))
             Text(
                 if (lastBackup > 0L) "آخرین پشتیبان: ${PersianDate.format(lastBackup)} (${BackupTarget.agoText(lastBackup)})  ·  پشتیبان قبلی جایگزین می‌شود"
                 else "هنوز پشتیبانی نگرفته‌اید",
                 color = if (BackupTarget.isStale(lastBackup)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp
+                fontSize = Ds.fsCaption
             )
             Spacer(Modifier.height(10.dp))
             ActionRow("📍", "انتخاب محل تازه برای فایل پشتیبان", enabled = !busy) { newBackupFile() }
@@ -273,7 +273,7 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(22.dp))
         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("آزمون‌یار", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("آزمون‌یار", fontWeight = FontWeight.Bold, fontSize = Ds.fsBody, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val version = remember {
                 try {
                     context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
@@ -285,7 +285,7 @@ fun SettingsScreen(
             Text(
                 (if (faVersion.isNotEmpty()) "نسخهٔ $faVersion · " else "") + "نویسنده: محمد یگانه",
                 color = MaterialTheme.colorScheme.outline,
-                fontSize = 12.sp
+                fontSize = Ds.fsCaption
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -303,10 +303,10 @@ private fun SettingsCard(
         modifier = Modifier.fillMaxWidth(),
         shape = androidx.compose.material3.MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = Ds.elevCard),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(Ds.spaceLg)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
@@ -314,7 +314,7 @@ private fun SettingsCard(
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
-                ) { Text(icon, fontSize = 18.sp) }
+                ) { Text(icon, fontSize = Ds.fsHeading) }
                 Spacer(Modifier.width(10.dp))
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
@@ -326,7 +326,7 @@ private fun SettingsCard(
 
 @Composable
 private fun SettingLabel(text: String) {
-    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = Ds.fsSmall)
     Spacer(Modifier.height(8.dp))
 }
 
@@ -335,7 +335,7 @@ private fun SettingsDivider() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
+            .padding(vertical = Ds.spaceXs)
             .height(1.dp)
             .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     )
@@ -350,7 +350,7 @@ private fun SegmentedRow(options: List<String>, selected: Int, onSelect: (Int) -
             .fillMaxWidth()
             .clip(track)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(4.dp),
+            .padding(Ds.spaceXs),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         options.forEachIndexed { i, label ->
@@ -362,13 +362,13 @@ private fun SegmentedRow(options: List<String>, selected: Int, onSelect: (Int) -
                     .clip(androidx.compose.material3.MaterialTheme.shapes.small)
                     .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
                     .clickable { onSelect(i) }
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = Ds.spaceXs),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     label,
                     maxLines = 1,
-                    fontSize = 14.sp,
+                    fontSize = Ds.fsBody,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                     color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                 )
@@ -385,11 +385,11 @@ private fun SwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = Ds.spaceXs)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(icon, fontSize = 20.sp)
+            Text(icon, fontSize = Ds.fsLarge)
             Spacer(Modifier.width(10.dp))
-            Text(title, fontSize = 15.sp, modifier = Modifier.weight(1f, fill = false))
+            Text(title, fontSize = Ds.fsBody, modifier = Modifier.weight(1f, fill = false))
             Spacer(Modifier.weight(1f))
             Switch(checked = checked, onCheckedChange = onCheckedChange)
         }
@@ -404,17 +404,17 @@ private fun ActionRow(icon: String, title: String, enabled: Boolean, onClick: ()
             .fillMaxWidth()
             .clip(androidx.compose.material3.MaterialTheme.shapes.small)
             .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 4.dp, vertical = 12.dp),
+            .padding(horizontal = Ds.spaceXs, vertical = Ds.spaceMd),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(icon, fontSize = 20.sp)
+        Text(icon, fontSize = Ds.fsLarge)
         Spacer(Modifier.width(12.dp))
         Text(
             title,
-            fontSize = 15.sp,
+            fontSize = Ds.fsBody,
             modifier = Modifier.weight(1f),
             color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
         )
-        Text("‹", fontSize = 22.sp, color = MaterialTheme.colorScheme.outline)
+        Text("‹", fontSize = Ds.fsXl, color = MaterialTheme.colorScheme.outline)
     }
 }

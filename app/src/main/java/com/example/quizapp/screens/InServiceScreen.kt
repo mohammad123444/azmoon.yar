@@ -165,14 +165,14 @@ fun InServiceScreen(books: List<Book>, mode: Int = 0, onEnsureBook: (String) -> 
         val viewerState = remember(filesVersion) { ViewerState() }
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Ds.spaceSm, vertical = Ds.spaceXs),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
                 IconAction("→", "بازگشت", { viewing = false }, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
                 Text(
                     "فایل آزمون — ${GradeFmt_fa(pages)} صفحه",
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    fontSize = 15.sp, maxLines = 1,
+                    fontSize = Ds.fsBody, maxLines = 1,
                     modifier = Modifier.weight(1f)
                 )
                 Button(
@@ -194,7 +194,7 @@ fun InServiceScreen(books: List<Book>, mode: Int = 0, onEnsureBook: (String) -> 
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)
+        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)
     ) {
         ManageHeader(
             icon = "🏫",
@@ -204,7 +204,7 @@ fun InServiceScreen(books: List<Book>, mode: Int = 0, onEnsureBook: (String) -> 
         )
         Spacer(Modifier.height(12.dp))
 
-        Text("فایل آزمون", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 14.sp)
+        Text("فایل آزمون", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = Ds.fsBody)
         Spacer(Modifier.height(6.dp))
         OutlinedButton(
             onClick = { picker.launch(arrayOf("application/pdf", "image/*")) },
@@ -213,11 +213,11 @@ fun InServiceScreen(books: List<Book>, mode: Int = 0, onEnsureBook: (String) -> 
             Text(
                 if (files.isEmpty()) "📎 انتخاب PDF یا عکس آزمون"
                 else "📎 ${GradeFmt_fa(pages)} صفحه · تغییر فایل",
-                fontSize = 14.sp
+                fontSize = Ds.fsBody
             )
         }
         Spacer(Modifier.height(16.dp))
-        Text("نوع سوال‌های فایل", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 14.sp)
+        Text("نوع سوال‌های فایل", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = Ds.fsBody)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             KIND_LABELS.forEachIndexed { i, label ->
@@ -226,7 +226,7 @@ fun InServiceScreen(books: List<Book>, mode: Int = 0, onEnsureBook: (String) -> 
         }
         Spacer(Modifier.height(12.dp))
         if (handwritten) {
-            Text("پاسخ‌ها از کجا تهیه شود؟", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 14.sp)
+            Text("پاسخ‌ها از کجا تهیه شود؟", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = Ds.fsBody)
             Spacer(Modifier.height(6.dp))
             AI_MODES.forEachIndexed { i, label ->
                 ModeChip((if (aiMode == i) "✓ " else "") + label, aiMode == i, Modifier.fillMaxWidth()) { aiMode = i }
@@ -246,7 +246,7 @@ fun InServiceScreen(books: List<Book>, mode: Int = 0, onEnsureBook: (String) -> 
                 }
             }
             groups.forEach { (title, list) ->
-                Text(title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 13.sp)
+                Text(title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = Ds.fsSmall)
                 Spacer(Modifier.height(4.dp))
                 list.forEach { t ->
                     ModeChip((if (t in markTypes) "✓ " else "") + t, t in markTypes, Modifier.fillMaxWidth()) {
@@ -258,7 +258,7 @@ fun InServiceScreen(books: List<Book>, mode: Int = 0, onEnsureBook: (String) -> 
             }
             androidx.compose.material3.OutlinedTextField(
                 value = customType, onValueChange = { customType = it.take(120) },
-                label = { Text("نوع دیگر", fontSize = 12.sp) },
+                label = { Text("نوع دیگر", fontSize = Ds.fsCaption) },
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -269,7 +269,7 @@ fun InServiceScreen(books: List<Book>, mode: Int = 0, onEnsureBook: (String) -> 
             enabled = !busy && files.isNotEmpty() && pages > 0,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-        ) { Text(if (busy) "در حال آماده‌سازی..." else "👁 نمایش فایل و ارسال به هوش مصنوعی", fontSize = 16.sp) }
+        ) { Text(if (busy) "در حال آماده‌سازی..." else "👁 نمایش فایل و ارسال به هوش مصنوعی", fontSize = Ds.fsTitle) }
     }
 }
 
@@ -281,8 +281,8 @@ private fun ModeChip(label: String, selected: Boolean, modifier: Modifier = Modi
         Button(
             onClick = onClick, modifier = modifier.heightIn(min = 44.dp),
             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-        ) { Text(label, fontSize = 13.sp) }
+        ) { Text(label, fontSize = Ds.fsSmall) }
     } else {
-        OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = 44.dp)) { Text(label, fontSize = 13.sp) }
+        OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = 44.dp)) { Text(label, fontSize = Ds.fsSmall) }
     }
 }

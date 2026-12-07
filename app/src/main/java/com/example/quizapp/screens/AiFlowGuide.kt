@@ -61,13 +61,13 @@ fun AiFlowGuide(current: Int = 0, modifier: Modifier = Modifier) {
                     Text(
                         (if (n < current) "✓" else com.example.quizapp.GradeFmt.fa(n.toString())),
                         color = if (current == n || n < current) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp, fontWeight = FontWeight.Bold
+                        fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold
                     )
                 }
                 Spacer(Modifier.padding(horizontal = 5.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(title, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, fontSize = 14.sp)
-                    Text(desc, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text(title, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, fontSize = Ds.fsBody)
+                    Text(desc, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = Ds.fsCaption, lineHeight = 18.sp)
                 }
             }
         }
@@ -85,13 +85,13 @@ fun PendingAiBanner(onGo: (book: String, chapter: String) -> Unit) {
     val t = target ?: return
     Row(
         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(GreenLight)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = Ds.spaceMd, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             "جواب هوش مصنوعی را گرفتید؟",
-            color = GreenDark, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+            color = GreenDark, fontSize = Ds.fsSmall, fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f)
         )
         Button(

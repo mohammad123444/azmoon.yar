@@ -220,7 +220,7 @@ fun LibraryScreen(
             .fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(Ds.spaceLg)
     ) {
         if (chosen == null) {
             ManageHeader(title = "مدیریت")
@@ -236,7 +236,7 @@ fun LibraryScreen(
             SearchBarButton("جست‌وجوی کتاب در اینترنت", container = libraryBoxColor()) { search.open = true }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("🔎 جست‌وجوی کتاب", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text("🔎 جست‌وجوی کتاب", fontWeight = FontWeight.Bold, fontSize = Ds.fsBody, modifier = Modifier.weight(1f))
                 TextButton(onClick = { search.open = false }) { AliveIcon("✕", size = 18) }
             }
         }
@@ -248,7 +248,7 @@ fun LibraryScreen(
                 shape = MaterialTheme.shapes.medium,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(Ds.spaceMd)) {
                     SmartSearchBox(
                         query = search.query,
                         onQueryChange = { search.query = it },
@@ -281,7 +281,7 @@ fun LibraryScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "${fmtFaNum(shown.size.toLong())} فایل" + (if (stillChecking) " (در حال بررسی بقیه...)" else ""),
-                        color = Color.Gray, fontSize = 12.sp
+                        color = Color.Gray, fontSize = Ds.fsCaption
                     )
                     Spacer(Modifier.height(6.dp))
                 }
@@ -289,7 +289,7 @@ fun LibraryScreen(
                     Text(
                         "فایل PDF قابل دانلود پیدا نشد. عبارت ساده‌تری بنویسید.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp
+                        fontSize = Ds.fsBody
                     )
                 }
                 shown.forEach { r ->
@@ -426,19 +426,19 @@ private fun LevelSection(title: String, count: Int, content: @Composable () -> U
     var open by rememberSaveable(title) { mutableStateOf(false) }
     val shape = MaterialTheme.shapes.medium
     Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = Ds.spaceXs),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+        Column(modifier = Modifier.padding(horizontal = Ds.spaceMd, vertical = 6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth().clip(shape).clickable { open = !open }.padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text("$count کتاب", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                Text("$count کتاب", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = Ds.fsSmall)
                 Spacer(Modifier.width(8.dp))
-                Text(if (open) "⌃" else "⌄", fontSize = 22.sp)
+                Text(if (open) "⌃" else "⌄", fontSize = Ds.fsXl)
             }
             if (open) {
                 content()
@@ -476,7 +476,7 @@ private fun BookNameYearDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(12.dp))
-                Text("در کدام پایه ذخیره شود؟", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("در کدام پایه ذخیره شود؟", fontWeight = FontWeight.Bold, fontSize = Ds.fsBody)
                 Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -489,11 +489,11 @@ private fun BookNameYearDialog(
                                 .clip(androidx.compose.material3.MaterialTheme.shapes.small)
                                 .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable { pickedYear = y }
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .padding(horizontal = Ds.spaceMd, vertical = Ds.spaceSm)
                         ) {
                             Text(
                                 y,
-                                fontSize = 13.sp,
+                                fontSize = Ds.fsSmall,
                                 color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -552,7 +552,7 @@ private fun AddOwnBookDialog(defaultYear: String?, onDismiss: () -> Unit, onAdde
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(10.dp))
-                Text("پایه", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("پایه", fontWeight = FontWeight.Bold, fontSize = Ds.fsBody)
                 Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -565,11 +565,11 @@ private fun AddOwnBookDialog(defaultYear: String?, onDismiss: () -> Unit, onAdde
                                 .clip(androidx.compose.material3.MaterialTheme.shapes.small)
                                 .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable(enabled = !busy) { pickedYear = y }
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .padding(horizontal = Ds.spaceMd, vertical = Ds.spaceSm)
                         ) {
                             Text(
                                 y,
-                                fontSize = 13.sp,
+                                fontSize = Ds.fsSmall,
                                 color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -614,20 +614,20 @@ private fun YearCard(year: String, count: Int, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(shape).clickable(onClick = onClick),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = Ds.elevCard),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Ds.spaceMd, vertical = Ds.spaceMd),
             verticalAlignment = Alignment.CenterVertically
         ) {
             YearBadge(year)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(yearLabel(year), style = MaterialTheme.typography.titleMedium)
-                Text("$count کتاب", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                Text("$count کتاب", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = Ds.fsSmall)
             }
-            Text("‹", fontSize = 26.sp, color = MaterialTheme.colorScheme.outline)
+            Text("‹", fontSize = Ds.fsHero, color = MaterialTheme.colorScheme.outline)
         }
     }
 }
@@ -763,10 +763,10 @@ fun LibraryBookScreen(
             modifier = Modifier.fillMaxWidth(),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 3.dp,
-            shadowElevation = 3.dp
+            shadowElevation = Ds.headerElevation
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = Ds.spaceSm),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -777,17 +777,17 @@ fun LibraryBookScreen(
                         .background(GreenLight)
                         .clickable { onBack() },
                     contentAlignment = Alignment.Center
-                ) { Text("→", color = GreenDark, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                ) { Text("→", color = GreenDark, fontSize = Ds.fsHeading, fontWeight = FontWeight.Bold) }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         title,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        fontSize = Ds.fsBody,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (total > 0) {
-                        Text("صفحهٔ ${state.pageNo + 1} از $total", fontSize = 11.sp, color = Color.Gray)
+                        Text("صفحهٔ ${state.pageNo + 1} از $total", fontSize = Ds.fsCaption, color = Color.Gray)
                     }
                 }
                 HeaderPill(
@@ -812,13 +812,13 @@ fun LibraryBookScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(GreenLight)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = Ds.spaceMd, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     "جواب هوش مصنوعی را گرفتید؟",
-                    color = GreenDark, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                    color = GreenDark, fontSize = Ds.fsSmall, fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f)
                 )
                 Button(
@@ -893,13 +893,13 @@ private fun HeaderPill(
             .clip(androidx.compose.material3.MaterialTheme.shapes.small)
             .background(if (enabled) container else com.example.quizapp.ui.theme.NeutralBg)
             .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = Ds.spaceMd),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text,
             color = if (enabled) content else com.example.quizapp.ui.theme.NeutralDisabled,
-            fontSize = 13.sp,
+            fontSize = Ds.fsSmall,
             fontWeight = FontWeight.Bold,
             maxLines = 1
         )
@@ -923,12 +923,12 @@ private fun AddBookBox(onClick: () -> Unit) {
             .clip(shape)
             .background(libraryBoxColor())
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = Ds.spaceMd),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AliveIcon("➕", size = 20)
         Spacer(Modifier.width(10.dp))
-        Text("افزودن کتاب", fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        Text("‹", fontSize = 24.sp, color = MaterialTheme.colorScheme.outline)
+        Text("افزودن کتاب", fontSize = Ds.fsBody, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text("‹", fontSize = Ds.fsXl, color = MaterialTheme.colorScheme.outline)
     }
 }

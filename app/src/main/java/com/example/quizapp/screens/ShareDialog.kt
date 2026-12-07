@@ -431,16 +431,16 @@ fun ShareExamDialog(
         Surface(modifier = Modifier.fillMaxSize(), color = cs.background) {
             Column(modifier = Modifier.fillMaxSize().imePadding()) {
                 // ---- سربرگ ----
-                Surface(color = cs.surface, shadowElevation = 3.dp) {
+                Surface(color = cs.surface, shadowElevation = Ds.headerElevation) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Ds.spaceSm, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconAction("✕", "بستن", { onDismiss() }, tone = IconTone.PLAIN, enabled = !busy, size = 44.dp, iconSize = 18)
                         Spacer(Modifier.width(4.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("ارسال آزمون", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
-                            Text(work.title, fontSize = 12.sp, color = cs.onSurfaceVariant, maxLines = 1)
+                            Text("ارسال آزمون", fontSize = Ds.fsHeading, fontWeight = FontWeight.Bold, color = cs.onSurface)
+                            Text(work.title, fontSize = Ds.fsCaption, color = cs.onSurfaceVariant, maxLines = 1)
                         }
                     }
                 }
@@ -448,15 +448,15 @@ fun ShareExamDialog(
                 // ---- محتوا ----
                 Column(
                     modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = Ds.spaceLg, vertical = Ds.spaceMd),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // خلاصهٔ آزمون
-                    Surface(shape = RoundedCornerShape(20.dp), color = cs.primaryContainer) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                            Text(work.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = cs.onPrimaryContainer)
+                    Surface(shape = RoundedCornerShape(Ds.radiusLg), color = cs.primaryContainer) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(Ds.spaceLg)) {
+                            Text(work.title, fontSize = Ds.fsHeading, fontWeight = FontWeight.Bold, color = cs.onPrimaryContainer)
                             if (bookName.isNotBlank()) {
-                                Text(bookName, fontSize = 12.sp, color = cs.onPrimaryContainer.copy(alpha = 0.8f))
+                                Text(bookName, fontSize = Ds.fsCaption, color = cs.onPrimaryContainer.copy(alpha = 0.8f))
                             }
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -502,7 +502,7 @@ fun ShareExamDialog(
                                             label = { Text("نام آزمونِ ترکیبی") },
                                             placeholder = { Text(work.title) },
                                             singleLine = true,
-                                            shape = RoundedCornerShape(14.dp),
+                                            shape = RoundedCornerShape(Ds.radiusMd),
                                             modifier = Modifier.fillMaxWidth()
                                         )
                                     }
@@ -540,14 +540,14 @@ fun ShareExamDialog(
                                         value = mixedTestCountText,
                                         onValueChange = { mixedTestCountText = it.filter { c -> c.isDigit() }.take(3) },
                                         label = { Text("تستی (از $testTotal)") }, placeholder = { Text("همه") }, singleLine = true,
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(Ds.radiusMd),
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
                                     )
                                     OutlinedTextField(
                                         value = mixedEssayCountText,
                                         onValueChange = { mixedEssayCountText = it.filter { c -> c.isDigit() }.take(3) },
                                         label = { Text("تشریحی (از $essayTotal)") }, placeholder = { Text("همه") }, singleLine = true,
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(Ds.radiusMd),
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -557,7 +557,7 @@ fun ShareExamDialog(
                                     onValueChange = { countText = it.filter { c -> c.isDigit() }.take(3) },
                                     label = { Text("چند سوال از ${total} سوال ارسال شود؟") },
                                     placeholder = { Text("همه") }, singleLine = true,
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(Ds.radiusMd),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -569,7 +569,7 @@ fun ShareExamDialog(
                                             if (manualPick == null) manualPick = autoIdx.toSet()
                                             manualOpen = !manualOpen
                                         },
-                                        shape = RoundedCornerShape(12.dp)
+                                        shape = RoundedCornerShape(Ds.radiusSm)
                                     ) { Text(if (manualOpen) "▲ بستن فهرست" else "✋ انتخاب دستی سوال‌ها") }
                                     if (manualNow != null) {
                                         TextButton(onClick = { manualPick = null; manualOpen = false; pickSeed = System.nanoTime() }) {
@@ -583,7 +583,7 @@ fun ShareExamDialog(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         TextButton(onClick = { manualPick = work.questions.indices.toSet() }) { Text("همه") }
                                         TextButton(onClick = { manualPick = emptySet() }) { Text("هیچ‌کدام") }
-                                        Text("هر سوالی را تیک بزنید", fontSize = 12.sp, color = cs.onSurfaceVariant)
+                                        Text("هر سوالی را تیک بزنید", fontSize = Ds.fsCaption, color = cs.onSurfaceVariant)
                                     }
                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         work.questions.forEachIndexed { qi, q ->
@@ -595,7 +595,7 @@ fun ShareExamDialog(
                                         }
                                     }
                                     if (manualNow.isEmpty()) {
-                                        Text("حداقل یک سوال را تیک بزنید.", fontSize = 12.sp, color = com.example.quizapp.ui.theme.Danger)
+                                        Text("حداقل یک سوال را تیک بزنید.", fontSize = Ds.fsCaption, color = com.example.quizapp.ui.theme.Danger)
                                     }
                                 }
                             }
@@ -619,7 +619,7 @@ fun ShareExamDialog(
                             if (overLimit) {
                                 Text(
                                     "⚠️ جمع نمره‌ها از ۲۰ بیشتر شده؛ نمره‌ها را کم کنید.",
-                                    fontSize = 13.sp, color = com.example.quizapp.ui.theme.Danger, lineHeight = 19.sp
+                                    fontSize = Ds.fsSmall, color = com.example.quizapp.ui.theme.Danger, lineHeight = 19.sp
                                 )
                             }
                             if (pointsOpen) {
@@ -630,7 +630,7 @@ fun ShareExamDialog(
                                         onValueChange = { allPoints = it.take(6) },
                                         label = { Text("نمرهٔ پیش‌فرض همهٔ سوال‌ها") },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(Ds.radiusMd),
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         modifier = Modifier.weight(1f)
                                     )
@@ -639,7 +639,7 @@ fun ShareExamDialog(
                                             val v = ResultLogic.parseScore(allPoints)
                                             if (v != null) pointTexts = work.questions.map { ResultLogic.scoreText(v) }
                                         },
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(Ds.radiusSm),
                                         colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
                                     ) { Text("اعمال") }
                                 }
@@ -648,7 +648,7 @@ fun ShareExamDialog(
                                     selectedIdx.forEach { i ->
                                         val q = work.questions[i]
                                         Row(
-                                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Ds.radiusMd))
                                                 .background(cs.surfaceVariant.copy(alpha = 0.5f)).padding(10.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -656,13 +656,13 @@ fun ShareExamDialog(
                                             Box(
                                                 modifier = Modifier.size(30.dp).clip(CircleShape).background(cs.primary),
                                                 contentAlignment = Alignment.Center
-                                            ) { Text(GradeFmt.fa((i + 1).toString()), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = cs.onPrimary) }
+                                            ) { Text(GradeFmt.fa((i + 1).toString()), fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold, color = cs.onPrimary) }
                                             Column(modifier = Modifier.weight(1f).clickable { detailQuestionIndex = i }) {
                                                 Text(
                                                     (if (q.isTest) "🔘 " else "✍️ ") + q.q.replace("\n", " ").take(72),
-                                                    fontSize = 13.sp, maxLines = 2, color = cs.onSurface
+                                                    fontSize = Ds.fsSmall, maxLines = 2, color = cs.onSurface
                                                 )
-                                                Text("نمایش کامل ‹", fontSize = 11.sp, color = cs.primary)
+                                                Text("نمایش کامل ‹", fontSize = Ds.fsCaption, color = cs.primary)
                                             }
                                             OutlinedTextField(
                                                 value = pointTexts.getOrNull(i).orEmpty(),
@@ -674,7 +674,7 @@ fun ShareExamDialog(
                                                 },
                                                 label = { Text("نمره") },
                                                 singleLine = true,
-                                                shape = RoundedCornerShape(12.dp),
+                                                shape = RoundedCornerShape(Ds.radiusSm),
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                                 modifier = Modifier.width(92.dp)
                                             )
@@ -718,8 +718,8 @@ fun ShareExamDialog(
                                 val warn = Tones.warn()
                                 Text(
                                     "این کلاس دانش‌آموزی ندارد.",
-                                    fontSize = 12.sp, lineHeight = 18.sp, color = warn.content,
-                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(warn.container).padding(12.dp)
+                                    fontSize = Ds.fsCaption, lineHeight = 18.sp, color = warn.content,
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Ds.radiusSm)).background(warn.container).padding(Ds.spaceMd)
                                 )
                             }
                         }
@@ -729,13 +729,13 @@ fun ShareExamDialog(
                         androidx.compose.material3.OutlinedButton(
                             enabled = !busy,
                             onClick = { scope.launch { shareExamFiles(context, work.questionFiles, work.title + " - سوال", "ارسال فایل سوال‌ها") } },
-                            shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()
+                            shape = RoundedCornerShape(Ds.radiusMd), modifier = Modifier.fillMaxWidth()
                         ) { Text("📄 ارسال فقط PDF / عکس سوال‌ها") }
                         if (work.answerFiles.isNotEmpty()) {
                             androidx.compose.material3.OutlinedButton(
                                 enabled = !busy,
                                 onClick = { scope.launch { shareExamFiles(context, work.answerFiles, work.title + " - پاسخ", "ارسال فایل پاسخ‌ها") } },
-                                shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()
+                                shape = RoundedCornerShape(Ds.radiusMd), modifier = Modifier.fillMaxWidth()
                             ) { Text("📄 ارسال فقط PDF / عکس پاسخ‌ها") }
                         }
                     }
@@ -743,18 +743,18 @@ fun ShareExamDialog(
                         androidx.compose.material3.OutlinedButton(
                             enabled = !busy && !overLimit && selectedIdx.isNotEmpty(),
                             onClick = doSendPdf,
-                            shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()
+                            shape = RoundedCornerShape(Ds.radiusMd), modifier = Modifier.fillMaxWidth()
                         ) { Text("📄 ارسال به‌صورت PDF استاندارد A4") }
                     }
                     Spacer(Modifier.height(4.dp))
                 }
 
                 // ---- نوار دکمه‌ها (همیشه پایین) ----
-                Surface(color = cs.surface, shadowElevation = 8.dp) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Surface(color = cs.surface, shadowElevation = Ds.barElevation) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Ds.spaceLg, vertical = 10.dp)) {
                         if (busy) {
                             Text(
-                                "در حال آماده‌سازی فایل...", fontSize = 13.sp, color = cs.onSurfaceVariant,
+                                "در حال آماده‌سازی فایل...", fontSize = Ds.fsSmall, color = cs.onSurfaceVariant,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
                             )
@@ -763,22 +763,22 @@ fun ShareExamDialog(
                             Button(
                                 enabled = !busy,
                                 onClick = doSendLink,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(Ds.radiusMd),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                            ) { if (busy) Text("⏳", fontSize = 20.sp) else AliveIcon("📤", size = 22) }
+                            ) { if (busy) Text("⏳", fontSize = Ds.fsLarge) else AliveIcon("📤", size = 22) }
                             Spacer(Modifier.height(8.dp))
                             androidx.compose.material3.OutlinedButton(
                                 enabled = canSend,
                                 onClick = doSendFile,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(Ds.radiusMd),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             ) { AliveIcon("📎", size = 20) }
                         } else {
                             Button(
                                 enabled = canSend,
                                 onClick = doSendFile,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(Ds.radiusMd),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
                             ) { AliveIcon("📤", size = 22) }
@@ -796,21 +796,21 @@ fun ShareExamDialog(
             title = { Text("سوال ${qi + 1} — ${if (q.isTest) "تستی" else "تشریحی"}") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(q.q, fontSize = 16.sp, lineHeight = 24.sp)
+                    Text(q.q, fontSize = Ds.fsTitle, lineHeight = 24.sp)
                     if (q.options.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
-                        q.options.forEachIndexed { oi, option -> Text("${oi + 1}) $option", fontSize = 14.sp) }
+                        q.options.forEachIndexed { oi, option -> Text("${oi + 1}) $option", fontSize = Ds.fsBody) }
                     }
                     Spacer(Modifier.height(12.dp))
                     Text("پاسخ صحیح / پاسخ‌نامه", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                    Text(q.answerText.ifBlank { "پاسخی برای این سوال ثبت نشده است." }, fontSize = 15.sp, lineHeight = 22.sp)
+                    Text(q.answerText.ifBlank { "پاسخی برای این سوال ثبت نشده است." }, fontSize = Ds.fsBody, lineHeight = 22.sp)
                     if (q.analysis.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
                         Text("تحلیل", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                        Text(q.analysis, fontSize = 14.sp, lineHeight = 21.sp)
+                        Text(q.analysis, fontSize = Ds.fsBody, lineHeight = 21.sp)
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text("نمرهٔ این سوال را در کادر «نمره» کنار همین سوال وارد کنید.", fontSize = 12.sp, color = Color.Gray)
+                    Text("نمرهٔ این سوال را در کادر «نمره» کنار همین سوال وارد کنید.", fontSize = Ds.fsCaption, color = Color.Gray)
                 }
             },
             confirmButton = { TextButton(onClick = { detailQuestionIndex = null }) { AliveIcon("✕", size = 18) } }
@@ -844,20 +844,20 @@ private fun CheckRow(checked: Boolean, title: String, desc: String = "", onChang
 @Composable
 private fun ModeCard(selected: Boolean, icon: String, title: String, desc: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(Ds.radiusMd)
     val tick = rememberTick()
     Column(
         modifier = modifier.popOnSelect(selected).clip(shape)
             .background(animSel(selected, cs.primaryContainer, Color.Transparent))
             .border(if (selected) 2.dp else 1.dp, animSel(selected, cs.primary, cs.outlineVariant), shape)
             .clickable { tick(); onClick() }
-            .padding(12.dp),
+            .padding(Ds.spaceMd),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         AliveIcon(icon, size = 26)
         Spacer(Modifier.height(4.dp))
         Text(
-            title, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+            title, fontSize = Ds.fsBody, fontWeight = FontWeight.Bold,
             color = if (selected) cs.onPrimaryContainer else cs.onSurface
         )
     }

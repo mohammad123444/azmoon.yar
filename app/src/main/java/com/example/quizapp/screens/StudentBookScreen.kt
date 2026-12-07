@@ -25,7 +25,7 @@ fun StudentBookScreen(book: Book, onOpenChapter: (String) -> Unit, onBack: () ->
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(Ds.spaceLg),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         PageHeader(title = book.name, crumb = "آزمون‌ها", onBack = onBack)

@@ -60,7 +60,7 @@ fun TeacherHubScreen(
     val context = LocalContext.current
     val pending = remember { ResultStore.loadAll(context).count { it.reg == null } }
     Column(
-        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)
+        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)
     ) {
         ManageHeader(title = "معلم")
         Spacer(Modifier.height(14.dp))
@@ -115,7 +115,7 @@ fun ResultsListScreen(
     val canFetch = OnlineApi.configured && OnlineApi.account(context) != null && published.isNotEmpty()
 
     Column(
-        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)
+        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)
     ) {
         ManageHeader(title = "نتیجه‌های رسیده", crumb = "معلم", onBack = onBack)
         Spacer(Modifier.height(10.dp))
@@ -143,7 +143,7 @@ fun ResultsListScreen(
             val msg = pasteMessage
             if (msg != null) {
                 Spacer(Modifier.height(8.dp))
-                Text("❌ $msg", color = Danger, fontSize = 14.sp, lineHeight = 21.sp)
+                Text("❌ $msg", color = Danger, fontSize = Ds.fsBody, lineHeight = 21.sp)
             }
             Spacer(Modifier.height(8.dp))
             Button(
@@ -207,7 +207,7 @@ fun ResultsListScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     (if (fetchOk) "✅ " else "❌ ") + fm,
-                    color = if (fetchOk) GreenDark else Danger, fontSize = 14.sp, lineHeight = 21.sp
+                    color = if (fetchOk) GreenDark else Danger, fontSize = Ds.fsBody, lineHeight = 21.sp
                 )
             }
         }
@@ -249,7 +249,7 @@ fun ResultsListScreen(
             shownAny = true
             SectionLabel(g.title, items.size)
             if (g.info.isNotBlank()) {
-                Text(g.info, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+                Text(g.info, fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = Ds.spaceSm))
             }
             items.forEachIndexed { rowIndex, s ->
               StaggerIn(rowIndex) {

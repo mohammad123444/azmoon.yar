@@ -214,7 +214,7 @@ fun ExamModeScreen(
     BackHandler(enabled = !finished) { askLeave = true }
 
     if (total == 0) {
-        Text("برای این آزمون سوالی وجود ندارد", modifier = Modifier.padding(24.dp))
+        Text("برای این آزمون سوالی وجود ندارد", modifier = Modifier.padding(Ds.spaceXl))
         return
     }
 
@@ -264,19 +264,19 @@ fun ExamModeScreen(
     val question = questions[current]
     val answeredCount = (0 until total).count { answers[it].orEmpty().isNotBlank() }
 
-    Column(modifier = Modifier.fillMaxSize().imePadding().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().imePadding().padding(Ds.spaceLg)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("${exam.title} — امتحان", color = Color.Gray, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text("${exam.title} — امتحان", color = Color.Gray, fontSize = Ds.fsSmall, modifier = Modifier.weight(1f))
             if (limitMin > 0) {
                 val ps = pulseScale(remainingSec < 60L && !finished)
                 Text(
                     "⏱ " + ResultLogic.durationText(remainingSec.toInt()),
                     color = if (remainingSec < 60L) ExamRed else Color.Unspecified,
-                    fontSize = 20.sp,
+                    fontSize = Ds.fsLarge,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.graphicsLayer { scaleX = ps; scaleY = ps }
                 )
@@ -284,7 +284,7 @@ fun ExamModeScreen(
         }
         Text(
             "سوال ${current + 1} از $total  •  پاسخ داده‌اید: $answeredCount",
-            fontSize = 14.sp
+            fontSize = Ds.fsBody
         )
         Spacer(Modifier.height(8.dp))
 
@@ -297,10 +297,10 @@ fun ExamModeScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = Ds.elevRaised)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    RichText(text = question.q, color = Color.Black, fontSize = 18.sp, lineHeight = 28.sp)
+                Column(modifier = Modifier.padding(Ds.spaceLg)) {
+                    RichText(text = question.q, color = Color.Black, fontSize = Ds.fsHeading, lineHeight = 28.sp)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -313,12 +313,12 @@ fun ExamModeScreen(
                             onClick = { answers.remove(current) },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                        ) { Text("✔ ${oi + 1}) $opt", fontSize = 16.sp) }
+                        ) { Text("✔ ${oi + 1}) $opt", fontSize = Ds.fsTitle) }
                     } else {
                         OutlinedButton(
                             onClick = { answers[current] = oi.toString() },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                        ) { Text("${oi + 1}) $opt", fontSize = 16.sp) }
+                        ) { Text("${oi + 1}) $opt", fontSize = Ds.fsTitle) }
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -367,7 +367,7 @@ fun ExamModeScreen(
                             .clickable { index = i },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("${i + 1}", color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("${i + 1}", color = fg, fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             }
@@ -440,7 +440,7 @@ private fun ExamResultView(
     }
     val labels = listOf("همه ($total)", "⏳ بررسی‌نشده (${tally.pending})", "❌ نادرست (${tally.wrong})")
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Ds.spaceLg)) {
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -451,7 +451,7 @@ private fun ExamResultView(
                     colors = CardDefaults.cardColors(containerColor = GreenLight)
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        modifier = Modifier.fillMaxWidth().padding(Ds.spaceLg),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text("پایان امتحان 🎉", color = GreenDark, style = MaterialTheme.typography.titleLarge)
@@ -462,13 +462,13 @@ private fun ExamResultView(
                             fontSize = 34.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        Text("$percent٪ درست", color = GreenDark, fontSize = 16.sp)
+                        Text("$percent٪ درست", color = GreenDark, fontSize = Ds.fsTitle)
                         if (result != null) {
                             val ev = Evaluation(tally.correct, total, true)
                             Text(
                                 "نمره: ${ResultLogic.scoreText(ev.score20)} از ۲۰  •  زمان: ${ResultLogic.durationText(result.durationSec)}",
                                 color = GreenDark,
-                                fontSize = 16.sp
+                                fontSize = Ds.fsTitle
                             )
                         }
                         if (tally.pending > 0) {
@@ -476,7 +476,7 @@ private fun ExamResultView(
                             Text(
                                 "⏳ ${tally.pending} سوال بررسی نشده",
                                 color = GreenDark,
-                                fontSize = 13.sp,
+                                fontSize = Ds.fsSmall,
                                 lineHeight = 20.sp
                             )
                         }
@@ -485,7 +485,7 @@ private fun ExamResultView(
             }
             // (امتحان تمرینی برای خودِ دانش‌آموز است؛ ارسال نتیجه به معلم فقط در «امتحان بدون پاسخ» انجام می‌شود)
             if (shown.isEmpty()) {
-                item { Text("موردی نیست.", color = Color.Gray, fontSize = 14.sp) }
+                item { Text("موردی نیست.", color = Color.Gray, fontSize = Ds.fsBody) }
             }
             items(shown, key = { it }) { i ->
                 ExamReviewCard(
@@ -525,7 +525,7 @@ private fun ExamReviewCard(
         null -> ExamAmberLight
     }
     Card(modifier = modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = bg)) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(Ds.spaceLg)) {
             Text(
                 "سوال $number" + when (mark) {
                     true -> "  ✅"
@@ -533,28 +533,28 @@ private fun ExamReviewCard(
                     null -> "  ⏳ بررسی نشده"
                 },
                 color = Color.Black,
-                fontSize = 13.sp,
+                fontSize = Ds.fsSmall,
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(4.dp))
-            RichText(text = question.displayText, color = Color.Black, fontSize = 16.sp, lineHeight = 24.sp)
+            RichText(text = question.displayText, color = Color.Black, fontSize = Ds.fsTitle, lineHeight = 24.sp)
             Spacer(Modifier.height(8.dp))
-            Text("پاسخ شما:", color = Color.DarkGray, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("پاسخ شما:", color = Color.DarkGray, fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold)
             Text(
                 if (given.isBlank()) "— بی‌پاسخ —" else given,
                 color = Color.Black,
-                fontSize = 16.sp,
+                fontSize = Ds.fsTitle,
                 lineHeight = 24.sp
             )
             Spacer(Modifier.height(8.dp))
-            Text("پاسخ صحیح:", color = GreenDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            RichText(text = question.answerText, color = GreenDark, fontSize = 16.sp, lineHeight = 24.sp)
+            Text("پاسخ صحیح:", color = GreenDark, fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold)
+            RichText(text = question.answerText, color = GreenDark, fontSize = Ds.fsTitle, lineHeight = 24.sp)
             if (question.analysis.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 RichText(
                     text = "🔍 تحلیل: " + question.analysis,
                     color = ExamBlueText,
-                    fontSize = 14.sp,
+                    fontSize = Ds.fsBody,
                     lineHeight = 22.sp
                 )
             }
@@ -568,7 +568,7 @@ private fun ExamReviewCard(
                         containerColor = if (mark == false) com.example.quizapp.ui.theme.NeutralBg else GreenPrimary,
                         contentColor = if (mark == false) com.example.quizapp.ui.theme.NeutralText else Color.White
                     )
-                ) { Text("✅ درست", fontSize = 15.sp) }
+                ) { Text("✅ درست", fontSize = Ds.fsBody) }
                 Button(
                     onClick = { onMark(false) },
                     modifier = Modifier.weight(1f).heightIn(min = 40.dp),
@@ -576,7 +576,7 @@ private fun ExamReviewCard(
                         containerColor = if (mark == true) com.example.quizapp.ui.theme.NeutralBg else ExamRed,
                         contentColor = if (mark == true) com.example.quizapp.ui.theme.NeutralText else Color.White
                     )
-                ) { Text("❌ نادرست", fontSize = 15.sp) }
+                ) { Text("❌ نادرست", fontSize = Ds.fsBody) }
             }
         }
     }
@@ -630,10 +630,10 @@ private fun OnlineSubmitStatus(result: StudentResult) {
     if (available) {
         Column(modifier = Modifier.fillMaxWidth()) {
             when (state) {
-                0 -> Text("⏳ در حال ارسال نتیجه به معلم...", fontSize = 15.sp)
-                1 -> Text("✅ نتیجه برای معلم ارسال شد.", color = GreenDark, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                0 -> Text("⏳ در حال ارسال نتیجه به معلم...", fontSize = Ds.fsBody)
+                1 -> Text("✅ نتیجه برای معلم ارسال شد.", color = GreenDark, fontSize = Ds.fsBody, fontWeight = FontWeight.Bold)
                 else -> {
-                    Text("❌ $error", color = com.example.quizapp.ui.theme.Danger, fontSize = 14.sp, lineHeight = 21.sp)
+                    Text("❌ $error", color = com.example.quizapp.ui.theme.Danger, fontSize = Ds.fsBody, lineHeight = 21.sp)
                     Spacer(Modifier.height(6.dp))
                     OutlinedButton(
                         onClick = { attempt += 1 },

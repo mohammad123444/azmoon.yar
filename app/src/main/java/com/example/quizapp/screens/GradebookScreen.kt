@@ -89,7 +89,7 @@ private fun ClassListPane(onBack: () -> Unit, onOpen: (String) -> Unit) {
     var deleteFor by remember { mutableStateOf<com.example.quizapp.GClass?>(null) }
     val years = classes.map { it.year }.distinct().let { l -> l.filter { it.isNotBlank() }.sortedDescending() + l.filter { it.isBlank() } }
 
-    Column(modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)) {
         ManageHeader(
             icon = "🎓",
             title = "دفتر نمرات",
@@ -111,9 +111,9 @@ private fun ClassListPane(onBack: () -> Unit, onOpen: (String) -> Unit) {
                     if (schools.size > 1 || sc.isNotBlank()) {
                         Text(
                             if (sc.isBlank()) "بدون مدرسه" else "🏫 $sc",
-                            fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold, fontSize = Ds.fsSmall,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
+                            modifier = Modifier.padding(top = 6.dp, bottom = Ds.spaceXs)
                         )
                     }
                     inYear.filter { it.school == sc }.forEach { c ->
@@ -192,22 +192,22 @@ private fun ClassInfoDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = year, onValueChange = { year = it.take(9) },
-                    label = { Text("سال تحصیلی (مثل ۱۴۰۵)", fontSize = 12.sp) }, singleLine = true,
+                    label = { Text("سال تحصیلی (مثل ۱۴۰۵)", fontSize = Ds.fsCaption) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = school, onValueChange = { school = it.take(60) },
-                    label = { Text("مدرسه", fontSize = 12.sp) }, singleLine = true,
+                    label = { Text("مدرسه", fontSize = Ds.fsCaption) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = grade, onValueChange = { grade = it.take(40) },
-                    label = { Text("پایه / کلاس (مثل هفتم)", fontSize = 12.sp) }, singleLine = true,
+                    label = { Text("پایه / کلاس (مثل هفتم)", fontSize = Ds.fsCaption) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = branch, onValueChange = { branch = it.take(20) },
-                    label = { Text("شعبه (مثل ۲ یا ب)", fontSize = 12.sp) }, singleLine = true,
+                    label = { Text("شعبه (مثل ۲ یا ب)", fontSize = Ds.fsCaption) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             }

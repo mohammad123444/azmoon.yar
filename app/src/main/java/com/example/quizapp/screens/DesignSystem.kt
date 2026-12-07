@@ -40,6 +40,7 @@ import com.example.quizapp.ui.theme.Tone
  */
 object Ds {
     // گوشه‌ها (هم‌اندازهٔ MaterialTheme.shapes)
+    val radiusXs = 8.dp
     val radiusSm = 12.dp
     val radiusMd = 16.dp
     val radiusLg = 20.dp
@@ -59,6 +60,20 @@ object Ds {
     // سایهٔ نوارهای ثابت بالا و پایین
     val barElevation = 8.dp
     val headerElevation = 3.dp
+
+    // ارتفاع کارت‌ها
+    val elevCard = 1.dp
+    val elevRaised = 4.dp
+
+    // مقیاس اندازهٔ متن (فقط از همین‌ها استفاده شود)
+    val fsCaption = 12.sp
+    val fsSmall = 13.sp
+    val fsBody = 14.sp
+    val fsTitle = 16.sp
+    val fsHeading = 18.sp
+    val fsLarge = 20.sp
+    val fsXl = 22.sp
+    val fsHero = 26.sp
 }
 
 /** گزینهٔ قابل انتخاب: تکی (دایره) یا چندتایی (مربع)، با انیمیشن و لرزش سبک */
@@ -83,7 +98,7 @@ fun SelectRow(
                 animSel(selected, cs.primary, cs.outlineVariant), shape
             )
             .clickable { tick(); onClick() }
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(horizontal = Ds.spaceMd, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -91,15 +106,15 @@ fun SelectRow(
                 .border(2.dp, animSel(selected, cs.primary, cs.outline), mark)
                 .background(animSel(selected, cs.primary, Color.Transparent)),
             contentAlignment = Alignment.Center
-        ) { if (selected) Text("✓", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.onPrimary) }
+        ) { if (selected) Text("✓", fontSize = Ds.fsCaption, fontWeight = FontWeight.Bold, color = cs.onPrimary) }
         Spacer(Modifier.width(Ds.spaceMd))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                title, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 3,
+                title, fontSize = Ds.fsBody, lineHeight = 20.sp, maxLines = 3,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                 color = animSel(selected, cs.onPrimaryContainer, cs.onSurface)
             )
-            if (desc.isNotBlank() && desc.length <= 18) Text(desc, fontSize = 12.sp, color = cs.onSurfaceVariant, lineHeight = 17.sp)
+            if (desc.isNotBlank() && desc.length <= 18) Text(desc, fontSize = Ds.fsCaption, color = cs.onSurfaceVariant, lineHeight = 17.sp)
         }
         if (badge != null) Pill(badge, cs.secondaryContainer, cs.onSecondaryContainer)
     }
@@ -133,14 +148,14 @@ fun SectionCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            if (done) "✓" else (num ?: ""), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                            if (done) "✓" else (num ?: ""), fontSize = Ds.fsBody, fontWeight = FontWeight.Bold,
                             color = if (done) cs.onPrimary else cs.onSurfaceVariant
                         )
                     }
                 }
                 Spacer(Modifier.width(Ds.spaceMd))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
+                    Text(title, fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold, color = cs.onSurface)
                 }
             }
             Spacer(Modifier.height(Ds.spaceMd))
@@ -155,7 +170,7 @@ fun HeroCard(horizontalAlignment: Alignment.Horizontal = Alignment.Start, conten
     Box(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Ds.radiusXl))
             .background(Brush.verticalGradient(listOf(GreenDark, GreenPrimary)))
-            .padding(20.dp)
+            .padding(Ds.spaceLg)
     ) {
         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = horizontalAlignment, content = content)
     }
@@ -166,12 +181,12 @@ fun HeroCard(horizontalAlignment: Alignment.Horizontal = Alignment.Start, conten
 fun StatTile(value: String, label: String, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     Column(
-        modifier = modifier.clip(RoundedCornerShape(Ds.radiusMd)).background(cs.surfaceVariant).padding(vertical = 14.dp),
+        modifier = modifier.clip(RoundedCornerShape(Ds.radiusMd)).background(cs.surfaceVariant).padding(vertical = Ds.spaceMd),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
+        Text(value, fontSize = Ds.fsLarge, fontWeight = FontWeight.Bold, color = cs.onSurface)
         Spacer(Modifier.height(2.dp))
-        Text(label, fontSize = 12.sp, color = cs.onSurfaceVariant)
+        Text(label, fontSize = Ds.fsCaption, color = cs.onSurfaceVariant)
     }
 }
 
@@ -179,7 +194,7 @@ fun StatTile(value: String, label: String, modifier: Modifier = Modifier) {
 @Composable
 fun InfoBanner(tone: Tone, text: String, modifier: Modifier = Modifier) {
     Text(
-        text, fontSize = 13.sp, lineHeight = 21.sp, color = tone.content,
-        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(Ds.radiusMd)).background(tone.container).padding(14.dp)
+        text, fontSize = Ds.fsSmall, lineHeight = 21.sp, color = tone.content,
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(Ds.radiusMd)).background(tone.container).padding(Ds.spaceMd)
     )
 }

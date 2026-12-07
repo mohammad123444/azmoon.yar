@@ -121,12 +121,12 @@ fun OnlineExamScreen(
             .fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(Ds.spaceLg)
     ) {
         IconAction("→", "بازگشت", onBack, tone = IconTone.PLAIN, size = 40.dp, iconSize = 20)
 
         if (!loaded) {
-            CircularProgressIndicator(modifier = Modifier.padding(24.dp))
+            CircularProgressIndicator(modifier = Modifier.padding(Ds.spaceXl))
         } else if (pageCount == 0) {
             Text("فایل PDF پیدا نشد یا باز نشد. دوباره امتحان کنید.", color = Color.Gray)
         } else {
@@ -140,7 +140,7 @@ fun OnlineExamScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconAction("▶", "قبلی", { if (previewPage > 1) previewPage -= 1 }, enabled = previewPage > 1, size = 40.dp, iconSize = 16)
-                Text("صفحهٔ $previewPage از $pageCount", fontSize = 14.sp)
+                Text("صفحهٔ $previewPage از $pageCount", fontSize = Ds.fsBody)
                 IconAction("◀", "بعدی", { if (previewPage < pageCount) previewPage += 1 }, enabled = previewPage < pageCount, size = 40.dp, iconSize = 16)
             }
             val bmp = previewBmp
@@ -152,14 +152,14 @@ fun OnlineExamScreen(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)
                 )
             } else {
-                CircularProgressIndicator(modifier = Modifier.padding(16.dp))
+                CircularProgressIndicator(modifier = Modifier.padding(Ds.spaceLg))
             }
             Spacer(Modifier.height(8.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(modifier = Modifier.padding(Ds.spaceMd)) {
                     TitleText(
                         title = "📤 ارسال صفحه‌ها به برنامهٔ دیگر",
                         style = MaterialTheme.typography.titleSmall
@@ -176,22 +176,22 @@ fun OnlineExamScreen(
                         TextButton(onClick = {
                             sendFrom = qFrom
                             sendTo = qTo
-                        }) { Text("صفحه‌های سوال", fontSize = 12.sp) }
+                        }) { Text("صفحه‌های سوال", fontSize = Ds.fsCaption) }
                         TextButton(
                             onClick = {
                                 sendFrom = aFrom
                                 sendTo = aTo
                             },
                             enabled = aFrom.isNotBlank() && aTo.isNotBlank()
-                        ) { Text("صفحه‌های پاسخ", fontSize = 12.sp) }
+                        ) { Text("صفحه‌های پاسخ", fontSize = Ds.fsCaption) }
                         TextButton(onClick = {
                             sendFrom = "1"
                             sendTo = pageCount.toString()
-                        }) { Text("همهٔ صفحه‌ها", fontSize = 12.sp) }
+                        }) { Text("همهٔ صفحه‌ها", fontSize = Ds.fsCaption) }
                         TextButton(onClick = {
                             sendFrom = previewPage.toString()
                             sendTo = previewPage.toString()
-                        }) { Text("فقط صفحهٔ $previewPage", fontSize = 12.sp) }
+                        }) { Text("فقط صفحهٔ $previewPage", fontSize = Ds.fsCaption) }
                     }
                     Spacer(Modifier.height(4.dp))
                     Button(
@@ -218,7 +218,7 @@ fun OnlineExamScreen(
                         scope.launch {
                             shareLooseFile(context, pdf, PdfInbox.suggestedName.ifBlank { "azmoon" }, "ارسال PDF")
                         }
-                    }) { Text("یا ارسال کل فایل PDF", fontSize = 12.sp) }
+                    }) { Text("یا ارسال کل فایل PDF", fontSize = Ds.fsCaption) }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -236,7 +236,7 @@ fun OnlineExamScreen(
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-            ) { Text("📍 پاسخ‌ها از همین صفحه شروع می‌شود", fontSize = 15.sp) }
+            ) { Text("📍 پاسخ‌ها از همین صفحه شروع می‌شود", fontSize = Ds.fsBody) }
             Spacer(Modifier.height(6.dp))
             OutlinedButton(
                 onClick = {
@@ -299,7 +299,7 @@ fun OnlineExamScreen(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    books.forEach { b -> OutlinedButton(onClick = { bookName = b.name }) { Text(b.name, fontSize = 12.sp) } }
+                    books.forEach { b -> OutlinedButton(onClick = { bookName = b.name }) { Text(b.name, fontSize = Ds.fsCaption) } }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -316,7 +316,7 @@ fun OnlineExamScreen(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    chapters.forEach { c -> OutlinedButton(onClick = { chapterName = c }) { Text(c, fontSize = 12.sp) } }
+                    chapters.forEach { c -> OutlinedButton(onClick = { chapterName = c }) { Text(c, fontSize = Ds.fsCaption) } }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -381,7 +381,7 @@ fun OnlineExamScreen(
             if (busy != null) {
                 Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(modifier = Modifier.padding(end = 12.dp))
+                    CircularProgressIndicator(modifier = Modifier.padding(end = Ds.spaceMd))
                     Text(busy, color = Color.Gray)
                 }
             }

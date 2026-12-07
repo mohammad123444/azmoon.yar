@@ -92,7 +92,7 @@ fun PageHeader(
                 Text(
                     crumb,
                     color = MaterialTheme.colorScheme.outline,
-                    fontSize = 12.sp,
+                    fontSize = Ds.fsCaption,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -141,7 +141,7 @@ fun Pill(
         Text(
             text,
             color = content,
-            fontSize = 11.sp,
+            fontSize = Ds.fsCaption,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
         )
@@ -151,12 +151,12 @@ fun Pill(
 /** عنوان یک دسته (بخش) همراه با تعداد، خط جداکننده */
 @Composable
 fun SectionLabel(text: String, count: Int? = null) {
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = Ds.spaceSm)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text(text, fontSize = Ds.fsBody, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             if (count != null) {
                 Spacer(Modifier.width(8.dp))
                 Pill(count.toString(), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
@@ -210,10 +210,10 @@ fun ItemCard(
         modifier = modifier.fillMaxWidth().then(clickMod),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = Ds.elevCard),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(modifier = Modifier.animateContentSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(modifier = Modifier.animateContentSize().padding(horizontal = Ds.spaceMd, vertical = Ds.spaceMd)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (leading != null) {
                     leading()
@@ -224,7 +224,7 @@ fun ItemCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     if (showSubtitle && !subtitle.isNullOrBlank() && (!collapsible || expanded)) {
-                        Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, maxLines = 2)
+                        Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = Ds.fsSmall, maxLines = 2)
                     }
                     if (chips.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
@@ -234,7 +234,7 @@ fun ItemCard(
                 if (trailing != null) trailing()
                 else if (collapsible) {
                     IconAction(if (expanded) "⌃" else "⌄", if (expanded) "بستن" else "باز کردن", { expanded = !expanded }, size = 36.dp, iconSize = 20)
-                } else if (onClick != null) Text("‹", fontSize = 26.sp, color = MaterialTheme.colorScheme.outline)
+                } else if (onClick != null) Text("‹", fontSize = Ds.fsHero, color = MaterialTheme.colorScheme.outline)
             }
             if (footer != null && (!collapsible || expanded)) footer()
         }
@@ -255,13 +255,13 @@ fun ActionCard(icon: String, title: String, desc: String = "", onClick: () -> Un
         elevation = CardDefaults.cardElevation(defaultElevation = if (primary) 3.dp else 1.dp),
         border = if (primary) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.padding(Ds.spaceMd), verticalAlignment = Alignment.CenterVertically) {
             AliveIcon(icon, size = 26)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(title, color = fg, fontWeight = FontWeight.Bold, fontSize = Ds.fsTitle)
             }
-            Text("‹", fontSize = 26.sp, color = sub)
+            Text("‹", fontSize = Ds.fsHero, color = sub)
         }
     }
 }
@@ -333,14 +333,14 @@ fun CompactAddForm(fieldLabel: String, onSubmit: (String) -> Boolean, onClose: (
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = Ds.spaceSm),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text(fieldLabel, fontSize = 12.sp) },
+                    label = { Text(fieldLabel, fontSize = Ds.fsCaption) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
