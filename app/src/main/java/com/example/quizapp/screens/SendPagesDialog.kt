@@ -66,7 +66,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun SendPagesDialog(
     files: List<String>, currentPage: Int, baseName: String, onDismiss: () -> Unit, dir: java.io.File? = null,
-    withPrompts: Boolean = false
+    withPrompts: Boolean = false,
+    teacherSim: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -82,7 +83,7 @@ fun SendPagesDialog(
     var tickEssay by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_essay", false)) }
     var tickAnswers by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_answers", false)) }
     var tickAnalysis by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_analysis", false)) }
-    var tickSummary by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_summary", false)) }
+    var tickSummary by remember { mutableStateOf(withPrompts && !teacherSim && prefs.getBoolean("p_summary", false)) }
     var countTest by remember { mutableStateOf(prefs.getString("p_ntest", "20") ?: "20") }
     var countEssay by remember { mutableStateOf(prefs.getString("p_nessay", "10") ?: "10") }
     var promptText by remember { mutableStateOf("") }
@@ -105,7 +106,7 @@ fun SendPagesDialog(
     // نمونه‌سوال معلم (PDF یا عکس): در انتهای همان فایل کتاب می‌آید تا هوش مصنوعی سبک او را یاد بگیرد
     // «تنظیمات بیشتر» تا وقتی چیزی انتخاب نشده بسته است تا پنجره شلوغ نباشد
     var moreOpen by remember { mutableStateOf(skipChosen.isNotEmpty() || skipCustom.isNotBlank() || tickSummary) }
-    var sampleFiles by remember { mutableStateOf(if (withPrompts) savedTeacherSamples(context, bookKey) else emptyList()) }
+    var sampleFiles by remember { mutableStateOf(if (teacherSim) savedTeacherSamples(context, bookKey) else emptyList()) }
     var samplePageCount by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) { if (sampleFiles.isNotEmpty()) samplePageCount = countSamplePages(sampleFiles) }
     val samplePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<android.net.Uri> ->
@@ -176,17 +177,25 @@ fun SendPagesDialog(
     val ready = loaded && total > 0
 
     // نمونهٔ معلم فقط وقتی همراه می‌شود که سوال انتخاب شده باشد (نه خلاصهٔ نکته‌ها)
-    val samplesOn = withPrompts && sampleFiles.isNotEmpty() && samplePageCount > 0 && promptText.isNotBlank() && !tickSummary
+    val samplesOn = withPrompts && teacherSim && sampleFiles.isNotEmpty() && samplePageCount > 0 && promptText.isNotBlank() && !tickSummary
 
     fun send() {
         if (!rangeOk || f == null || t == null) {
             Toast.makeText(context, "صفحه‌ها را درست بنویسید (۱ تا $total)", Toast.LENGTH_LONG).show()
             return
         }
+        if (teacherSim && !samplesOn) {
+            Toast.makeText(
+                context,
+                if (sampleFiles.isEmpty()) "اول نمونهٔ معلم را انتخاب کنید" else "تستی یا تشریحی را تیک بزنید",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
         scope.launch {
             busy = true
             val baseMsg = if (withPrompts && promptText.isNotBlank()) promptText.trim() else baseName
-            val msg = if (samplesOn) ExamPrompts.sampleRule(t - f + 1, samplePageCount) + baseMsg + ExamPrompts.sampleReminder(samplePageCount) else baseMsg
+            val msg = if (samplesOn) ExamPrompts.sampleRule(t - f + 1, samplePageCount) + ExamPrompts.simulationRules() + baseMsg + ExamPrompts.sampleReminder(samplePageCount) else baseMsg
             if (withPrompts && promptText.isNotBlank()) {
                 try {
                     val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -230,7 +239,10 @@ fun SendPagesDialog(
                         .padding(horizontal = Ds.spaceLg, vertical = Ds.spaceLg)
                 ) {
                     Column {
-                        AliveIcon("📤", size = 26)
+                        AliveIcon(if (teacherSim) "🎯" else "📤", size = 26)
+                        if (teacherSim) {
+                            Text("شبیه‌سازی آزمون معلم", color = Color.White, fontWeight = FontWeight.Bold, fontSize = Ds.fsTitle)
+                        }
                         if (baseName.isNotBlank()) {
                             Spacer(Modifier.height(2.dp))
                             Text(
@@ -304,6 +316,42 @@ fun SendPagesDialog(
                             }
                         }
 
+                        if (withPrompts && teacherSim) {
+                            // نمونه‌سوال معلم (PDF یا عکس): بعد از صفحه‌های کتاب به همان فایل اضافه می‌شود
+                            SendCard {
+                                SendTitle("📎 نمونه‌سوال معلم")
+                                Spacer(Modifier.height(8.dp))
+                                if (sampleFiles.isEmpty()) {
+                                    Button(
+                                        onClick = { samplePicker.launch(arrayOf("application/pdf", "image/*")) },
+                                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                                        shape = androidx.compose.material3.MaterialTheme.shapes.medium,
+                                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                                    ) { Text("انتخاب فایل نمونه (PDF یا عکس)", fontWeight = FontWeight.Bold) }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("✓ $samplePageCount صفحه", color = GreenDark, fontWeight = FontWeight.Bold, fontSize = Ds.fsBody)
+                                        TextButton(onClick = { samplePicker.launch(arrayOf("application/pdf", "image/*")) }) {
+                                            Text("تغییر", fontSize = Ds.fsSmall)
+                                        }
+                                        TextButton(onClick = {
+                                            clearTeacherSamples(context, bookKey); sampleFiles = emptyList(); samplePageCount = 0
+                                        }) { Text("حذف", fontSize = Ds.fsSmall) }
+                                    }
+                                    if (promptText.isBlank()) {
+                                        Text(
+                                            "⚠️ تستی یا تشریحی را تیک بزنید.",
+                                            fontSize = Ds.fsCaption, color = com.example.quizapp.ui.theme.Danger
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         if (withPrompts) {
                             // پیام همراه فایل
                             SendCard {
@@ -313,36 +361,6 @@ fun SendPagesDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Box(modifier = Modifier.weight(1f)) { SendTitle("پیام همراه فایل برای هوش مصنوعی") }
-                                    TextButton(
-                                        onClick = {
-                                            if (sampleFiles.isNotEmpty()) {
-                                                clearTeacherSamples(context, bookKey); sampleFiles = emptyList(); samplePageCount = 0
-                                            } else {
-                                                samplePicker.launch(arrayOf("application/pdf", "image/*"))
-                                            }
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                        modifier = Modifier.height(32.dp)
-                                    ) {
-                                        Text(
-                                            if (sampleFiles.isNotEmpty()) "📎 نمونه معلم ($samplePageCount صفحه) ✕" else "📎 شبیه‌سازی آزمون با آزمون معلم",
-                                            fontSize = Ds.fsCaption
-                                        )
-                                    }
-                                }
-                                if (sampleFiles.isNotEmpty()) {
-                                    Spacer(Modifier.height(4.dp))
-                                    val sampleHint: String
-                                    val sampleOk: Boolean
-                                    when {
-                                        tickSummary -> { sampleHint = "⚠️ در «مرور درس» نمونهٔ معلم فرستاده نمی‌شود؛ سوال (تستی یا تشریحی) را انتخاب کنید."; sampleOk = false }
-                                        promptText.isBlank() -> { sampleHint = "⚠️ نمونه فقط وقتی فرستاده می‌شود که تستی یا تشریحی را تیک بزنید."; sampleOk = false }
-                                        else -> { sampleHint = "✓ $samplePageCount صفحهٔ نمونهٔ معلم آخر فایل می‌آید و هوش مصنوعی موظف است سبک سوال‌ها را از آن‌ها بگیرد."; sampleOk = true }
-                                    }
-                                    Text(
-                                        sampleHint, fontSize = Ds.fsCaption,
-                                        color = if (sampleOk) GreenDark else com.example.quizapp.ui.theme.Danger
-                                    )
                                 }
 
                                 Spacer(Modifier.height(12.dp))
@@ -377,12 +395,15 @@ fun SendPagesDialog(
                                     }
                                 }
 
+                                if (!teacherSim) {
                                 Spacer(Modifier.height(12.dp))
                                 SendLabel("یا")
                                 SelectChip("📚 مرور درس: فقط خلاصهٔ نکته‌ها (به‌جای سوال)", tickSummary, true, Modifier.fillMaxWidth()) {
                                     tickSummary = !tickSummary
                                     if (tickSummary) moreOpen = true
                                     regen()
+                                }
+
                                 }
 
                                 Spacer(Modifier.height(6.dp))
@@ -499,7 +520,7 @@ fun SendPagesDialog(
                     ) { AliveIcon("✕", size = 18) }
                     Button(
                         onClick = { send() },
-                        enabled = ready && !busy,
+                        enabled = ready && !busy && (!teacherSim || samplesOn),
                         modifier = Modifier.weight(2f).height(46.dp),
                         shape = androidx.compose.material3.MaterialTheme.shapes.medium,
                         colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)

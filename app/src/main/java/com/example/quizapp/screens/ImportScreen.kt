@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -95,6 +96,9 @@ fun ImportScreen(
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
 
+    // «شبیه‌سازی آزمون معلم»: اول کتاب انتخاب می‌شود، بعد پنجرهٔ ارسال (کتاب + نمونهٔ معلم)
+    var simPick by rememberSaveable { mutableStateOf(false) }
+    var simBookId by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var pickedUri by remember { mutableStateOf<Uri?>(null) }
     var inspection by remember { mutableStateOf<FileInspection?>(null) }
@@ -206,6 +210,45 @@ fun ImportScreen(
         }
 
         PendingAiBanner(onGo = onResumeAi)
+        if (simPick) {
+            val libBooks = remember { com.example.quizapp.LibraryStore.saved(context) }
+            val chosen = libBooks.firstOrNull { it.id == simBookId }
+            if (chosen == null) {
+                AlertDialog(
+                    onDismissRequest = { simPick = false },
+                    title = { Text("کدام کتاب؟") },
+                    text = {
+                        if (libBooks.isEmpty()) {
+                            Text("هنوز کتابی در کتابخانه نیست. از «مدیریت ← کتاب‌ها» یک کتاب اضافه کنید.")
+                        } else {
+                            Column(
+                                modifier = Modifier.verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                libBooks.forEach { b ->
+                                    OutlinedButton(
+                                        onClick = { simBookId = b.id },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text(b.title, maxLines = 1) }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = { TextButton(onClick = { simPick = false }) { Text("✕") } }
+                )
+            } else {
+                SendPagesDialog(
+                    files = listOf(com.example.quizapp.LibraryStore.fileName(chosen.id)),
+                    currentPage = 1,
+                    baseName = chosen.title,
+                    onDismiss = { simPick = false; simBookId = "" },
+                    dir = com.example.quizapp.LibraryStore.dir(context),
+                    withPrompts = true,
+                    teacherSim = true
+                )
+            }
+        }
         Spacer(Modifier.height(8.dp))
 
         // دو انتخابِ بزرگ: ساخت آزمون یا دریافت آزمون؛ فقط محتوای یکی دیده می‌شود
@@ -243,6 +286,11 @@ fun ImportScreen(
                         libPrefs.edit().putBoolean("p_summary", false).apply()
                         onOpenLibrary()
                     }
+                )
+                ChoiceCard(
+                    "🎯", "شبیه‌سازی آزمون معلم",
+                    "کتاب و نمونه‌سوال معلم را بفرستید؛ آزمونِ همسبک (و PDF با شکل) ساخته می‌شود",
+                    onClick = { simPick = true }
                 )
                 ChoiceCard(
                     "📝", "PDF سوال و پاسخ",
