@@ -154,7 +154,8 @@ object ExamPrint {
         val date: String = "",
         val time: String = "",
         val minutes: Int = 0,
-        val students: List<String> = emptyList()
+        val students: List<String> = emptyList(),
+        val note: String = ""
     )
 
     /** آخرین مقدارهای نوشته‌شده را نگه می‌دارد تا دفعهٔ بعد خودکار پر شود */

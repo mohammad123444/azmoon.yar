@@ -83,7 +83,8 @@ object ExamCodec {
     fun toWire(
         bookName: String, exam: Exam, version: Int,
         sealed: Boolean = false, roster: List<String> = emptyList(), rosterIds: List<String> = emptyList(),
-        withFiles: Boolean = false, withApp: Boolean = true
+        withFiles: Boolean = false, withApp: Boolean = true,
+        info: SendInfo? = null
     ): JSONObject {
         val qArr = JSONArray()
         for (q in exam.questions) qArr.put(if (sealed) sealedQuestionJson(q) else wireQuestionJson(q))
@@ -100,6 +101,7 @@ object ExamCodec {
             }
             if (exam.timeLimitMin > 0) put("tl", exam.timeLimitMin)
             if (exam.id.isNotBlank()) put("eid", exam.id)
+            if (info != null && !info.isEmpty) put("inf", info.toJson())
             if (sealed) put("sealed", 1).put("fp", SessionLogic.fingerprint(exam))
             if (sealed && roster.isNotEmpty()) {
                 val ids = if (rosterIds.size == roster.size) rosterIds else List(roster.size) { "" }
@@ -110,11 +112,29 @@ object ExamCodec {
         }
     }
 
+    /** مشخصاتی که معلم هنگام ارسال فایل آزمون می‌نویسد و دانش‌آموز بالای آزمون می‌بیند */
+    data class SendInfo(
+        val school: String = "", val grade: String = "", val teacher: String = "",
+        val date: String = "", val time: String = "", val note: String = ""
+    ) {
+        val isEmpty: Boolean get() = school.isBlank() && grade.isBlank() && teacher.isBlank() && date.isBlank() && time.isBlank() && note.isBlank()
+        fun toJson(): JSONObject = JSONObject().put("sc", school).put("gr", grade).put("tc", teacher)
+            .put("dt", date).put("tm", time).put("nt", note)
+
+        companion object {
+            fun fromJson(o: JSONObject?): SendInfo = if (o == null) SendInfo() else SendInfo(
+                o.optString("sc", "").take(60), o.optString("gr", "").take(60), o.optString("tc", "").take(60),
+                o.optString("dt", "").take(20), o.optString("tm", "").take(14), o.optString("nt", "").take(300)
+            )
+        }
+    }
+
     /** نتیجهٔ خواندن یک آزمونِ ارسال‌شده */
     class Wire(
         val version: Int, val book: String, val exam: Exam,
         val sealed: Boolean, val fingerprint: String,
-        val roster: List<String>, val rosterIds: List<String>
+        val roster: List<String>, val rosterIds: List<String>,
+        val info: SendInfo = SendInfo()
     )
 
     /**
@@ -151,7 +171,8 @@ object ExamCodec {
             version = obj.optInt("v", 1), book = book,
             exam = Exam(title, questions, qf, af, obj.optString("c", "").trim(), limit, obj.optString("eid", "")),
             sealed = sealed, fingerprint = if (sealed) obj.optString("fp", "") else "",
-            roster = pairs.map { it.first }, rosterIds = pairs.map { it.second }
+            roster = pairs.map { it.first }, rosterIds = pairs.map { it.second },
+            info = SendInfo.fromJson(obj.optJSONObject("inf"))
         )
     }
 }

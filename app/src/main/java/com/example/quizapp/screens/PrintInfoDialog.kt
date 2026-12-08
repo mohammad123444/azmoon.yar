@@ -42,7 +42,9 @@ import com.example.quizapp.GradeStore
 @Composable
 fun PrintInfoDialog(
     exam: Exam,
-    confirmText: String = "ساخت و ارسال PDF",
+    /** false = ارسال فایل آزمون (JSON)؛ نام دانش‌آموز ندارد ولی «پیام برای دانش‌آموز» دارد */
+    forPdf: Boolean = true,
+    confirmText: String = if (forPdf) "ساخت و ارسال PDF" else "ارسال فایل آزمون",
     onConfirm: (ExamPrint.PrintInfo) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -53,6 +55,7 @@ fun PrintInfoDialog(
     var teacher by remember { mutableStateOf(d.teacher) }
     var date by remember { mutableStateOf(d.date) }
     var time by remember { mutableStateOf(d.time) }
+    var note by remember { mutableStateOf("") }
     var minutes by remember { mutableStateOf(if (d.minutes > 0) d.minutes.toString() else "") }
 
     // ۰ بدون نام (جای خالی)، ۱ همهٔ دانش‌آموزان کلاس (برای هر نفر یک برگ)، ۲ انتخاب چند نفر
@@ -76,14 +79,14 @@ fun PrintInfoDialog(
         2 -> students.filter { picked[it.id] == true }.map { it.name }
         else -> emptyList()
     }
-    val canConfirm = nameMode == 0 || chosen.isNotEmpty()
+    val canConfirm = !forPdf || nameMode == 0 || chosen.isNotEmpty()
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("🖨 مشخصات برگهٔ سوال") },
+        title = { Text(if (forPdf) "🖨 مشخصات برگهٔ سوال" else "📎 مشخصات ارسال آزمون") },
         text = {
             Column(modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-                Text("همهٔ این‌ها بالای برگه چاپ می‌شود (آزمون: «${exam.title}»)", fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text((if (forPdf) "همهٔ این‌ها بالای برگه چاپ می‌شود" else "همهٔ این‌ها همراه فایل می‌رود و دانش‌آموز بالای آزمون می‌بیند") + " (آزمون: «${exam.title}»)", fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(value = school, onValueChange = { school = it.take(60) }, label = { Text("نام مدرسه") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(6.dp))
@@ -106,6 +109,11 @@ fun PrintInfoDialog(
                     )
                 }
 
+                if (!forPdf) {
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(value = note, onValueChange = { note = it.take(300) }, label = { Text("پیام برای دانش‌آموز (اختیاری)") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
+                }
+                if (forPdf) {
                 Spacer(Modifier.height(14.dp))
                 Text("نام دانش‌آموز روی برگه", fontWeight = FontWeight.Bold, fontSize = Ds.fsSmall)
                 Spacer(Modifier.height(6.dp))
@@ -140,6 +148,7 @@ fun PrintInfoDialog(
                         Text("${faInt(chosen.size)} نفر انتخاب شده", fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
+                }
             }
         },
         confirmButton = {
@@ -150,7 +159,8 @@ fun PrintInfoDialog(
                         school = school.trim(), grade = grade.trim(), teacher = teacher.trim(),
                         date = date.trim(), time = time.trim(),
                         minutes = minutes.toIntOrNull() ?: 0,
-                        students = chosen
+                        students = if (forPdf) chosen else emptyList(),
+                        note = note.trim()
                     )
                     ExamPrint.PrintInfoStore.save(context, info)
                     onConfirm(info)

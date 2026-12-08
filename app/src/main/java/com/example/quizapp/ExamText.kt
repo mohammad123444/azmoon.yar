@@ -12,7 +12,7 @@ import java.util.zip.Inflater
  * fingerprint = اثر انگشتِ آزمونِ کاملِ معلم، تا نتیجه با همان آزمون (و پاسخ‌هایش) در دستگاه معلم تطبیق داده شود.
  */
 /** roster: فهرست نام دانش‌آموزان کلاس (فقط «بدون پاسخ»)؛ اگر باشد دانش‌آموز نامش را از آن انتخاب می‌کند */
-data class SharedExam(val book: String, val exam: Exam, val sealed: Boolean = false, val fingerprint: String = "", val roster: List<String> = emptyList(), val rosterIds: List<String> = emptyList())
+data class SharedExam(val book: String, val exam: Exam, val sealed: Boolean = false, val fingerprint: String = "", val roster: List<String> = emptyList(), val rosterIds: List<String> = emptyList(), val info: ExamCodec.SendInfo = ExamCodec.SendInfo())
 
 /**
  * ارسال آزمون به‌صورت «لینک» و دریافت آن.
@@ -72,7 +72,7 @@ object ExamText {
     /** ساختن آزمون از JSON ارسال‌شده (لینک یا فایل)؛ اگر سوالی نداشته باشد null */
     private fun sharedFromObject(obj: JSONObject): SharedExam? =
         ExamCodec.fromWire(obj, allowSealed = true) { null }?.let {
-            SharedExam(it.book, it.exam, it.sealed, it.fingerprint, it.roster, it.rosterIds)
+            SharedExam(it.book, it.exam, it.sealed, it.fingerprint, it.roster, it.rosterIds, it.info)
         }
 
     fun fromLink(text: String): SharedExam? {
@@ -103,8 +103,8 @@ object ExamText {
     const val MAX_SHARE_LINK_LENGTH = 1800
 
     /** محتوای فایل آزمون (JSON ساده، UTF-8). sealed=true: بدون پاسخ (تستی، تشریحی یا ترکیبی) */
-    fun toShareFileJson(bookName: String, exam: Exam, sealed: Boolean = false, roster: List<String> = emptyList(), rosterIds: List<String> = emptyList()): String =
-        ExamCodec.toWire(bookName, exam, ExamCodec.WIRE_JSON, sealed, roster, rosterIds).toString()
+    fun toShareFileJson(bookName: String, exam: Exam, sealed: Boolean = false, roster: List<String> = emptyList(), rosterIds: List<String> = emptyList(), info: ExamCodec.SendInfo? = null): String =
+        ExamCodec.toWire(bookName, exam, ExamCodec.WIRE_JSON, sealed, roster, rosterIds, info = info).toString()
 
     fun fromFileJson(text: String): SharedExam? {
         val trimmed = text.trim().removePrefix("\uFEFF")

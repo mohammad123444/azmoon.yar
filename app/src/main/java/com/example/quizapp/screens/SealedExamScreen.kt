@@ -405,6 +405,20 @@ private fun IntroPart(
                         Spacer(Modifier.height(4.dp))
                         Text(sub, fontSize = Ds.fsSmall, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     }
+                    val inf = shared.info
+                    val infLines = listOfNotNull(
+                        listOf(inf.school, inf.grade).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null },
+                        listOfNotNull(
+                            inf.teacher.takeIf { it.isNotBlank() }?.let { "معلم: $it" },
+                            inf.date.takeIf { it.isNotBlank() }?.let { "تاریخ: $it" },
+                            inf.time.takeIf { it.isNotBlank() }?.let { "ساعت: $it" }
+                        ).joinToString(" · ").ifBlank { null },
+                        inf.note.takeIf { it.isNotBlank() }
+                    )
+                    infLines.forEach { ln ->
+                        Spacer(Modifier.height(4.dp))
+                        Text(ln, fontSize = Ds.fsSmall, color = Color.White.copy(alpha = 0.9f), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    }
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         val chip = Color.White.copy(alpha = 0.2f)

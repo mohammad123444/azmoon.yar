@@ -230,12 +230,15 @@ fun ShareExamDialog(
                                 }
                             }
     }
-    val doSendFile: () -> Unit = {
+    var fileInfoOpen by remember { mutableStateOf(false) }
+    val doSendFileWith: (com.example.quizapp.ExamPrint.PrintInfo?) -> Unit = { fInfo ->
                         scope.launch {
                             busy = true
                             try {
                                 val pts = parsedPoints()
                                 var toSend = if (sealed) work.copy(questions = selectedIdx.map { i -> work.questions[i].copy(points = pts[i]) }) else work
+                                if (fInfo != null && fInfo.minutes > 0) toSend = toSend.copy(timeLimitMin = fInfo.minutes)
+                                val sendInfo = fInfo?.let { com.example.quizapp.ExamCodec.SendInfo(it.school, it.grade, it.teacher, it.date, it.time, it.note) }
                                 // هر ارسال یک رکورد جدا می‌شود (نسخهٔ ثابتِ سوال‌ها و نمره‌ها، تاریخ و کلاس)؛ نتیجه‌ها به همین رکورد وصل می‌شوند.
                                 // آزمونِ ترکیبی دیگر وارد کتاب نمی‌شود و آزمونِ کتاب هم با نمرهٔ سوال‌ها عوض نمی‌شود.
                                 if (!toSend.isFileExam) {
@@ -261,7 +264,7 @@ fun ShareExamDialog(
                                         }
                                     } else {
                                         File(dir, "$name.json").also { f ->
-                                            f.writeText(ExamText.toShareFileJson(bookName, sendExam, sealed, if (sealed && rosterOn) rosterNames else emptyList(), if (sealed && rosterOn) rosterIds else emptyList()), Charsets.UTF_8)
+                                            f.writeText(ExamText.toShareFileJson(bookName, sendExam, sealed, if (sealed && rosterOn) rosterNames else emptyList(), if (sealed && rosterOn) rosterIds else emptyList(), sendInfo), Charsets.UTF_8)
                                         }
                                     }
                                 }
@@ -278,6 +281,7 @@ fun ShareExamDialog(
                             }
                         }
     }
+    val doSendFile: () -> Unit = { if (work.isFileExam) doSendFileWith(null) else fileInfoOpen = true }
     var pdfInfoOpen by remember { mutableStateOf(false) }
     val doSendPdfWith: (com.example.quizapp.ExamPrint.PrintInfo) -> Unit = { pdfInfo ->
                             scope.launch {
@@ -299,6 +303,14 @@ fun ShareExamDialog(
     }
     val doSendPdf: () -> Unit = { pdfInfoOpen = true }
 
+    if (fileInfoOpen) {
+        PrintInfoDialog(
+            exam = work,
+            forPdf = false,
+            onConfirm = { info -> fileInfoOpen = false; doSendFileWith(info) },
+            onDismiss = { fileInfoOpen = false }
+        )
+    }
     if (pdfInfoOpen) {
         PrintInfoDialog(
             exam = work,
