@@ -1,5 +1,7 @@
 package com.example.quizapp.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.shape.CircleShape
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -282,11 +284,31 @@ fun ExamModeScreen(
                 )
             }
         }
-        Text(
-            "سوال ${current + 1} از $total  •  پاسخ داده‌اید: $answeredCount",
-            fontSize = Ds.fsBody
-        )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("سوال ${faInt(current + 1)} از ${faInt(total)}", fontSize = Ds.fsBody, fontWeight = FontWeight.Bold)
+            Text(
+                "پاسخ‌داده‌شده: ${faInt(answeredCount)}",
+                fontSize = Ds.fsSmall,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        val examFrac = animatedFraction(if (total == 0) 0f else answeredCount.toFloat() / total)
+        Box(
+            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50))
+                .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Box(
+                modifier = Modifier.fillMaxWidth(examFrac.coerceIn(0.001f, 1f)).height(6.dp).clip(RoundedCornerShape(50))
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.primary)
+            )
+        }
+        Spacer(Modifier.height(10.dp))
 
         Column(
             modifier = Modifier
@@ -308,18 +330,19 @@ fun ExamModeScreen(
                 // سوال تستی: یک گزینه انتخاب می‌شود؛ زدن دوباره روی همان گزینه، انتخاب را برمی‌دارد
                 question.options.forEachIndexed { oi, opt ->
                     val selected = answers[current] == oi.toString()
-                    if (selected) {
-                        Button(
-                            onClick = { answers.remove(current) },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                        ) { Text("✔ ${oi + 1}) $opt", fontSize = Ds.fsTitle) }
-                    } else {
-                        OutlinedButton(
-                            onClick = { answers[current] = oi.toString() },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                        ) { Text("${oi + 1}) $opt", fontSize = Ds.fsTitle) }
-                    }
+                    ExamOptionCard(
+                        number = oi + 1,
+                        text = opt,
+                        selected = selected,
+                        onClick = {
+                            if (selected) {
+                                answers.remove(current)
+                            } else {
+                                answers[current] = oi.toString()
+                            }
+                            Unit
+                        }
+                    )
                     Spacer(Modifier.height(8.dp))
                 }
             } else {
@@ -649,5 +672,39 @@ private fun OnlineSubmitStatus(result: StudentResult) {
             }
             Spacer(Modifier.height(8.dp))
         }
+    }
+}
+
+/** گزینهٔ تستی: کارت گرد با شمارهٔ دایره‌ای؛ با انتخاب، رنگ و کادر نرم عوض می‌شود */
+@Composable
+private fun ExamOptionCard(number: Int, text: String, selected: Boolean, onClick: () -> Unit) {
+    val cs = androidx.compose.material3.MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(Ds.radiusMd)
+    val bg by animateColorAsState(if (selected) cs.primaryContainer else cs.surface, label = "optBg")
+    val line by animateColorAsState(if (selected) cs.primary else cs.outlineVariant, label = "optLine")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(shape)
+            .background(bg)
+            .border(if (selected) Ds.borderSelected else Ds.borderThin, line, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = Ds.spaceMd, vertical = Ds.spaceSm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Ds.spaceMd)
+    ) {
+        Box(
+            modifier = Modifier.size(30.dp).clip(CircleShape).background(if (selected) cs.primary else cs.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                if (selected) "✓" else faInt(number),
+                color = if (selected) cs.onPrimary else cs.onSurfaceVariant,
+                fontSize = Ds.fsSmall,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Text(text, fontSize = Ds.fsTitle, color = cs.onSurface, modifier = Modifier.weight(1f))
     }
 }

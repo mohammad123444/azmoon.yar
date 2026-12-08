@@ -1,5 +1,6 @@
 package com.example.quizapp.screens
 
+import androidx.compose.foundation.border
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -200,6 +201,9 @@ fun SettingsScreen(
                 selected = settings.themeMode,
                 onSelect = { onChange(settings.copy(themeMode = it)) }
             )
+            Spacer(Modifier.height(16.dp))
+            SettingLabel("رنگ برنامه")
+            PaletteRow(selected = settings.palette, onSelect = { onChange(settings.copy(palette = it)) })
         }
         Spacer(Modifier.height(14.dp))
 
@@ -223,6 +227,35 @@ fun SettingsScreen(
                 title = "روشن ماندن صفحه هنگام آزمون",
                 checked = settings.keepScreenOn,
                 onCheckedChange = { onChange(settings.copy(keepScreenOn = it)) }
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+
+        SettingsCard(icon = "🏫", title = "مشخصات سربرگ برگهٔ سوال") {
+            Text("این موارد در سربرگ PDF آزمون‌ها چاپ می‌شود", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = Ds.fsCaption)
+            Spacer(Modifier.height(10.dp))
+            androidx.compose.material3.OutlinedTextField(
+                value = settings.schoolName,
+                onValueChange = { onChange(settings.copy(schoolName = it)) },
+                label = { Text("نام مدرسه") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(8.dp))
+            androidx.compose.material3.OutlinedTextField(
+                value = settings.teacherName,
+                onValueChange = { onChange(settings.copy(teacherName = it)) },
+                label = { Text("نام معلم (طراح)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(8.dp))
+            androidx.compose.material3.OutlinedTextField(
+                value = settings.gradeName,
+                onValueChange = { onChange(settings.copy(gradeName = it)) },
+                label = { Text("پایه / دوره (مثلاً: پایه هشتم دورهٔ اول متوسطه)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
             )
         }
         Spacer(Modifier.height(14.dp))
@@ -417,5 +450,39 @@ private fun ActionRow(icon: String, title: String, enabled: Boolean, onClick: ()
             color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
         )
         Text("‹", fontSize = Ds.fsXl, color = MaterialTheme.colorScheme.outline)
+    }
+}
+
+/** انتخاب رنگ برنامه: چند دایرهٔ رنگی با نام زیرشان */
+@Composable
+private fun PaletteRow(selected: Int, onSelect: (Int) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        com.example.quizapp.ui.theme.Palette.all.forEach { p ->
+            val sel = p.id == selected
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(p.primary)
+                        .border(
+                            if (sel) 3.dp else 1.dp,
+                            if (sel) cs.onSurface else cs.outlineVariant,
+                            androidx.compose.foundation.shape.CircleShape
+                        )
+                        .clickable { onSelect(p.id) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (sel) Text("✓", color = Color.White, fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(p.label, fontSize = Ds.fsCaption, color = if (sel) cs.onSurface else cs.onSurfaceVariant,
+                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+            }
+        }
     }
 }

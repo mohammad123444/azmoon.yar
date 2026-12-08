@@ -30,6 +30,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.quizapp.ui.theme.Tones
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import com.example.quizapp.ui.theme.GreenDark
+import com.example.quizapp.ui.theme.GreenPrimary
 
 /**
  * رگهٔ روزانه و هدف روزانه. فقط روی خود گوشی (SharedPreferences) ذخیره می‌شود.
@@ -117,41 +128,72 @@ fun StudyStatsCard() {
     val frac = animatedFraction(if (snap.goal == 0) 0f else snap.today.toFloat() / snap.goal)
     val noGoal = snap.goal == 0
     val done = !noGoal && snap.today >= snap.goal
-    val warn = Tones.warn()
+    val darkMode = cs.surface.luminance() < 0.5f
+    val heroColors = if (darkMode) listOf(Color(0xFF0B3B2E), Color(0xFF136B4F)) else listOf(GreenDark, GreenPrimary)
+    val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+    val greeting = when {
+        hour < 5 -> "شب بخیر"
+        hour < 12 -> "صبح بخیر"
+        hour < 17 -> "روز بخیر"
+        hour < 20 -> "عصر بخیر"
+        else -> "شب بخیر"
+    }
+    val onHero = Color.White
     Card(
-        modifier = Modifier.fillMaxWidth().bouncyClickable(MaterialTheme.shapes.medium) { picking = true },
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = cs.surface),
-        border = BorderStroke(Ds.borderThin, cs.outlineVariant)
+        modifier = Modifier.fillMaxWidth().bouncyClickable(MaterialTheme.shapes.large) { picking = true },
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = Ds.elevRaised)
     ) {
-        Column(modifier = Modifier.padding(horizontal = Ds.spaceMd, vertical = Ds.spaceSm + 2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(heroColors)).padding(Ds.spaceLg),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(greeting, color = onHero, fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    when {
+                        noGoal -> "امروز هم یک آزمون بده"
+                        done -> "هدف امروز انجام شد ✓"
+                        else -> "امروز ${faInt(snap.today)} از ${faInt(snap.goal)} سؤال"
+                    },
+                    color = onHero.copy(alpha = 0.9f), fontSize = Ds.fsSmall
+                )
+                Spacer(Modifier.height(Ds.spaceSm))
                 Box(
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (snap.streak > 0) warn.container else cs.surfaceVariant)
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(onHero.copy(alpha = 0.18f))
                         .padding(horizontal = Ds.spaceSm, vertical = Ds.spaceXs)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AliveIcon("🔥", size = 16, color = if (snap.streak > 0) warn.content else cs.outline)
+                        AliveIcon("🔥", size = 16, color = onHero)
                         Spacer(Modifier.width(Ds.spaceXs))
                         Text(
-                            if (snap.streak > 0) "${faInt(snap.streak)} روز پیاپی" else "هدف روزانه را شروع کنید",
-                            fontSize = Ds.fsCaption, fontWeight = FontWeight.Bold,
-                            color = if (snap.streak > 0) warn.content else cs.onSurfaceVariant
+                            if (snap.streak > 0) "${faInt(snap.streak)} روز پیاپی" else "رگهٔ روزانه را شروع کن",
+                            fontSize = Ds.fsCaption, fontWeight = FontWeight.Bold, color = onHero
                         )
                     }
                 }
-                Spacer(Modifier.weight(1f))
-                if (!noGoal) Text(
-                    if (done) "هدف امروز انجام شد ✓" else "امروز ${faInt(snap.today)} از ${faInt(snap.goal)} سؤال",
-                    fontSize = Ds.fsCaption, color = if (done) cs.primary else cs.onSurfaceVariant,
-                    fontWeight = if (done) FontWeight.Bold else FontWeight.Normal
-                )
             }
-            if (!noGoal) {
-                Spacer(Modifier.height(Ds.spaceSm))
-                Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(cs.surfaceVariant)) {
-                    Box(modifier = Modifier.fillMaxWidth(frac.coerceIn(0.001f, 1f)).height(6.dp).clip(RoundedCornerShape(50)).background(cs.primary))
+            Spacer(Modifier.width(Ds.spaceMd))
+            Box(modifier = Modifier.size(66.dp), contentAlignment = Alignment.Center) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val sw = 8.dp.toPx()
+                    val arcSize = Size(size.width - sw, size.height - sw)
+                    val topLeft = Offset(sw / 2f, sw / 2f)
+                    drawArc(
+                        color = Color.White.copy(alpha = 0.25f), startAngle = -90f, sweepAngle = 360f, useCenter = false,
+                        topLeft = topLeft, size = arcSize, style = Stroke(width = sw, cap = StrokeCap.Round)
+                    )
+                    drawArc(
+                        color = Color.White, startAngle = -90f, sweepAngle = 360f * (if (noGoal) 0f else frac.coerceIn(0f, 1f)), useCenter = false,
+                        topLeft = topLeft, size = arcSize, style = Stroke(width = sw, cap = StrokeCap.Round)
+                    )
                 }
+                Text(
+                    if (noGoal) faInt(snap.streak) else faInt((frac * 100).toInt().coerceIn(0, 100)) + "٪",
+                    color = onHero, fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold
+                )
             }
         }
     }

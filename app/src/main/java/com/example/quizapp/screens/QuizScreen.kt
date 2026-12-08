@@ -1,5 +1,7 @@
 package com.example.quizapp.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -185,10 +187,23 @@ fun QuizScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             Text(
-                "${exam.title} — سوال ${current + 1} از $total",
+                "${exam.title} — سوال ${faInt(current + 1)} از ${faInt(total)}",
                 color = Color.Gray,
                 fontSize = Ds.fsSmall
             )
+            Spacer(Modifier.height(6.dp))
+            val quizFrac = animatedFraction((current + 1).toFloat() / total)
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier.fillMaxWidth().height(6.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier.fillMaxWidth(quizFrac.coerceIn(0.001f, 1f)).height(6.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+            }
             Spacer(Modifier.height(12.dp))
 
             Card(

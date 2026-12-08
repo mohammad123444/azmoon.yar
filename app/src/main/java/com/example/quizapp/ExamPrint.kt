@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.text.Layout
@@ -11,6 +12,7 @@ import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import java.io.File
+import java.util.Locale
 
 /**
  * خروجی چاپی آزمون (PDF، اندازهٔ A4، راست‌به‌چپ): برگهٔ سوال و/یا پاسخ‌نامه.
@@ -29,8 +31,8 @@ object ExamPrint {
 
     private fun fa(n: Int): String = n.toString().map { '۰' + (it - '0') }.joinToString("")
 
-    private class Writer(val doc: PdfDocument, val footer: String) {
-        var pageNo = 0
+    private class Writer(val doc: PdfDocument, val footer: String, startPage: Int = 0) {
+        var pageNo = startPage
         var page: PdfDocument.Page? = null
         var canvas: Canvas? = null
         var y = M.toFloat()
@@ -101,12 +103,218 @@ object ExamPrint {
         }
     }
 
+    /** فونت وزیرمتن از assets/fonts (همان فونت برنامه)؛ اگر نبود فونت سیستم */
+    private class Fonts(val reg: Typeface, val bold: Typeface, val fakeBold: Boolean)
+
+    private fun loadFonts(context: Context): Fonts {
+        fun load(file: String): Typeface? = try { Typeface.createFromAsset(context.assets, "fonts/$file") } catch (e: Throwable) { null }
+        val reg = load("Vazirmatn-Regular.ttf")
+        val bold = load("Vazirmatn-Bold.ttf")
+        return when {
+            reg != null && bold != null -> Fonts(reg, bold, false)
+            reg != null -> Fonts(reg, reg, true)
+            else -> Fonts(Typeface.DEFAULT, Typeface.DEFAULT_BOLD, false)
+        }
+    }
+
+    private var fonts = Fonts(Typeface.DEFAULT, Typeface.DEFAULT_BOLD, false)
+
     private fun paint(size: Float, bold: Boolean = false, color: Int = Color.BLACK) =
         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = size
             this.color = color
-            typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            typeface = if (bold) fonts.bold else fonts.reg
+            if (bold && fonts.fakeBold) isFakeBoldText = true
         }
+
+    private fun faStr(s: String): String = s.map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
+
+    /** ۰٫۵ → «۰/۵»، ۱ → «۱» */
+    private fun fmtPoints(d: Double): String {
+        val t = if (d == d.toLong().toDouble()) d.toLong().toString()
+        else String.format(Locale.US, "%.2f", d).trimEnd('0').trimEnd('.')
+        return faStr(t.replace('.', '/'))
+    }
+
+    private class Head(
+        val title: String,
+        val grade: String,
+        val school: String,
+        val teacher: String,
+        val date: String,
+        val minutes: Int
+    )
+
+    /**
+     * برگهٔ سوال به سبک برگهٔ امتحانی مدرسه: سربرگ جدولی در هر صفحه، سوال‌ها در جدول با ستون بارم،
+     * گزینه‌ها با کادر خالی، جمع بارم هر صفحه و جمع کل.
+     */
+    private class Sheet(val doc: PdfDocument, val head: Head, val totalPages: Int) {
+        private val MG = 28f
+        private val TW = W - 2 * MG
+        private val BW = 42f
+        private val PAD = 8f
+        private val NUM_W = 24f
+        private val LINE = 1f
+        private val ROW_H = 23f
+        private val LIMIT = H - 40f
+
+        var pageNo = 0
+        private var page: PdfDocument.Page? = null
+        private var cv: Canvas? = null
+        private var y = 0f
+        private var pageSum = 0.0
+        private var contentTop = 0f
+        private var totalSum = 0.0
+        private var anyPoints = false
+
+        private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = LINE; color = Color.rgb(34, 34, 34) }
+        private val fill = Paint().apply { style = Paint.Style.FILL; color = Color.rgb(238, 240, 244) }
+
+        private fun lay(text: String, p: TextPaint, width: Int, align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL): StaticLayout =
+            StaticLayout.Builder.obtain(text, 0, text.length, p, width.coerceAtLeast(10))
+                .setAlignment(align)
+                .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL)
+                .setLineSpacing(2.5f, 1f)
+                .build()
+
+        /** متن تک‌خطی داخل یک خانه؛ اگر پهن بود کوچک می‌شود */
+        private fun cell(x: Float, yy: Float, w: Float, h: Float, text: String, size: Float, bold: Boolean, centered: Boolean, shaded: Boolean, top: Boolean = false) {
+            val c = cv!!
+            if (shaded) c.drawRect(x, yy, x + w, yy + h, fill)
+            c.drawRect(x, yy, x + w, yy + h, stroke)
+            if (text.isBlank()) return
+            val p = paint(size, bold)
+            while (p.textSize > 6.5f && Layout.getDesiredWidth(text, p) > w - 8f) p.textSize -= 0.5f
+            val l = lay(text, p, (w - 8f).toInt(), if (centered) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
+            val ty = if (top) yy + 3f else yy + (h - l.height) / 2f
+            c.save(); c.translate(x + 4f, ty); l.draw(c); c.restore()
+        }
+
+        private fun drawHeader() {
+            val rightW = 150f; val leftW = 140f; val centerW = TW - rightW - leftW
+            val xR = W - MG - rightW; val xC = MG + leftW; val xL = MG
+            val y0 = y
+            cell(xR, y0, rightW, ROW_H, "به نام یکتای بی‌همتا", 10.5f, true, true, true)
+            cell(xR, y0 + ROW_H, rightW, ROW_H * 2, "نام و نام خانوادگی:", 10f, false, false, false, top = true)
+            cell(xC, y0, centerW, ROW_H, "سوالات آزمون " + head.title, 12f, true, true, true)
+            cell(xC, y0 + ROW_H, centerW, ROW_H, "تاریخ امتحان: " + head.date, 10f, false, true, false)
+            val pages = if (totalPages > 0) faStr(totalPages.toString()) else "۲"
+            cell(xC, y0 + ROW_H * 2, centerW, ROW_H,
+                (if (head.school.isNotBlank()) head.school else "مدرسه: ............") + "      تعداد صفحه: " + pages, 10f, false, true, false)
+            cell(xL, y0, leftW, ROW_H, head.grade, 10f, true, true, true)
+            cell(xL, y0 + ROW_H, leftW, ROW_H,
+                "مدت امتحان: " + (if (head.minutes > 0) faStr(head.minutes.toString()) else "......") + " دقیقه", 10f, false, true, false)
+            cell(xL, y0 + ROW_H * 2, leftW, ROW_H,
+                "طراح: " + (if (head.teacher.isNotBlank()) head.teacher else "............"), 10f, false, true, false)
+            y = y0 + ROW_H * 3 + 8f
+            // سطر عنوان جدول سوال‌ها
+            val qx = MG + BW
+            cell(qx, y, TW - BW, 20f, "متن سوالات (صفحهٔ " + faStr(pageNo.toString()) + ")", 10f, true, true, true)
+            cell(MG, y, BW, 20f, "بارم", 10f, true, true, true)
+            y += 20f
+            contentTop = y
+        }
+
+        private fun newPage() {
+            finishPage(last = false)
+            pageNo++
+            page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, pageNo).create())
+            cv = page!!.canvas
+            cv!!.drawColor(Color.WHITE)
+            y = 26f
+            pageSum = 0.0
+            drawHeader()
+        }
+
+        private fun finishPage(last: Boolean) {
+            val c = cv ?: return
+            val p = paint(10f, true)
+            val parts = ArrayList<String>()
+            if (anyPoints) parts.add("جمع بارم این صفحه: " + fmtPoints(pageSum) + " نمره")
+            if (last) {
+                if (anyPoints) parts.add("جمع کل بارم: " + fmtPoints(totalSum) + " نمره")
+                parts.add("موفق باشید")
+            } else parts.add("ادامهٔ سوالات در صفحهٔ بعد")
+            val t = parts.joinToString("   |   ")
+            val l = lay(t, p, TW.toInt(), Layout.Alignment.ALIGN_CENTER)
+            c.save(); c.translate(MG, y + 6f); l.draw(c); c.restore()
+            doc.finishPage(page)
+            page = null; cv = null
+        }
+
+        private data class Opt(val layout: StaticLayout, val w: Float)
+
+        fun build(exam: Exam): Int {
+            val qs = exam.questions
+            anyPoints = qs.any { it.points > 0 }
+            val textW = TW - BW - 2 * PAD - NUM_W
+            val body = paint(11f)
+            val optP = paint(10.5f)
+            val numP = paint(11f, true)
+            if (qs.isEmpty()) newPage()
+            qs.forEachIndexed { i, q ->
+                val qLay = lay(q.q.trim(), body, textW.toInt())
+                var h = PAD * 0.7f + qLay.height
+                // گزینه‌ها: کنار هم و در صورت نیاز چندخطی (با کادر خالی)
+                val optLines = ArrayList<List<Opt>>()
+                if (q.isTest) {
+                    var cur = ArrayList<Opt>(); var used = 0f
+                    for (o in q.options) {
+                        val txt = o.trim()
+                        val tw = Math.ceil(Layout.getDesiredWidth(txt, optP).toDouble()).toFloat().coerceAtMost(textW - 20f)
+                        val l = lay(txt, optP, tw.toInt() + 2)
+                        val itemW = 8f + 5f + tw + 2f
+                        if (cur.isNotEmpty() && used + itemW > textW) { optLines.add(cur); cur = ArrayList(); used = 0f }
+                        cur.add(Opt(l, itemW)); used += itemW + 22f
+                    }
+                    if (cur.isNotEmpty()) optLines.add(cur)
+                    h += 3f + optLines.sumOf { ln -> (ln.maxOf { it.layout.height }.coerceAtLeast(10)).toDouble() + 2.0 }.toFloat()
+                } else {
+                    // جای پاسخ تشریحی: متناسب با طول پاسخ (جای خالی‌کردنی بدون فضای اضافه)
+                    if (!q.q.contains("....")) {
+                        val lines = (Math.ceil(q.a.trim().length / 75.0).toInt() + 1).coerceIn(2, 7)
+                        h += lines * 14f
+                    }
+                }
+                h += PAD * 0.6f
+                if (cv == null) newPage()
+                if (y + h > LIMIT && y > contentTop + 1f) newPage()
+                val c = cv!!
+                val top = y
+                // خانهٔ سوال و خانهٔ بارم
+                c.drawRect(MG + BW, top, W - MG, top + h, stroke)
+                c.drawRect(MG, top, MG + BW, top + h, stroke)
+                // شمارهٔ سوال (سمت راست) و متن
+                val right = W - MG - PAD
+                val nl = lay(faStr((i + 1).toString()), numP, NUM_W.toInt())
+                c.save(); c.translate(right - NUM_W, top + PAD * 0.7f); nl.draw(c); c.restore()
+                c.save(); c.translate(right - NUM_W - textW, top + PAD * 0.7f); qLay.draw(c); c.restore()
+                // گزینه‌ها
+                var oy = top + PAD * 0.7f + qLay.height + 3f
+                for (ln in optLines) {
+                    var xr = right - NUM_W
+                    val lh = ln.maxOf { it.layout.height }.coerceAtLeast(10)
+                    for (o in ln) {
+                        val bx = xr - 8f
+                        c.drawRect(RectF(bx, oy + 2f, bx + 8f, oy + 10f), stroke)
+                        c.save(); c.translate(bx - 5f - (o.w - 13f), oy); o.layout.draw(c); c.restore()
+                        xr -= o.w + 22f
+                    }
+                    oy += lh + 2f
+                }
+                // بارم
+                if (q.points > 0) {
+                    val bl = lay(fmtPoints(q.points), numP, BW.toInt(), Layout.Alignment.ALIGN_CENTER)
+                    c.save(); c.translate(MG, top + (h - bl.height) / 2f); bl.draw(c); c.restore()
+                    pageSum += q.points; totalSum += q.points
+                }
+                y = top + h
+            }
+            finishPage(last = true)
+            return pageNo
+        }
+    }
 
     /** فایل PDF را در پوشهٔ اشتراک‌گذاری برنامه می‌سازد و برمی‌گرداند (باید روی نخ پس‌زمینه صدا زده شود) */
     fun render(context: Context, bookName: String, exam: Exam, mode: Mode): File {
@@ -120,24 +328,27 @@ object ExamPrint {
         }
         val file = File(dir, "$safe - $suffix.pdf")
         val doc = PdfDocument()
+        fonts = loadFonts(context)
+        val st = AppSettings.load(context)
+        val head = Head(
+            title = exam.title,
+            grade = st.gradeName.ifBlank { bookName },
+            school = st.schoolName,
+            teacher = st.teacherName,
+            date = PersianDate.format(System.currentTimeMillis()),
+            minutes = exam.timeLimitMin
+        )
+        var used = 0
         val w = Writer(doc, exam.title)
         try {
             val qs = exam.questions
             if (mode != Mode.KEY_ONLY) {
-                w.block(exam.title, paint(20f, true), gapAfter = 4f)
-                val sub = bookName + (if (exam.chapter.isNotBlank()) " ‹ ${exam.chapter}" else "") + " — " + fa(qs.size) + " سوال"
-                w.block(sub, paint(12f, color = Color.DKGRAY), gapAfter = 8f)
-                w.block("نام و نام خانوادگی: ............................        تاریخ: ................", paint(12f), gapAfter = 6f)
-                w.rule()
-                w.space(4f)
-                qs.forEachIndexed { i, q ->
-                    val sb = StringBuilder(fa(i + 1)).append(") ").append(q.q.trim())
-                    if (q.isTest) {
-                        q.options.forEachIndexed { k, o -> sb.append("\n    ").append(labels.getOrElse(k) { fa(k + 1) }).append(") ").append(o.trim()) }
-                    }
-                    w.block(sb.toString(), paint(13f), gapAfter = if (q.isTest) 10f else 70f)
-                }
+                // یک بار آزمایشی برای شمردن صفحه‌ها (برای «تعداد صفحه» در سربرگ)، بار دوم خروجی اصلی
+                val dry = PdfDocument()
+                val n = try { Sheet(dry, head, 0).build(exam) } finally { dry.close() }
+                used = Sheet(doc, head, n).build(exam)
             }
+            w.pageNo = used
             if (mode != Mode.QUESTIONS) {
                 if (mode == Mode.QUESTIONS_AND_KEY) w.newPage()
                 w.block("پاسخ‌نامه — " + exam.title, paint(18f, true), gapAfter = 8f)

@@ -155,7 +155,9 @@ class MainActivity : ComponentActivity() {
         }.start()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
-            var settings by remember { mutableStateOf(AppSettings.load(this@MainActivity)) }
+            var settings by remember {
+                mutableStateOf(AppSettings.load(this@MainActivity).also { com.example.quizapp.ui.theme.Brand.palette = com.example.quizapp.ui.theme.Palette.of(it.palette) })
+            }
             val baseDensity = LocalDensity.current
             // اندازهٔ نوشته‌ها (کوچک / متوسط / بزرگ) برای کل برنامه
             val scaledDensity = remember(baseDensity, settings.fontLevel) {
@@ -179,6 +181,7 @@ class MainActivity : ComponentActivity() {
                             onLinkHandled = { incomingLink.value = null },
                             settings = settings,
                             onSettingsChange = {
+                                com.example.quizapp.ui.theme.Brand.palette = com.example.quizapp.ui.theme.Palette.of(it.palette)
                                 settings = it
                                 AppSettings.save(this@MainActivity, it)
                             }
@@ -249,7 +252,19 @@ private fun AppHeader(title: String, showBack: Boolean, onBack: () -> Unit, onHo
 /** چهار تب پایین صفحه (از راست): معلم، آزمون‌ها، آزمون‌ساز، مدیریت (کتابخانه و کتاب‌ها داخل مدیریت‌اند). تنظیمات با ⚙️ بالای صفحه است. */
 @Composable
 private fun BottomTabs(screen: Screen, onGo: (Screen) -> Unit) {
-    NavigationBar(windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp)) {
+    // نوار شناور: کارت گرد با فاصله از لبه‌ها و سایهٔ نرم
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 3.dp,
+        shadowElevation = 10.dp
+    ) {
+    NavigationBar(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        tonalElevation = 0.dp,
+        windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp)
+    ) {
         val tabs = listOf(
             Triple("👩‍🏫", "معلم", Screen.TeacherHub as Screen),
             Triple("🎓", "آزمون‌ها", Screen.Home as Screen),
@@ -271,6 +286,7 @@ private fun BottomTabs(screen: Screen, onGo: (Screen) -> Unit) {
                 alwaysShowLabel = true
             )
         }
+    }
     }
 }
 

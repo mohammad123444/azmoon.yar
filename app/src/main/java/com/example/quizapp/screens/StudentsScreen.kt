@@ -191,7 +191,7 @@ fun StudentsScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit = {}) {
                 }
             }
             SectionLabel("دانش‌آموزان", shown.size)
-            shown.forEach { st ->
+            PagedForEach(shown, "students") { _, st ->
                 val (pos, neg) = GradeStore.markCounts(data, st.id)
                 ItemCard(
                     icon = "🧑‍🎓",

@@ -464,7 +464,7 @@ private fun ReviewBody(
                     else found.filter { com.example.quizapp.InboxLogic.similarity(typed, it.name) >= 1 }.take(3)
                 } else found
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    shown.forEach { st ->
+                    PagedForEach(shown, "pickstudent") { _, st ->
                         PickRow(selId == st.id, st.name, if (st.id == suggestedId) "پیشنهاد" else null) { selId = st.id; newName = null }
                     }
                     if (query.isBlank() && shown.isEmpty() && data.students.isNotEmpty()) {

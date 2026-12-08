@@ -16,11 +16,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val LightColors = lightColorScheme(
-    primary = GreenPrimary,
+private fun lightScheme(p: Palette) = lightColorScheme(
+    primary = p.primary,
     onPrimary = Color.White,
-    primaryContainer = GreenLight,
-    onPrimaryContainer = GreenDark,
+    primaryContainer = p.light,
+    onPrimaryContainer = p.dark,
     secondary = BlueSecondary,
     onSecondary = Color.Black,
     // رنگ تأکید گرم: فقط برای اقدام‌های اصلی (tertiaryContainer) و متن‌های برجسته (tertiary)
@@ -32,31 +32,31 @@ private val LightColors = lightColorScheme(
     onBackground = Color(0xFF191C1A),
     surface = Color.White,
     onSurface = Color(0xFF191C1A),
-    surfaceVariant = Color(0xFFE9EFEC),
+    surfaceVariant = p.surfaceVariant,
     onSurfaceVariant = Color(0xFF444C47),
     outline = Color(0xFF86908A),
-    outlineVariant = Color(0xFFDCE4E0)
+    outlineVariant = p.outlineVariant
 )
 
-private val DarkColors = darkColorScheme(
-    primary = GreenPrimaryDarkMode,
-    onPrimary = Color(0xFF00281A),
-    primaryContainer = Color(0xFF17382C),
-    onPrimaryContainer = Color(0xFFBDEBD6),
+private fun darkScheme(p: Palette) = darkColorScheme(
+    primary = p.primaryDarkMode,
+    onPrimary = p.onPrimaryDark,
+    primaryContainer = p.containerDark,
+    onPrimaryContainer = p.onContainerDark,
     secondary = BlueSecondary,
     onSecondary = Color.Black,
     tertiary = AccentTextDark,
     onTertiary = Color(0xFF3B2600),
     tertiaryContainer = AccentDark,
     onTertiaryContainer = OnAccentDark,
-    background = Color(0xFF0E1311),
+    background = p.backgroundDark,
     onBackground = Color(0xFFE1E6E3),
-    surface = Color(0xFF151B18),
+    surface = p.surfaceDark,
     onSurface = Color(0xFFE1E6E3),
-    surfaceVariant = Color(0xFF212925),
+    surfaceVariant = p.surfaceVariantDark,
     onSurfaceVariant = Color(0xFFC0C9C3),
     outline = Color(0xFF7E8883),
-    outlineVariant = Color(0xFF36403B)
+    outlineVariant = p.outlineVariantDark
 )
 
 private val AppShapes = Shapes(
@@ -93,8 +93,10 @@ fun QuizAppTheme(
 ) {
     val ctx = LocalContext.current
     val typography = remember(ctx) { appTypography(loadFaFamily(ctx)) }
+    val palette = Brand.palette
+    val scheme = remember(darkTheme, palette) { if (darkTheme) darkScheme(palette) else lightScheme(palette) }
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = scheme,
         typography = typography,
         shapes = AppShapes,
         content = content

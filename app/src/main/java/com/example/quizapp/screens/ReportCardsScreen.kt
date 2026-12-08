@@ -129,7 +129,7 @@ fun ReportCardsScreen(presetClassId: String, onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth()
         )
         SectionLabel("دانش‌آموزان")
-        shown.forEachIndexed { i, st ->
+        PagedForEach(shown, "reportcards") { i, st ->
             val avg = overall[st.id]
             StaggerIn(i) {
                 Column {

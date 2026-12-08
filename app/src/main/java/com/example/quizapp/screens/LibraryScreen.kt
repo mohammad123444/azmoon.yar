@@ -323,7 +323,7 @@ fun LibraryScreen(
             if (books.isEmpty()) {
                 EmptyHint("📖", "کتابی نیست")
             }
-            books.forEach { b ->
+            PagedForEach(books, "books") { _, b ->
                 BookCard(
                     title = b.title,
                     onShareFile = { shareBookFile(context, b) },

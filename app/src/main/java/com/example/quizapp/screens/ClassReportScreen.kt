@@ -351,7 +351,7 @@ private fun RankCard(title: String, tone: Tone, rows: List<Insights.Ranked>, sho
         Column(modifier = Modifier.fillMaxWidth().padding(Ds.spaceMd)) {
             Text(title + " (${fa(rows.size)})", fontSize = Ds.fsBody, fontWeight = FontWeight.Bold, color = tone.content)
             Spacer(Modifier.height(Ds.spaceSm))
-            rows.forEach { r ->
+            PagedForEach(rows, "rank" + title) { _, r ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Box(
                         modifier = Modifier.size(26.dp).clip(CircleShape).background(tone.content.copy(alpha = 0.16f)),

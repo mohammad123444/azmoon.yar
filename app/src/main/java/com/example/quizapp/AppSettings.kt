@@ -14,7 +14,13 @@ data class AppSettingsState(
     /** نمایش تاریخ بارگذاری هر سوال */
     val showDate: Boolean = true,
     /** روشن ماندن صفحه هنگام آزمون */
-    val keepScreenOn: Boolean = false
+    val keepScreenOn: Boolean = false,
+    /** رنگ برنامه: ۰ زمردی، ۱ آبی، ۲ بنفش، ۳ نارنجی */
+    val palette: Int = 0,
+    /** مشخصات سربرگ برگهٔ سوال PDF */
+    val schoolName: String = "",
+    val teacherName: String = "",
+    val gradeName: String = ""
 )
 
 val LocalAppSettings = staticCompositionLocalOf { AppSettingsState() }
@@ -29,7 +35,11 @@ object AppSettings {
             themeMode = p.getInt("theme_mode", 0).coerceIn(0, 2),
             shuffle = p.getBoolean("shuffle", true),
             showDate = p.getBoolean("show_date", true),
-            keepScreenOn = p.getBoolean("keep_screen_on", false)
+            keepScreenOn = p.getBoolean("keep_screen_on", false),
+            palette = p.getInt("palette", 0).coerceIn(0, 3),
+            schoolName = p.getString("school_name", "").orEmpty(),
+            teacherName = p.getString("teacher_name", "").orEmpty(),
+            gradeName = p.getString("grade_name", "").orEmpty()
         )
     }
 
@@ -40,6 +50,10 @@ object AppSettings {
             .putBoolean("shuffle", s.shuffle)
             .putBoolean("show_date", s.showDate)
             .putBoolean("keep_screen_on", s.keepScreenOn)
+            .putInt("palette", s.palette)
+            .putString("school_name", s.schoolName)
+            .putString("teacher_name", s.teacherName)
+            .putString("grade_name", s.gradeName)
             .apply()
     }
 
@@ -47,7 +61,8 @@ object AppSettings {
     fun exportRaw(context: Context): String {
         val s = load(context)
         return org.json.JSONObject().put("font_level", s.fontLevel).put("theme_mode", s.themeMode)
-            .put("shuffle", s.shuffle).put("show_date", s.showDate).put("keep_screen_on", s.keepScreenOn).toString()
+            .put("shuffle", s.shuffle).put("show_date", s.showDate).put("keep_screen_on", s.keepScreenOn).put("palette", s.palette)
+            .put("school_name", s.schoolName).put("teacher_name", s.teacherName).put("grade_name", s.gradeName).toString()
     }
 
     /** بازیابی: تنظیمات پشتیبان جای تنظیمات فعلی می‌نشیند (با بازکردن دوبارهٔ برنامه اعمال می‌شود) */
@@ -59,7 +74,11 @@ object AppSettings {
             themeMode = o.optInt("theme_mode", cur.themeMode).coerceIn(0, 2),
             shuffle = o.optBoolean("shuffle", cur.shuffle),
             showDate = o.optBoolean("show_date", cur.showDate),
-            keepScreenOn = o.optBoolean("keep_screen_on", cur.keepScreenOn)
+            keepScreenOn = o.optBoolean("keep_screen_on", cur.keepScreenOn),
+            palette = o.optInt("palette", cur.palette).coerceIn(0, 3),
+            schoolName = o.optString("school_name", cur.schoolName),
+            teacherName = o.optString("teacher_name", cur.teacherName),
+            gradeName = o.optString("grade_name", cur.gradeName)
         ))
     }
 

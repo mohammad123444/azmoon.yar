@@ -145,7 +145,7 @@ fun SubjectGradesScreen(subjectId: String, onBack: () -> Unit) {
             }
 
             // ردیف دانش‌آموزان
-            data.students.forEach { st ->
+            PagedForEach(data.students, "graderows") { _, st ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                     BodyCell(st.name, NAME_W, left = true)
                     BodyCell(GradeFmt.score(GradeStore.average(subject, st.id)), AVG_W, bold = true, accent = true)

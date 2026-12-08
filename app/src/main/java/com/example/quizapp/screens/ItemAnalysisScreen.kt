@@ -197,7 +197,7 @@ fun ItemAnalysisScreen(
         }
         Spacer(Modifier.height(Ds.spaceSm))
         val rows = if (sortMode == 0) report.rows.sortedBy { it.percent } else report.rows
-        rows.forEachIndexed { rowIndex, r ->
+        PagedForEach(rows, "itemrows" + sortMode) { rowIndex, r ->
             StaggerIn(rowIndex) {
                 Column {
                     QuestionStatCard(r)
