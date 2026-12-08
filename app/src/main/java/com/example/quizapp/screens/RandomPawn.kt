@@ -6,7 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,7 +46,10 @@ fun RandomPawnButton(number: Int, onPick: () -> Unit, modifier: Modifier = Modif
     val pawn = com.example.quizapp.ui.theme.GreenPrimary
 
     Row(
-        modifier = modifier.bouncyClickable(androidx.compose.material3.MaterialTheme.shapes.small) {
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .border(1.dp, cs.outline, androidx.compose.material3.MaterialTheme.shapes.small)
+            .bouncyClickable(androidx.compose.material3.MaterialTheme.shapes.small) {
             if (!rolling) {
                 rolling = true
                 onPick()
@@ -72,17 +77,17 @@ fun RandomPawnButton(number: Int, onPick: () -> Unit, modifier: Modifier = Modif
                 }
             }
         },
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.size(44.dp).graphicsLayer {
+            modifier = Modifier.size(40.dp).graphicsLayer {
                 translationY = -14.dp.toPx() * hop.value
                 rotationY = spin.value
             },
             contentAlignment = Alignment.Center
         ) {
-            Canvas(modifier = Modifier.size(44.dp)) {
+            Canvas(modifier = Modifier.size(40.dp)) {
                 val w = size.width
                 val h = size.height
                 val shadow = Color.Black.copy(alpha = 0.14f)
@@ -108,6 +113,9 @@ fun RandomPawnButton(number: Int, onPick: () -> Unit, modifier: Modifier = Modif
                 modifier = Modifier.graphicsLayer { translationY = 6.dp.toPx() }
             )
         }
-        Text("انتخاب تصادفی", fontSize = Ds.fsCaption, color = cs.onSurfaceVariant)
+        Text(
+            "انتخاب تصادفی", fontSize = Ds.fsSmall, fontWeight = FontWeight.Medium,
+            color = cs.primary, maxLines = 1, softWrap = false
+        )
     }
 }

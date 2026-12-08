@@ -45,25 +45,30 @@ fun PrintInfoDialog(
     /** false = ارسال فایل آزمون (JSON)؛ نام دانش‌آموز ندارد ولی «پیام برای دانش‌آموز» دارد */
     forPdf: Boolean = true,
     confirmText: String = if (forPdf) "ساخت و ارسال PDF" else "ارسال فایل آزمون",
-    onConfirm: (ExamPrint.PrintInfo) -> Unit,
+    /** اگر صفحهٔ ارسال از قبل کلاس را انتخاب کرده، همان می‌آید و اینجا دوباره پرسیده نمی‌شود */
+    fixedClassId: String? = null,
+    /** مقدارهای فعلی (مثلاً از صفحهٔ ارسال) به‌جای مقدارهای ذخیره‌شدهٔ قبلی */
+    initial: ExamPrint.PrintInfo? = null,
+    onConfirm: (ExamPrint.PrintInfo) -> Unit = {},
+    /** اگر داده شود، بالای پنجره «نوع خروجی» (برگهٔ سوال / سوال + پاسخ‌نامه / فقط پاسخ‌نامه) دیده می‌شود و این به‌جای onConfirm صدا زده می‌شود */
+    onConfirmMode: ((ExamPrint.PrintInfo, ExamPrint.Mode) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val d = remember { ExamPrint.PrintInfoStore.defaults(context, exam) }
+    val d = remember { initial ?: ExamPrint.PrintInfoStore.defaults(context, exam) }
     var school by remember { mutableStateOf(d.school) }
     var grade by remember { mutableStateOf(d.grade) }
     var teacher by remember { mutableStateOf(d.teacher) }
     var date by remember { mutableStateOf(d.date) }
     var time by remember { mutableStateOf(d.time) }
-    var note by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf(initial?.note.orEmpty()) }
     var minutes by remember { mutableStateOf(if (d.minutes > 0) d.minutes.toString() else "") }
 
     // ۰ بدون نام (جای خالی)، ۱ همهٔ دانش‌آموزان کلاس (برای هر نفر یک برگ)، ۲ انتخاب چند نفر
-    var nameMode by remember { mutableStateOf(0) }
+    var nameMode by remember { mutableStateOf(StudentTarget.savedNameMode(context)) }
     val classes = remember { GradeStore.classes(context) }
-    var classId by remember { mutableStateOf(GradeStore.activeId(context)) }
-    val cls = classes.firstOrNull { it.id == classId } ?: classes.firstOrNull()
-    val students = cls?.data?.students.orEmpty()
+    var classId by remember { mutableStateOf(fixedClassId ?: StudentTarget.defaultClassId(context, classes)) }
+    val roster = remember(classId) { StudentTarget.students(classes, classId).map { it.first } }
     val picked = remember { mutableStateMapOf<String, Boolean>() }
 
     fun enDigits(s: String) = s.map {
@@ -75,19 +80,35 @@ fun PrintInfoDialog(
     }.joinToString("")
 
     val chosen = when (nameMode) {
-        1 -> students.map { it.name }
-        2 -> students.filter { picked[it.id] == true }.map { it.name }
+        1 -> roster
+        2 -> roster.filter { picked[it] == true }
         else -> emptyList()
     }
-    val canConfirm = !forPdf || nameMode == 0 || chosen.isNotEmpty()
+    var pmode by remember { mutableStateOf(ExamPrint.Mode.QUESTIONS) }
+    val keyOnly = onConfirmMode != null && pmode == ExamPrint.Mode.KEY_ONLY
+    val canConfirm = !forPdf || keyOnly || nameMode == 0 || chosen.isNotEmpty()
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (forPdf) "🖨 مشخصات برگهٔ سوال" else "📎 مشخصات ارسال آزمون") },
+        title = { Text(if (onConfirmMode != null) "🖨 خروجی چاپی" else if (forPdf) "🖨 مشخصات برگهٔ سوال" else "📎 مشخصات ارسال آزمون") },
         text = {
             Column(modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 Text((if (forPdf) "همهٔ این‌ها بالای برگه چاپ می‌شود" else "همهٔ این‌ها همراه فایل می‌رود و دانش‌آموز بالای آزمون می‌بیند") + " (آزمون: «${exam.title}»)", fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
+                if (onConfirmMode != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Ds.spaceSm),
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                    ) {
+                        ChoicePill("برگهٔ سوال", pmode == ExamPrint.Mode.QUESTIONS) { pmode = ExamPrint.Mode.QUESTIONS }
+                        ChoicePill("سوال + پاسخ‌نامه", pmode == ExamPrint.Mode.QUESTIONS_AND_KEY) { pmode = ExamPrint.Mode.QUESTIONS_AND_KEY }
+                        ChoicePill("فقط پاسخ‌نامه", pmode == ExamPrint.Mode.KEY_ONLY) { pmode = ExamPrint.Mode.KEY_ONLY }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                if (keyOnly) {
+                    Text("پاسخ‌نامه برای معلم است؛ سربرگ و نام دانش‌آموز لازم نیست.", fontSize = Ds.fsSmall)
+                } else {
                 OutlinedTextField(value = school, onValueChange = { school = it.take(60) }, label = { Text("نام مدرسه") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(value = grade, onValueChange = { grade = it.take(60) }, label = { Text("پایه / دوره (مثلاً پایه هشتم دورهٔ اول متوسطه)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -127,26 +148,36 @@ fun PrintInfoDialog(
                 }
                 if (nameMode != 0) {
                     Spacer(Modifier.height(8.dp))
-                    if (classes.size > 1) {
-                        ClassPicker(classes = classes, selectedId = cls?.id ?: "", onSelect = { classId = it; picked.clear() })
-                        Spacer(Modifier.height(6.dp))
+                    if (fixedClassId != null) {
+                        Text(
+                            "دانش‌آموزان: " + StudentTarget.label(classes, classId) + " (همان کلاسِ صفحهٔ ارسال)",
+                            fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        ClassScopeChooser(classes = classes, selectedId = classId, onSelect = { classId = it; picked.clear() })
                     }
-                    if (students.isEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    if (roster.isEmpty()) {
                         Text("در این کلاس دانش‌آموزی ثبت نشده است (منوی معلم ← دانش‌آموزان).", fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.error)
                     } else if (nameMode == 1) {
-                        Text("برای هر یک از ${faInt(students.size)} دانش‌آموز، یک برگه با نام خودش ساخته می‌شود (همه در یک PDF).", fontSize = Ds.fsCaption)
+                        Text("برای هر یک از ${faInt(roster.size)} دانش‌آموز، یک برگه با نام خودش ساخته می‌شود (همه در یک PDF).", fontSize = Ds.fsCaption)
                     } else {
-                        students.forEach { st ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { roster.forEach { picked[it] = true } }) { Text("همه") }
+                            TextButton(onClick = { picked.clear() }) { Text("هیچ‌کدام") }
+                            Text("${faInt(chosen.size)} نفر انتخاب شده", fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        roster.forEach { name ->
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth().clickable { picked[st.id] = !(picked[st.id] ?: false) }
+                                modifier = Modifier.fillMaxWidth().clickable { picked[name] = !(picked[name] ?: false) }
                             ) {
-                                Checkbox(checked = picked[st.id] == true, onCheckedChange = { picked[st.id] = it })
-                                Text(st.name, fontSize = Ds.fsSmall)
+                                Checkbox(checked = picked[name] == true, onCheckedChange = { picked[name] = it })
+                                Text(name, fontSize = Ds.fsSmall)
                             }
                         }
-                        Text("${faInt(chosen.size)} نفر انتخاب شده", fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                     }
+                }
                 }
                 }
             }
@@ -159,11 +190,15 @@ fun PrintInfoDialog(
                         school = school.trim(), grade = grade.trim(), teacher = teacher.trim(),
                         date = date.trim(), time = time.trim(),
                         minutes = minutes.toIntOrNull() ?: 0,
-                        students = if (forPdf) chosen else emptyList(),
+                        students = if (forPdf && !keyOnly) chosen else emptyList(),
                         note = note.trim()
                     )
                     ExamPrint.PrintInfoStore.save(context, info)
-                    onConfirm(info)
+                    if (forPdf) {
+                        StudentTarget.saveNameMode(context, nameMode)
+                        if (fixedClassId == null) StudentTarget.saveClassId(context, classId)
+                    }
+                    if (onConfirmMode != null) onConfirmMode(info, pmode) else onConfirm(info)
                 }
             ) { Text(confirmText, fontWeight = FontWeight.Bold) }
         },

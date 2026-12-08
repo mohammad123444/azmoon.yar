@@ -74,9 +74,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** شناسهٔ ویژهٔ «همهٔ کلاس‌ها» در انتخابِ فهرست نام دانش‌آموزان */
-private const val ROSTER_ALL_CLASSES = "*all-classes*"
-
 /**
  * ارسال آزمون به‌صورت فایل (برای هر اندازه):
  *  - آزمون نوشتاری: فایل JSON
@@ -138,13 +135,9 @@ fun ShareExamDialog(
     var detailQuestionIndex by remember { mutableStateOf<Int?>(null) }
     var allPoints by remember { mutableStateOf("") }
     var pointTexts by remember(picked, shuffle, seed) {
+        // خالی = «خودکار»: ۲۰ تقسیم بر تعداد سوال‌های ارسالی
         mutableStateOf(work.questions.map { if (it.points > 0.0) ResultLogic.scoreText(it.points) else "" })
     }
-    fun parsedPoints(): List<Double> =
-        work.questions.indices.map { i ->
-            val t = pointTexts.getOrNull(i).orEmpty()
-            if (t.isBlank()) 0.0 else (ResultLogic.parseScore(t) ?: 0.0)
-        }
 
     // چند سوال ارسال شود (فقط «بدون پاسخ»؛ خالی = همه)
     var countText by remember(picked) { mutableStateOf("") }
@@ -155,25 +148,14 @@ fun ShareExamDialog(
     // فهرست نام دانش‌آموزان کلاس: دانش‌آموز نامش را از فهرست انتخاب می‌کند (نه تایپ)، تا نام ناقص یا با فاصلهٔ اضافه ثبت نشود
     val allClasses = remember { GradeStore.classes(context) }
     var rosterOn by remember { mutableStateOf(true) }
-    // کلاس پیش‌فرض: کلاسِ فعالِ دفتر؛ اگر دانش‌آموزی ندارد، اولین کلاسی که دانش‌آموز دارد
-    var rosterClassId by remember {
-        val active = GradeStore.activeId(context)
-        val activeHas = allClasses.firstOrNull { it.id == active }?.data?.students?.any { it.name.isNotBlank() } == true
-        mutableStateOf(
-            if (activeHas) active
-            else allClasses.firstOrNull { c -> c.data.students.any { it.name.isNotBlank() } }?.id ?: active
-        )
-    }
+    // کلاس پیش‌فرض: آخرین کلاسی که انتخاب شد (مشترک با پنجرهٔ PDF)
+    var rosterClassId by remember { mutableStateOf(StudentTarget.defaultClassId(context, allClasses)) }
     // «همهٔ کلاس‌ها»: نام دانش‌آموزانِ همهٔ کلاس‌های دفتر نمرات در فهرست می‌آید (برای دانش‌آموزی که در کلاس دیگری ثبت شده)
     val rosterAll = rosterClassId == ROSTER_ALL_CLASSES
     val rosterClass = allClasses.firstOrNull { it.id == rosterClassId }
         ?: allClasses.firstOrNull { it.id == GradeStore.activeId(context) }
         ?: allClasses.first()
-    val rosterPairs = remember(rosterClassId) {
-        (if (rosterAll) allClasses.flatMap { it.data.students } else rosterClass.data.students)
-            .map { it.name.trim() to it.id }.filter { it.first.isNotEmpty() }
-            .distinctBy { it.first }.sortedWith { a, b -> PersianSort.compare(a.first, b.first) }
-    }
+    val rosterPairs = remember(rosterClassId) { StudentTarget.students(allClasses, rosterClassId) }
     val rosterNames = rosterPairs.map { it.first }
     val rosterIds = rosterPairs.map { it.second }
     val total = work.questions.size
@@ -198,6 +180,14 @@ fun ShareExamDialog(
     val manualNow = manualPick
     val selectedIdx: List<Int> =
         if (sealed && manualNow != null) manualNow.filter { it in work.questions.indices }.sorted() else autoIdx
+    // نمرهٔ خودکار هر سوال = ۲۰ ÷ تعداد سوال‌های ارسالی، رو به پایین تا مضرب ۰٫۰۵ (که جمع هرگز از ۲۰ بیشتر نشود)
+    val autoPoint: Double = if (selectedIdx.isEmpty()) 1.0
+        else (Math.floor(20.0 / selectedIdx.size * 20.0 + 1e-9) / 20.0).coerceAtLeast(0.05)
+    fun parsedPoints(): List<Double> =
+        work.questions.indices.map { i ->
+            val t = pointTexts.getOrNull(i).orEmpty()
+            if (t.isBlank()) autoPoint else (ResultLogic.parseScore(t) ?: autoPoint)
+        }
     val pointsSum = parsedPoints().let { pts -> selectedIdx.sumOf { pts[it] } }
     // جمع نمرهٔ سوال‌های یک آزمون نباید از ۲۰ بیشتر شود
     val overLimit = sealed && pointsSum > 20.0 + 1e-9
@@ -230,7 +220,13 @@ fun ShareExamDialog(
                                 }
                             }
     }
-    var fileInfoOpen by remember { mutableStateOf(false) }
+    // مشخصات ارسال (مدرسه، پایه، معلم، تاریخ، ساعت، مدت، پیام): یک بار همین‌جا، بدون پنجرهٔ جدا موقع ارسال
+    var sendInfo by remember { mutableStateOf(com.example.quizapp.ExamPrint.PrintInfoStore.defaults(context, exam)) }
+    var infoEditOpen by remember { mutableStateOf(false) }
+    // نام دانش‌آموز روی برگهٔ PDF: ۰ جای خالی، ۱ همهٔ کلاس، ۲ چند نفر
+    var pdfNameMode by remember { mutableStateOf(StudentTarget.savedNameMode(context)) }
+    var pdfPicked by remember { mutableStateOf(setOf<String>()) }
+    var pdfPickOpen by remember { mutableStateOf(false) }
     val doSendFileWith: (com.example.quizapp.ExamPrint.PrintInfo?) -> Unit = { fInfo ->
                         scope.launch {
                             busy = true
@@ -281,18 +277,19 @@ fun ShareExamDialog(
                             }
                         }
     }
-    val doSendFile: () -> Unit = { if (work.isFileExam) doSendFileWith(null) else fileInfoOpen = true }
-    var pdfInfoOpen by remember { mutableStateOf(false) }
+    val doSendFile: () -> Unit = { if (work.isFileExam) doSendFileWith(null) else doSendFileWith(sendInfo) }
     val doSendPdfWith: (com.example.quizapp.ExamPrint.PrintInfo) -> Unit = { pdfInfo ->
                             scope.launch {
                                 busy = true
                                 try {
+                                    // «بدون پاسخ»: برگهٔ سوال با نمره‌ها؛ «با پاسخ»: برگهٔ سوال همراه پاسخ‌نامه (نمره‌ها دست‌نخورده)
                                     val pts = parsedPoints()
-                                    val pdfExam = work.copy(questions = selectedIdx.map { i -> work.questions[i].copy(points = pts[i]) })
+                                    val pdfExam = if (sealed) work.copy(questions = selectedIdx.map { i -> work.questions[i].copy(points = pts[i]) }) else work
+                                    val pdfMode = if (sealed) com.example.quizapp.ExamPrint.Mode.QUESTIONS else com.example.quizapp.ExamPrint.Mode.QUESTIONS_AND_KEY
                                     val pdf = withContext(Dispatchers.IO) {
-                                        com.example.quizapp.ExamPrint.render(context, bookName, pdfExam, com.example.quizapp.ExamPrint.Mode.QUESTIONS, pdfInfo)
+                                        com.example.quizapp.ExamPrint.render(context, bookName, pdfExam, pdfMode, pdfInfo)
                                     }
-                                    shareFile(context, pdf, "application/pdf", "ارسال آزمون PDF", "برگهٔ آزمون «${pdfExam.title}» — بدون پاسخ‌نامه")
+                                    shareFile(context, pdf, "application/pdf", "ارسال آزمون PDF", "برگهٔ آزمون «${pdfExam.title}» — " + (if (sealed) "بدون پاسخ‌نامه" else "همراه پاسخ‌نامه"))
                                     busy = false
                                     onDismiss()
                                 } catch (e: Exception) {
@@ -301,21 +298,40 @@ fun ShareExamDialog(
                                 }
                             }
     }
-    val doSendPdf: () -> Unit = { pdfInfoOpen = true }
+    val pdfNames: List<String> = if (!sealed) emptyList() else when (pdfNameMode) {
+        1 -> rosterNames
+        2 -> rosterNames.filter { it in pdfPicked }
+        else -> emptyList()
+    }
+    val pdfNamesOk = !sealed || pdfNameMode == 0 || pdfNames.isNotEmpty()
+    val doSendPdf: () -> Unit = { doSendPdfWith(sendInfo.copy(students = pdfNames)) }
 
-    if (fileInfoOpen) {
+    if (infoEditOpen) {
         PrintInfoDialog(
             exam = work,
             forPdf = false,
-            onConfirm = { info -> fileInfoOpen = false; doSendFileWith(info) },
-            onDismiss = { fileInfoOpen = false }
+            initial = sendInfo,
+            confirmText = "ذخیره مشخصات",
+            onConfirm = { info -> infoEditOpen = false; sendInfo = info },
+            onDismiss = { infoEditOpen = false }
         )
     }
-    if (pdfInfoOpen) {
-        PrintInfoDialog(
-            exam = work,
-            onConfirm = { info -> pdfInfoOpen = false; doSendPdfWith(info) },
-            onDismiss = { pdfInfoOpen = false }
+    if (pdfPickOpen) {
+        AlertDialog(
+            onDismissRequest = { pdfPickOpen = false },
+            title = { Text("انتخاب دانش‌آموزان") },
+            text = {
+                Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { pdfPicked = rosterNames.toSet() }) { Text("همه") }
+                        TextButton(onClick = { pdfPicked = emptySet() }) { Text("هیچ‌کدام") }
+                    }
+                    rosterNames.forEach { n ->
+                        CheckRow(checked = n in pdfPicked, title = n, onChange = { on -> pdfPicked = if (on) pdfPicked + n else pdfPicked - n })
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { pdfPickOpen = false }) { Text("تأیید (${GradeFmt.fa(rosterNames.count { it in pdfPicked }.toString())} نفر)") } }
         )
     }
 
@@ -419,6 +435,24 @@ fun ShareExamDialog(
                         }
                     }
 
+                    // ---- مشخصات ارسال ----
+                    if (!work.isFileExam) {
+                        val parts = listOf(
+                            sendInfo.school, sendInfo.grade,
+                            if (sendInfo.teacher.isNotBlank()) "معلم: " + sendInfo.teacher else "",
+                            sendInfo.date,
+                            if (sendInfo.time.isNotBlank()) "ساعت " + sendInfo.time else "",
+                            if (sendInfo.minutes > 0) GradeFmt.fa(sendInfo.minutes.toString()) + " دقیقه" else ""
+                        ).filter { it.isNotBlank() }
+                        SendSection("📝", "مشخصات ارسال", "یک بار بنویسید؛ هم فایل آزمون و هم PDF از همین می‌گیرند") {
+                            Text(
+                                if (parts.isEmpty()) "هنوز چیزی نوشته نشده" else parts.joinToString(" · "),
+                                fontSize = Ds.fsSmall, color = cs.onSurfaceVariant, lineHeight = 20.sp
+                            )
+                            TextButton(onClick = { infoEditOpen = true }) { Text("✏️ ویرایش مشخصات") }
+                        }
+                    }
+
                     // ---- با پاسخ / بدون پاسخ ----
                     if (canSeal) {
                         SendSection("🎓", "نوع ارسال", "آزمون با پاسخ ارسال شود یا بدون پاسخ؟") {
@@ -471,17 +505,19 @@ fun ShareExamDialog(
                             }
                             if (total > 1) {
                                 Spacer(Modifier.height(6.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                     androidx.compose.material3.OutlinedButton(
                                         onClick = {
                                             if (manualPick == null) manualPick = autoIdx.toSet()
                                             manualOpen = !manualOpen
                                         },
-                                        shape = RoundedCornerShape(Ds.radiusSm)
-                                    ) { Text(if (manualOpen) "▲ بستن فهرست" else "✋ انتخاب دستی سوال‌ها") }
+                                        shape = RoundedCornerShape(Ds.radiusSm),
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    ) { Text(if (manualOpen) "▲ بستن" else "✋ انتخاب دستی", maxLines = 1, softWrap = false) }
                                     RandomPawnButton(
                                         number = selectedIdx.size,
-                                        onPick = { manualPick = null; manualOpen = false; pickSeed = System.nanoTime() }
+                                        onPick = { manualPick = null; manualOpen = false; pickSeed = System.nanoTime() },
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
                                 if (manualOpen && manualNow != null) {
@@ -510,7 +546,7 @@ fun ShareExamDialog(
                         val err = Tones.error()
                         SendSection(
                             "📊", "نمرهٔ هر سوال",
-                            "اختیاری؛ اگر ننویسید هر سوال یک نمره حساب می‌شود. جمع نمره‌ها حداکثر ۲۰ است."
+                            "خودکار: هر سوال ${GradeFmt.fa(ResultLogic.scoreText(autoPoint))} نمره (۲۰ ÷ ${GradeFmt.fa(selectedIdx.size.toString())} سوال). اگر خواستید تغییر دهید؛ جمع نمره‌ها حداکثر ۲۰ است."
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Pill(
@@ -533,7 +569,7 @@ fun ShareExamDialog(
                                     OutlinedTextField(
                                         value = allPoints,
                                         onValueChange = { allPoints = it.take(6) },
-                                        label = { Text("نمرهٔ پیش‌فرض همهٔ سوال‌ها") },
+                                        label = { Text("نمرهٔ یکسان برای همهٔ سوال‌ها") },
                                         singleLine = true,
                                         shape = RoundedCornerShape(Ds.radiusMd),
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -578,6 +614,7 @@ fun ShareExamDialog(
                                                     pointTexts = l
                                                 },
                                                 label = { Text("نمره") },
+                                                placeholder = { Text(GradeFmt.fa(ResultLogic.scoreText(autoPoint))) },
                                                 singleLine = true,
                                                 shape = RoundedCornerShape(Ds.radiusSm),
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -590,33 +627,11 @@ fun ShareExamDialog(
                         }
 
                         // ---- کلاس و فهرست نام ----
-                        SendSection("👥", "کلاس و فهرست نام", "دانش‌آموز نامش را از فهرست انتخاب می‌کند؛ نه تایپ") {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                if (allClasses.size > 1) {
-                                    ClassPicker(
-                                        classes = allClasses, selectedId = rosterClassId,
-                                        onSelect = { rosterClassId = it },
-                                        noneLabel = if (rosterAll) "همهٔ کلاس‌ها" else null
-                                    )
-                                } else allClasses.forEach { c ->
-                                    val cnt = c.data.students.map { it.name.trim() }.filter { it.isNotEmpty() }.distinct().size
-                                    ChoiceRow(
-                                        selected = c.id == rosterClassId,
-                                        title = SentLogic.classLabel(c),
-                                        desc = GradeFmt.fa(cnt.toString()) + " نفر",
-                                        onClick = { rosterClassId = c.id }
-                                    )
-                                }
-                                if (allClasses.size > 1) {
-                                    val allCnt = allClasses.flatMap { c -> c.data.students.map { it.name.trim() } }.filter { it.isNotEmpty() }.distinct().size
-                                    ChoiceRow(
-                                        selected = rosterAll,
-                                        title = "همهٔ کلاس‌ها",
-                                        desc = GradeFmt.fa(allCnt.toString()) + " نفر",
-                                        onClick = { rosterClassId = ROSTER_ALL_CLASSES }
-                                    )
-                                }
-                            }
+                        SendSection("👥", "کلاس و فهرست نام", "یک بار انتخاب کنید؛ برای فایل آزمون و برگهٔ PDF هر دو همین است") {
+                            ClassScopeChooser(
+                                classes = allClasses, selectedId = rosterClassId,
+                                onSelect = { rosterClassId = it; StudentTarget.saveClassId(context, it) }
+                            )
                             Spacer(Modifier.height(10.dp))
                             if (rosterNames.isNotEmpty()) {
                                 CheckRow(
@@ -632,6 +647,23 @@ fun ShareExamDialog(
                                     fontSize = Ds.fsCaption, lineHeight = 18.sp, color = warn.content,
                                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Ds.radiusSm)).background(warn.container).padding(Ds.spaceMd)
                                 )
+                            }
+                            if (rosterNames.isNotEmpty() && !work.isFileExam) {
+                                Spacer(Modifier.height(10.dp))
+                                Text("نام دانش‌آموز روی برگهٔ PDF", fontWeight = FontWeight.Bold, fontSize = Ds.fsSmall)
+                                Spacer(Modifier.height(6.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(Ds.spaceSm)) {
+                                    ChoicePill("جای خالی", pdfNameMode == 0) { pdfNameMode = 0; StudentTarget.saveNameMode(context, 0) }
+                                    ChoicePill("همهٔ فهرست", pdfNameMode == 1) { pdfNameMode = 1; StudentTarget.saveNameMode(context, 1) }
+                                    ChoicePill("چند نفر", pdfNameMode == 2) { pdfNameMode = 2; StudentTarget.saveNameMode(context, 2) }
+                                }
+                                if (pdfNameMode == 2) {
+                                    TextButton(onClick = { pdfPickOpen = true }) {
+                                        Text("👥 انتخاب نفرات (" + GradeFmt.fa(pdfNames.size.toString()) + " نفر)")
+                                    }
+                                } else if (pdfNameMode == 1) {
+                                    Text("برای هر نفر یک برگ با نام خودش (همه در یک PDF)", fontSize = Ds.fsCaption, color = cs.onSurfaceVariant)
+                                }
                             }
                         }
                     }
@@ -649,13 +681,6 @@ fun ShareExamDialog(
                                 shape = RoundedCornerShape(Ds.radiusMd), modifier = Modifier.fillMaxWidth()
                             ) { Text("📄 ارسال فقط PDF / عکس پاسخ‌ها") }
                         }
-                    }
-                    if (sealed && !work.isFileExam) {
-                        androidx.compose.material3.OutlinedButton(
-                            enabled = !busy && !overLimit && selectedIdx.isNotEmpty(),
-                            onClick = doSendPdf,
-                            shape = RoundedCornerShape(Ds.radiusMd), modifier = Modifier.fillMaxWidth()
-                        ) { Text("📄 ارسال به‌صورت PDF استاندارد A4") }
                     }
                     Spacer(Modifier.height(4.dp))
                 }
@@ -685,6 +710,34 @@ fun ShareExamDialog(
                                 shape = RoundedCornerShape(Ds.radiusMd),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             ) { AliveIcon("📎", size = 20) }
+                            Spacer(Modifier.height(8.dp))
+                            Button(
+                                enabled = canSend && pdfNamesOk,
+                                onClick = doSendPdf,
+                                shape = RoundedCornerShape(Ds.radiusMd),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                            ) { Text("📄 ارسال PDF (با پاسخ‌نامه)", fontWeight = FontWeight.Bold) }
+                        } else if (!work.isFileExam && work.questions.isNotEmpty()) {
+                            // فایل آزمون و PDF دو دکمهٔ هم‌وزن و پرنقش‌اند؛ زیر هر دو «ارسال به پیام‌رسان‌ها»
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                Button(
+                                    enabled = canSend,
+                                    onClick = doSendFile,
+                                    shape = RoundedCornerShape(Ds.radiusMd),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                    modifier = Modifier.weight(1f).heightIn(min = 76.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer)
+                                ) { SendBtnContent("📤", "ارسال فایل آزمون") }
+                                Button(
+                                    enabled = canSend && selectedIdx.isNotEmpty() && pdfNamesOk,
+                                    onClick = doSendPdf,
+                                    shape = RoundedCornerShape(Ds.radiusMd),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                    modifier = Modifier.weight(1f).heightIn(min = 76.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                                ) { SendBtnContent("📄", "ارسال PDF") }
+                            }
                         } else {
                             Button(
                                 enabled = canSend,
@@ -737,4 +790,14 @@ fun ShareExamDialog(
 @Composable
 private fun SendSection(icon: String, title: String, subtitle: String = "", content: @Composable () -> Unit) {
     SectionCard(title = title, subtitle = subtitle, icon = icon) { content() }
+}
+
+/** محتوای دکمهٔ ارسال: آیکون، عنوان و زیرش «ارسال به پیام‌رسان‌ها» */
+@Composable
+private fun SendBtnContent(icon: String, title: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        AliveIcon(icon, size = 24)
+        Text(title, fontSize = Ds.fsBody, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Text("ارسال به پیام‌رسان‌ها", fontSize = Ds.fsCaption, maxLines = 1, softWrap = false)
+    }
 }

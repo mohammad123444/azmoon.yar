@@ -269,7 +269,7 @@ private fun BottomTabs(screen: Screen, onGo: (Screen) -> Unit) {
             Triple("👩‍🏫", "معلم", Screen.TeacherHub as Screen),
             Triple("🎓", "آزمون‌ها", Screen.Home as Screen),
             Triple("✨", "آزمون‌ساز", Screen.Import() as Screen),
-            Triple("🗂️", "مدیریت", Screen.Library as Screen)
+            Triple("🗂️", "مدیریت", Screen.Teacher as Screen)
         )
         tabs.forEach { (icon, label, target) ->
             val selected = when (target) {
