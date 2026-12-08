@@ -105,7 +105,7 @@ fun StudentChapterScreen(book: Book, chapter: String, onSelect: (Exam) -> Unit, 
 
             groupExams(exams).forEach { (groupTitle, group) ->
                 SectionLabel(groupTitle, group.size)
-                group.forEach { exam ->
+                PagedForEach(group, "ex" + groupTitle) { _, exam ->
                     ItemCard(
                         icon = examKindIcon(exam),
                         title = exam.title,

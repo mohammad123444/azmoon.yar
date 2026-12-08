@@ -57,8 +57,14 @@ object ResultStore {
         return o
     }
 
+    private val loadCache = RawCache<List<StoredResult>>()
+
     fun loadAll(context: Context): List<StoredResult> {
         val raw = DocDb.read(context, COLL) ?: return emptyList()
+        return loadCache.get(raw) { parseAll(it!!) }
+    }
+
+    private fun parseAll(raw: String): List<StoredResult> {
         return try {
             val arr = JSONArray(raw)
             val list = ArrayList<StoredResult>()

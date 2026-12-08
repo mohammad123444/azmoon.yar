@@ -60,6 +60,7 @@ import com.example.quizapp.Insights
 import com.example.quizapp.GMark
 import com.example.quizapp.ReportCardPrint
 import com.example.quizapp.ResultStore
+import com.example.quizapp.StudentNames
 
 
 // ======================================================================================
@@ -94,18 +95,23 @@ fun StudentsScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit = {}) {
         quickUndo.offer("${if (positive) "مثبت" else "منفی"} برای «${st.name}» (${sj}) ثبت شد") { h.update(before) }
     }
 
+    // جای اسکرولِ فهرست: بعد از بستن پرونده، فهرست همان‌جا که بود می‌ماند (نه بالای صفحه)
+    val listScroll = androidx.compose.foundation.rememberScrollState()
+
     // پروندهٔ دانش‌آموز (نمره‌ها، مثبت و منفی، کارنامه) همان صفحه‌ای است که در «دفتر نمرات ← 🔎 دانش‌آموز» باز می‌شود
     val openSt = data.students.firstOrNull { it.id == openStudentId }
     if (openSt != null) {
         androidx.activity.compose.BackHandler { openStudentId = "" }
-        Column(modifier = Modifier.fillMaxSize().padding(Ds.spaceLg)) {
+        Column(
+            modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)
+        ) {
             StudentFile(h = h, student = openSt, onClose = { openStudentId = "" }, onOpenSubject = onOpenSubject)
         }
         return
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)
+        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(listScroll).padding(Ds.spaceLg)
     ) {
         ManageHeader(
             icon = "🧑‍🎓",
@@ -116,20 +122,13 @@ fun StudentsScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit = {}) {
         Spacer(Modifier.height(12.dp))
 
         if (classes.size > 1) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Ds.spaceSm),
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-            ) {
-                classes.forEach { c ->
-                    ChoicePill(Insights.classLabel(c) + if (c.year.isNotBlank()) " (${GradeFmt.fa(c.year)})" else "", c.id == cls.id) {
-                        if (c.id != classKey) {
-                            GradeStore.setActive(context, c.id)
-                            classKey = c.id
-                            query = ""
-                        }
-                    }
+            ClassPicker(classes = classes, selectedId = cls.id, onSelect = { id ->
+                if (id != classKey) {
+                    GradeStore.setActive(context, id)
+                    classKey = id
+                    query = ""
                 }
-            }
+            })
             Spacer(Modifier.height(Ds.spaceMd))
         }
 
@@ -150,7 +149,9 @@ fun StudentsScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit = {}) {
                         if (data.students.any { GradeStore.nameKey(it.name) == GradeStore.nameKey(name) }) {
                             Toast.makeText(context, "این نام قبلاً هست", Toast.LENGTH_SHORT).show()
                         } else {
-                            h.update(data.copy(students = data.students + GStudent(GradeStore.newId(), name)))
+                            val before = data
+                            h.update(data.copy(students = data.students + GStudent(GradeStore.newId(), StudentNames.cleanLine(name))))
+                            quickUndo.offer("«${StudentNames.cleanLine(name)}» اضافه شد") { h.update(before) }
                             newName = ""
                         }
                     }
@@ -227,27 +228,55 @@ fun StudentsScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit = {}) {
             onDismissRequest = { bulkOpen = false },
             title = { Text("افزودن چند دانش‌آموز") },
             text = {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text("هر نام در یک خط") },
-                    minLines = 6,
-                    maxLines = 12,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                val parsed = remember(text, data.students) { StudentNames.parse(text, data.students) }
+                Column {
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        label = { Text("هر نام در یک خط (از اکسل یا واتساپ هم می‌شود چسباند)") },
+                        minLines = 5,
+                        maxLines = 8,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (parsed.rows.isNotEmpty()) {
+                        Spacer(Modifier.height(Ds.spaceSm))
+                        Text(
+                            "${faInt(parsed.fresh.size)} نام تازه" +
+                                if (parsed.duplicates > 0) " · ${faInt(parsed.duplicates)} تکراری (اضافه نمی‌شود)" else "",
+                            fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Column(modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(rememberScrollState())) {
+                            parsed.rows.forEachIndexed { i, r ->
+                                Text(
+                                    (if (r.duplicate) "⚠ " else "✓ ") + faInt(i + 1) + ". " + r.name,
+                                    fontSize = Ds.fsCaption,
+                                    color = if (r.duplicate) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(vertical = 1.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val names = text.lines().map { it.trim().take(60) }.filter { it.isNotEmpty() }.distinct()
-                        .filter { n -> data.students.none { GradeStore.nameKey(it.name) == GradeStore.nameKey(n) } }
+                val parsedNow = StudentNames.parse(text, data.students)
+                TextButton(enabled = parsedNow.fresh.isNotEmpty(), onClick = {
+                    val names = parsedNow.fresh
                     if (names.isNotEmpty()) {
+                        val before = data
                         h.update(data.copy(students = data.students + names.map { GStudent(GradeStore.newId(), it) }))
-                        Toast.makeText(context, "${faInt(names.size)} دانش‌آموز اضافه شد", Toast.LENGTH_SHORT).show()
+                        quickUndo.offer("${faInt(names.size)} دانش‌آموز اضافه شد") { h.update(before) }
                     }
                     bulkOpen = false
-                }) { AliveIcon("➕", size = 20) }
+                }) {
+                    Text(
+                        if (parsedNow.fresh.isEmpty()) "ثبت" else "ثبت ${faInt(parsedNow.fresh.size)} نفر",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             },
-            dismissButton = { TextButton(onClick = { bulkOpen = false }) { AliveIcon("✕", size = 18) } }
+            dismissButton = { TextButton(onClick = { bulkOpen = false }) { Text("لغو") } }
         )
     }
 
@@ -274,9 +303,9 @@ fun StudentsScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit = {}) {
                         ResultStore.renameStudentInRefs(context, cls.id, rs.id, n)
                         renameStudent = null
                     }
-                ) { AliveIcon("💾", size = 22) }
+                ) { Text("ثبت", fontWeight = FontWeight.Bold) }
             },
-            dismissButton = { TextButton(onClick = { renameStudent = null }) { AliveIcon("✕", size = 18) } }
+            dismissButton = { TextButton(onClick = { renameStudent = null }) { Text("لغو") } }
         )
     }
 

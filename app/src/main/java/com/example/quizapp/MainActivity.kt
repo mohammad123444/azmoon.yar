@@ -129,6 +129,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // نسخهٔ دیباگ: هر خواندن یا نوشتن دیسک روی نخ اصلی در Logcat (برچسب StrictMode) ثبت می‌شود
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            android.os.StrictMode.setThreadPolicy(
+                android.os.StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().penaltyLog().build()
+            )
+        }
         CrashReport.install(this)
         val lastCrash = CrashReport.pending(this)
         if (lastCrash != null) {
@@ -137,6 +143,16 @@ class MainActivity : ComponentActivity() {
             return
         }
         incomingLink.value = linkFrom(intent)
+        // دیتابیس را همین حالا در پس‌زمینه می‌خوانیم تا اولین صفحه‌ها روی نخ اصلی منتظر دیسک و پارس نمانند
+        val warmCtx = applicationContext
+        Thread {
+            try {
+                ExamStore.warmUp(warmCtx)
+                GradeStore.classes(warmCtx)
+                ResultStore.loadAll(warmCtx)
+                SentStore.loadAll(warmCtx)
+            } catch (e: Exception) { /* بی‌اثر؛ هنگام نیاز خوانده می‌شود */ }
+        }.start()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
             var settings by remember { mutableStateOf(AppSettings.load(this@MainActivity)) }
@@ -216,7 +232,7 @@ private fun AppHeader(title: String, showBack: Boolean, onBack: () -> Unit, onHo
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .clickable { onHome() },
             contentAlignment = Alignment.Center
-        ) { Text("🏠", fontSize = Ds.fsLarge) }
+        ) { AliveIcon("🏠", size = 18, color = MaterialTheme.colorScheme.onSurfaceVariant, animated = false) }
         Spacer(Modifier.width(8.dp))
         Box(
             modifier = Modifier
@@ -225,7 +241,7 @@ private fun AppHeader(title: String, showBack: Boolean, onBack: () -> Unit, onHo
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .clickable { onSettings() },
             contentAlignment = Alignment.Center
-        ) { Text("⚙️", fontSize = Ds.fsLarge) }
+        ) { AliveIcon("⚙️", size = 18, color = MaterialTheme.colorScheme.onSurfaceVariant, animated = false) }
     }
     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
 }

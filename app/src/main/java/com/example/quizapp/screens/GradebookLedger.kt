@@ -77,8 +77,12 @@ internal fun GradebookLedger(classTitle: String, onBack: () -> Unit, onOpenSubje
     var renameText by remember { mutableStateOf("") }
     var deleteSubject by remember { mutableStateOf<GSubject?>(null) }
 
+    val ledgerScroll = rememberScrollState()
+    androidx.compose.runtime.LaunchedEffect(openStudentId) {
+        if (openStudentId != null) ledgerScroll.scrollTo(0)
+    }
     Column(
-        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)
+        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(ledgerScroll).padding(Ds.spaceLg)
     ) {
         ManageHeader(
             icon = "🎓",

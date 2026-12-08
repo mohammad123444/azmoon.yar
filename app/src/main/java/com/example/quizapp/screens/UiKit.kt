@@ -251,8 +251,12 @@ fun ItemCard(
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = if (corner) Modifier.padding(start = CornerTabTitleInset) else Modifier
                     )
-                    if (showSubtitle && !subtitle.isNullOrBlank() && (!collapsible || expanded)) {
-                        Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = Ds.fsSmall, maxLines = 2)
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showSubtitle && !subtitle.isNullOrBlank() && (!collapsible || expanded),
+                        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(240, easing = EmphasizedEasing)),
+                        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) + androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(200, easing = EmphasizedEasing))
+                    ) {
+                        Text(subtitle.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = Ds.fsSmall, maxLines = 2)
                     }
                     if (chips.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
@@ -264,7 +268,13 @@ fun ItemCard(
                     IconAction(if (expanded) "⌃" else "⌄", if (expanded) "بستن" else "باز کردن", { expanded = !expanded }, size = 36.dp, iconSize = 20)
                 } else if (onClick != null) Text("‹", fontSize = Ds.fsHero, color = MaterialTheme.colorScheme.outline)
             }
-            if (footer != null && (!collapsible || expanded)) footer()
+            if (footer != null) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !collapsible || expanded,
+                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(240, easing = EmphasizedEasing)),
+                    exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) + androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(200, easing = EmphasizedEasing))
+                ) { Column { footer() } }
+            }
         }
         }
     }
@@ -274,9 +284,9 @@ fun ItemCard(
 @Composable
 fun ActionCard(icon: String, title: String, desc: String = "", onClick: () -> Unit, primary: Boolean = false, modifier: Modifier = Modifier) {
     val shape = MaterialTheme.shapes.medium
-    val bg = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
-    val fg = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    val sub = if (primary) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val bg = if (primary) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface
+    val fg = if (primary) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurface
+    val sub = if (primary) MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
     Card(
         modifier = modifier.fillMaxWidth().bouncyClickable(shape = shape, onClick = onClick),
         shape = shape,

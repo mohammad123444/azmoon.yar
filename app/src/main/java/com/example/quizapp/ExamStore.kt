@@ -200,6 +200,9 @@ object ExamStore {
         return books
     }
 
+    /** پیش‌خوانی دیتابیس در پس‌زمینه (فقط حافظهٔ میانی را گرم می‌کند؛ چیزی پارس یا نوشته نمی‌شود) */
+    fun warmUp(context: Context) { DocDb.read(context, COLL) }
+
     fun load(context: Context): List<Book> {
         val raw = DocDb.read(context, COLL) ?: return emptyList()
         return try {

@@ -22,7 +22,7 @@ android {
         targetSdk = 34
         // در GitHub Actions با هر بیلد خودکار بالا می‌رود تا نسخهٔ جدید روی قبلی نصب شود
         versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1) + 1000
-        versionName = "105" // باید با README و آخرین CHANGES-vN.md یکی باشد (tools/check-version.sh)
+        versionName = "120" // باید با README و آخرین CHANGES-vN.md یکی باشد (tools/check-version.sh)
     }
 
     // امضای ثابت: بدون آن، هر بیلد با کلید متفاوت امضا می‌شود و به‌روزرسانی ممکن نیست
@@ -37,7 +37,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: کوچک‌کردن کد و منابع. قاعده‌ها در proguard-rules.pro
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // با همان کلید ثابتِ دیباگ امضا می‌شود تا نسخهٔ release روی نسخهٔ قبلی نصب شود
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -123,3 +128,42 @@ val downloadKatex by tasks.registering {
 }
 
 tasks.named("preBuild").configure { dependsOn(downloadKatex) }
+
+// ---------------------------------------------------------------------------
+// فونت وزیرمتن (OFL). هنگام بیلد یک‌بار دانلود و در assets/fonts گذاشته می‌شود.
+// اگر دانلود نشد بیلد خراب نمی‌شود و برنامه با فونت سیستم می‌ماند؛ می‌توانید فایل‌ها را دستی
+// در app/src/main/assets/fonts بگذارید: Vazirmatn-Regular.ttf, -Medium.ttf, -SemiBold.ttf, -Bold.ttf
+// ---------------------------------------------------------------------------
+val vazirVersion = "33.0.3"
+val vazirFiles = listOf("Regular", "Medium", "SemiBold", "Bold")
+
+val downloadFonts by tasks.registering {
+    val outDir = file("src/main/assets/fonts")
+    doLast {
+        val bases = listOf(
+            "https://cdn.jsdelivr.net/npm/vazirmatn@$vazirVersion/fonts/ttf",
+            "https://unpkg.com/vazirmatn@$vazirVersion/fonts/ttf"
+        )
+        vazirFiles.forEach { w ->
+            val dest = File(outDir, "Vazirmatn-$w.ttf")
+            if (dest.exists() && dest.length() > 50_000L) return@forEach
+            dest.parentFile.mkdirs()
+            var ok = false
+            for (base in bases) {
+                try {
+                    URL("$base/Vazirmatn-$w.ttf").openStream().use { input: InputStream ->
+                        dest.outputStream().use { out -> input.copyTo(out) }
+                    }
+                    ok = dest.length() > 50_000L
+                    if (ok) break
+                    dest.delete()
+                } catch (e: Exception) {
+                    dest.delete()
+                }
+            }
+            if (!ok) logger.warn("هشدار: فونت Vazirmatn-$w دانلود نشد؛ فونت سیستم استفاده می‌شود")
+        }
+    }
+}
+
+tasks.named("preBuild").configure { dependsOn(downloadFonts) }

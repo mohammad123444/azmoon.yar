@@ -199,7 +199,7 @@ fun EmptyHint(icon: String, text: String, actionLabel: String? = null, onAction:
             Box(contentAlignment = Alignment.Center) {
                 Box(Modifier.size(124.dp).clip(CircleShape).background(cs.primaryContainer.copy(alpha = 0.4f)))
                 Box(Modifier.size(90.dp).clip(CircleShape).background(cs.primaryContainer))
-                Text(icon, fontSize = 44.sp, modifier = Modifier.graphicsLayer { translationY = bob })
+                AliveIcon(icon, size = 40, color = cs.primary, animated = false, modifier = Modifier.graphicsLayer { translationY = bob })
             }
         }
         Spacer(Modifier.height(16.dp))

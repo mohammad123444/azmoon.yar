@@ -82,12 +82,12 @@ fun TeacherChapterScreen(
         NotesCard(bookName = bookName, chapter = chapter, editable = true)
 
         if (exams.isEmpty()) {
-            EmptyHint("📝", "هنوز آزمونی در این فصل نیست.\nآزمون را از تب «آزمون‌ساز» بسازید یا وارد کنید.")
+            EmptyHint("📝", "هنوز آزمونی در این فصل نیست.", actionLabel = "ساخت آزمون", onAction = onCreateHere)
         }
 
         groupExams(exams).forEach { (groupTitle, group) ->
             SectionLabel(groupTitle, group.size)
-            group.forEach { exam ->
+            PagedForEach(group, "ex" + groupTitle) { _, exam ->
                 val pos = exams.indexOf(exam)
                 val edit = {
                     if (exam.isFileExam) onEditFile(exam.key)

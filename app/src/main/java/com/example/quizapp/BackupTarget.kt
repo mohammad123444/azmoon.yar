@@ -15,6 +15,12 @@ object BackupTarget {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("uri", null)?.let { Uri.parse(it) }
 
     private const val DAY_MS = 24L * 3600 * 1000
+    /** پشتیبان دستی و خودکار هم‌زمان روی یک فایل موقت ننویسند */
+    private val writeLock = Any()
+    /** اگر محل پشتیبان انتخاب شده باشد، بعد از این‌همه روز بی‌پشتیبانی خودکار پشتیبان گرفته می‌شود */
+    private const val AUTO_DAYS = 1L
+    /** بعد از شکست، تا این مدت دوباره تلاش نمی‌شود (باتری و حافظه) */
+    private const val AUTO_RETRY_MS = 6L * 3600 * 1000
     /** بعد از این‌همه روز بی‌پشتیبانی، یادآوری و رنگ هشدار نشان داده می‌شود */
     const val STALE_DAYS = 14
 
@@ -51,6 +57,24 @@ object BackupTarget {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("uri").apply()
     }
 
+    /**
+     * پشتیبان‌گیری خودکار و بی‌صدا روی همان فایلی که کاربر یک‌بار انتخاب کرده؛ از پس‌زمینه صدا زده شود.
+     * اگر محل انتخاب نشده یا هنوز یک روز نگذشته باشد کاری نمی‌کند. اگر برنامه خالی باشد (مثلاً دادهٔ پاک‌شده)
+     * هم نمی‌نویسد، تا پشتیبان سالمِ قبلی با فایل خالی جایگزین نشود. شکست، محل پشتیبان را پاک نمی‌کند.
+     */
+    fun autoIfDue(context: Context, books: List<Book>, hasGradebookData: Boolean): Boolean {
+        val uri = get(context) ?: return false
+        if (books.isEmpty() && !hasGradebookData) return false
+        val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - sp.getLong("time", 0L) < AUTO_DAYS * DAY_MS) return false
+        if (now - sp.getLong("autoTry", 0L) < AUTO_RETRY_MS) return false
+        sp.edit().putLong("autoTry", now).apply()
+        val ok = write(context, uri, books)
+        if (ok) markDone(context)
+        return ok
+    }
+
     /** بیش از ۱۴ روز از آخرین پشتیبان (یا از آخرین «بعداً») گذشته است؟ */
     fun reminderDue(context: Context): Boolean {
         val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -73,9 +97,9 @@ object BackupTarget {
      * ابتدا پشتیبان کامل در حافظهٔ موقت ساخته می‌شود و فقط اگر سالم بود روی فایل قبلی نوشته می‌شود؛
      * پس خطا هنگام ساخت، پشتیبان قبلی را خراب نمی‌کند.
      */
-    fun write(context: Context, uri: Uri, books: List<Book>): Boolean {
+    fun write(context: Context, uri: Uri, books: List<Book>): Boolean = synchronized(writeLock) {
         val tmp = java.io.File(context.cacheDir, "backup-tmp.zip")
-        return try {
+        try {
             tmp.outputStream().use { out -> ExamPackage.writeBackup(context, books, out) }
             if (tmp.length() <= 0L) {
                 false

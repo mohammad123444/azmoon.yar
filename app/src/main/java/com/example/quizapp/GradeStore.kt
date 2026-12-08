@@ -159,15 +159,20 @@ object GradeStore {
         )
     }
 
+    private val classesCache = RawCache<List<GClass>>()
+
     /** همهٔ کلاس‌ها؛ دفتر قدیمیِ بدون کلاس، یک کلاس بدون دسته‌بندی می‌شود */
     fun classes(context: Context): List<GClass> {
         val p = prefs(context)
         val raw = DocDb.read(context, CLASSES_COLL)
         if (raw != null) {
             try {
-                val arr = JSONArray(raw)
-                val out = ArrayList<GClass>()
-                for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { classFromJson(it) }?.let { out.add(it) }
+                val out = classesCache.get(raw) { r ->
+                    val arr = JSONArray(r)
+                    val l = ArrayList<GClass>()
+                    for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { classFromJson(it) }?.let { l.add(it) }
+                    l
+                }
                 if (out.isNotEmpty()) return out
             } catch (e: Exception) { /* به دادهٔ قدیمی برمی‌گردیم */ }
         }

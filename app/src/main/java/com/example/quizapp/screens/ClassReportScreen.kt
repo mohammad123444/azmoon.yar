@@ -59,9 +59,6 @@ import kotlinx.coroutines.withContext
 private fun fa(n: Int) = GradeFmt.fa(n.toString())
 private fun sc(v: Double) = GradeFmt.fa(ResultLogic.scoreText(v))
 
-private fun classPill(c: com.example.quizapp.GClass): String =
-    Insights.classLabel(c) + if (c.year.isNotBlank()) " (${GradeFmt.fa(c.year)})" else ""
-
 @Composable
 private fun levelTone(l: Insights.Level): Tone = when (l) {
     Insights.Level.EXCELLENT, Insights.Level.GOOD -> Tones.success()
@@ -139,12 +136,10 @@ fun ClassReportScreen(
         Spacer(Modifier.height(Ds.spaceMd))
 
         // ---- انتخاب: کلاس، درس، آزمون ----
-        FilterRow("کلاس") {
-            classes.forEach { c ->
-                ChoicePill(classPill(c), c.id == cls.id) {
-                    if (c.id != classId) { classId = c.id; subjectId = ""; examId = "" }
-                }
-            }
+        if (classes.size > 1) {
+            ClassPicker(classes = classes, selectedId = cls.id, onSelect = { id ->
+                if (id != classId) { classId = id; subjectId = ""; examId = "" }
+            })
         }
         if (cls.data.subjects.isNotEmpty()) {
             Spacer(Modifier.height(Ds.spaceSm))
@@ -159,7 +154,7 @@ fun ClassReportScreen(
             Spacer(Modifier.height(Ds.spaceSm))
             FilterRow("آزمون") {
                 ChoicePill("همهٔ آزمون‌ها", exam == null) { examId = "" }
-                subject.exams.sortedBy { it.date }.forEach { e ->
+                subject.exams.sortedByDescending { it.date }.forEach { e ->
                     ChoicePill(GradeFmt.showDate(e.date) + if (e.title.isNotBlank()) " · " + e.title else "", e.id == exam?.id) { examId = e.id }
                 }
             }
@@ -472,7 +467,7 @@ private fun BriefLine(icon: String, text: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(vertical = 7.dp)
     ) {
-        Text(icon, fontSize = Ds.fsTitle)
+        AliveIcon(icon, size = 16, color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.width(Ds.spaceSm))
         Text(text, fontSize = Ds.fsBody, color = cs.onPrimaryContainer, modifier = Modifier.weight(1f), lineHeight = 21.sp)
         Text("‹", fontSize = Ds.fsLarge, color = cs.onPrimaryContainer.copy(alpha = 0.7f))

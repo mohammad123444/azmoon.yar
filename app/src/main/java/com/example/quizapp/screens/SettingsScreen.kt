@@ -239,7 +239,8 @@ fun SettingsScreen(
             ) { Text(if (busy) "در حال پشتیبان‌گیری..." else "💾 گرفتن پشتیبان", fontSize = Ds.fsBody) }
             Spacer(Modifier.height(6.dp))
             Text(
-                if (lastBackup > 0L) "آخرین پشتیبان: ${PersianDate.format(lastBackup)} (${BackupTarget.agoText(lastBackup)})  ·  پشتیبان قبلی جایگزین می‌شود"
+                if (lastBackup > 0L) "آخرین پشتیبان: ${PersianDate.format(lastBackup)} (${BackupTarget.agoText(lastBackup)})  ·  پشتیبان قبلی جایگزین می‌شود" +
+                    (if (BackupTarget.get(context) != null) "\nپشتیبان‌گیری خودکار: هر روز که برنامه را باز کنید، روی همین فایل به‌روز می‌شود" else "")
                 else "هنوز پشتیبانی نگرفته‌اید",
                 color = if (BackupTarget.isStale(lastBackup)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = Ds.fsCaption
@@ -314,7 +315,7 @@ private fun SettingsCard(
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
-                ) { Text(icon, fontSize = Ds.fsHeading) }
+                ) { AliveIcon(icon, size = 18, color = MaterialTheme.colorScheme.primary) }
                 Spacer(Modifier.width(10.dp))
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
@@ -387,7 +388,7 @@ private fun SwitchRow(
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = Ds.spaceXs)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(icon, fontSize = Ds.fsLarge)
+            AliveIcon(icon, size = 20, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(10.dp))
             Text(title, fontSize = Ds.fsBody, modifier = Modifier.weight(1f, fill = false))
             Spacer(Modifier.weight(1f))
@@ -407,7 +408,7 @@ private fun ActionRow(icon: String, title: String, enabled: Boolean, onClick: ()
             .padding(horizontal = Ds.spaceXs, vertical = Ds.spaceMd),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(icon, fontSize = Ds.fsLarge)
+        AliveIcon(icon, size = 20, color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.width(12.dp))
         Text(
             title,

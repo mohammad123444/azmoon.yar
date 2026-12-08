@@ -276,7 +276,7 @@ fun ResultsListScreen(
                 if (g.info.isNotBlank()) {
                     Text(g.info, fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = Ds.spaceSm))
                 }
-                items.forEachIndexed { rowIndex, s ->
+                PagedForEach(items, g.key + "|" + filter + "|" + q) { rowIndex, s ->
                   StaggerIn(rowIndex) {
                     Column {
                     val ev = ResultLogic.evaluate(s.result, g.source.exam, s.qScores)

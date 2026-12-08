@@ -9,6 +9,14 @@ val BlueSecondary = Color(0xFF6EC3F4)
 val LinkBlue = Color(0xFF0277BD)
 val GreenPrimaryDarkMode = Color(0xFF4FD1A1)
 
+// رنگ تأکید گرم (کهربایی): دکمهٔ اصلیِ هر صفحه. سبز همچنان رنگ برند و بقیهٔ دکمه‌هاست.
+val AccentLight = Color(0xFFFFC857)
+val OnAccentLight = Color(0xFF3B2600)
+val AccentText = Color(0xFF8A5100)
+val AccentDark = Color(0xFFF5A623)
+val OnAccentDark = Color(0xFF2B1B00)
+val AccentTextDark = Color(0xFFFFC266)
+
 // ---------------------------------------------------------------------------
 // پالت معنایی یکدست: خطا، هشدار، اطلاعات، موفقیت، و خاکستری‌های خنثی.
 // هر صفحه باید از همین‌ها استفاده کند، نه رنگ مستقیم.

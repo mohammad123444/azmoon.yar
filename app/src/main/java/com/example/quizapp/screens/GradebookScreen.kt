@@ -64,7 +64,7 @@ import com.example.quizapp.ui.theme.GreenPrimary
 fun GradebookScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit) {
     val context = LocalContext.current
     // برگشت از صفحهٔ یک درس: همان کلاس باز می‌ماند؛ ورود تازه از منوی معلم: فهرست کلاس‌ها
-    var openId by remember { mutableStateOf<String?>(if (GradeStore.takeReturning(context)) GradeStore.activeId(context) else null) }
+    var openId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(if (GradeStore.takeReturning(context)) GradeStore.activeId(context) else null) }
     val id = openId
     if (id == null) {
         ClassListPane(onBack = onBack, onOpen = { GradeStore.setActive(context, it); openId = it })
@@ -87,7 +87,12 @@ private fun ClassListPane(onBack: () -> Unit, onOpen: (String) -> Unit) {
     var addOpen by remember { mutableStateOf(false) }
     var editFor by remember { mutableStateOf<com.example.quizapp.GClass?>(null) }
     var deleteFor by remember { mutableStateOf<com.example.quizapp.GClass?>(null) }
-    val years = classes.map { it.year }.distinct().let { l -> l.filter { it.isNotBlank() }.sortedDescending() + l.filter { it.isBlank() } }
+    var search by remember { mutableStateOf("") }
+    val sq = com.example.quizapp.ExamSearch.normalize(search).trim()
+    val visible = if (sq.isEmpty()) classes else classes.filter {
+        com.example.quizapp.ExamSearch.normalize(listOf(it.year, it.school, it.grade, it.branch).joinToString(" ")).contains(sq)
+    }
+    val years = visible.map { it.year }.distinct().let { l -> l.filter { it.isNotBlank() }.sortedDescending() + l.filter { it.isBlank() } }
 
     Column(modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)) {
         ManageHeader(
@@ -98,8 +103,19 @@ private fun ClassListPane(onBack: () -> Unit, onOpen: (String) -> Unit) {
             action = { HeaderActionButton("➕ کلاس") { addOpen = true } }
         )
         Spacer(Modifier.height(10.dp))
+        if (classes.size > 5) {
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it.take(40) },
+                label = { Text("🔎 جست‌وجوی مدرسه، پایه، شعبه یا سال") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
+            if (visible.isEmpty()) EmptyHint("🔎", "کلاسی پیدا نشد")
+        }
         years.forEach { y ->
-            val inYear = classes.filter { it.year == y }
+            val inYear = visible.filter { it.year == y }
             FoldCard(
                 icon = "📅",
                 title = if (y.isBlank()) "بدون سال تحصیلی" else "سال تحصیلی ${GradeFmt.fa(y)}",

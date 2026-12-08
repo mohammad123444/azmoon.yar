@@ -1,5 +1,6 @@
 package com.example.quizapp.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -65,13 +66,23 @@ fun HomeScreen(
             com.example.quizapp.NotesStore.hasReviews(homeContext, it.name, "")
     }
 
+    // دفتر نمرات هم دادهٔ ارزشمند است؛ معلمی که فقط دفتر دارد هم یادآوری پشتیبان را ببیند
+    val hasGradebook = remember { com.example.quizapp.GradeStore.classes(homeContext).any { it.data.students.isNotEmpty() } }
+    // پشتیبان‌گیری خودکار (فقط اگر محل پشتیبان قبلاً انتخاب شده): چند ثانیه بعد از باز شدن، بی‌صدا
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(5000)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.example.quizapp.BackupTarget.autoIfDue(homeContext, books, hasGradebook)
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = Ds.spaceLg, vertical = Ds.spaceSm)
     ) {
         ManageHeader(title = "آزمون‌ها")
-        var showBackup by remember { mutableStateOf(visibleBooks.isNotEmpty() && com.example.quizapp.BackupTarget.reminderDue(homeContext)) }
+        var showBackup by remember { mutableStateOf((visibleBooks.isNotEmpty() || hasGradebook) && com.example.quizapp.BackupTarget.reminderDue(homeContext)) }
         if (showBackup) {
             Spacer(Modifier.height(8.dp))
             androidx.compose.material3.Card(
@@ -196,13 +207,21 @@ private fun ColumnScope.HomeContent(
 
 @Composable
 private fun ResumeCard(session: SavedSession, exam: Exam, onResume: () -> Unit) {
-    val fg = MaterialTheme.colorScheme.onPrimaryContainer
+    val cs = MaterialTheme.colorScheme
+    val fg = cs.onPrimaryContainer
+    // کارت برجسته: تنها کارتِ بلند و رنگیِ صفحهٔ خانه؛ بقیهٔ کارت‌ها تخت و کم‌سایه‌اند
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = androidx.compose.material3.MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        colors = CardDefaults.cardColors(containerColor = cs.primaryContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = Ds.elevRaised),
+        border = androidx.compose.foundation.BorderStroke(Ds.borderThin, cs.primary.copy(alpha = 0.4f))
     ) {
-        Column(modifier = Modifier.padding(Ds.spaceMd)) {
+        Column(
+            modifier = Modifier
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(cs.primaryContainer, cs.surface)))
+                .padding(Ds.spaceMd)
+        ) {
             Text("▶ ادامهٔ آزمون قبلی", color = fg, fontWeight = FontWeight.Bold, fontSize = Ds.fsTitle)
             Spacer(Modifier.height(4.dp))
             Text("${session.bookName} — ${exam.title}", color = fg, fontSize = Ds.fsBody, maxLines = 1)
@@ -212,8 +231,8 @@ private fun ResumeCard(session: SavedSession, exam: Exam, onResume: () -> Unit) 
                 onClick = onResume,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = cs.tertiaryContainer,
+                    contentColor = cs.onTertiaryContainer
                 )
             ) { Text("ادامه", fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold) }
         }

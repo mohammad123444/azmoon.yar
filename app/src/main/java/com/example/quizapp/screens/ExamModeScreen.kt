@@ -569,7 +569,7 @@ private fun ExamReviewCard(
             if (!question.isTest) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = { onMark(true) },
-                    modifier = Modifier.weight(1f).heightIn(min = 40.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 40.dp).popOnSelect(mark == true),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (mark == false) com.example.quizapp.ui.theme.NeutralBg else GreenPrimary,
                         contentColor = if (mark == false) com.example.quizapp.ui.theme.NeutralText else Color.White
@@ -577,7 +577,7 @@ private fun ExamReviewCard(
                 ) { Text("✅ درست", fontSize = Ds.fsBody) }
                 Button(
                     onClick = { onMark(false) },
-                    modifier = Modifier.weight(1f).heightIn(min = 40.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 40.dp).shakeWhen(mark == false),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (mark == true) com.example.quizapp.ui.theme.NeutralBg else ExamRed,
                         contentColor = if (mark == true) com.example.quizapp.ui.theme.NeutralText else Color.White

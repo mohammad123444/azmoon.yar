@@ -87,9 +87,10 @@ internal fun StudentFile(
     fun addMark(positive: Boolean) {
         if (subjectId.isEmpty()) return
         val m = GMark(GradeStore.newId(), student.id, subjectId, positive, GradeFmt.today(), note.trim().take(120))
+        val before = data
         h.update(data.copy(marks = data.marks + m))
         note = ""
-        Toast.makeText(context, if (positive) "مثبت ثبت شد" else "منفی ثبت شد", Toast.LENGTH_SHORT).show()
+        undo.offer(if (positive) "مثبت ثبت شد" else "منفی ثبت شد") { h.update(before) }
     }
 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -129,14 +130,22 @@ internal fun StudentFile(
                     onClick = { addMark(true) },
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                ) { Text("➕ مثبت", fontWeight = FontWeight.Bold) }
+                ) {
+                    AliveIcon("➕", size = 18, animated = false)
+                    Spacer(Modifier.width(6.dp))
+                    Text("مثبت", fontWeight = FontWeight.Bold)
+                }
                 Button(
                     onClick = { addMark(false) },
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = com.example.quizapp.ui.theme.Danger, contentColor = Color.White
                     )
-                ) { Text("➖ منفی", fontWeight = FontWeight.Bold) }
+                ) {
+                    AliveIcon("➖", size = 18, animated = false)
+                    Spacer(Modifier.width(6.dp))
+                    Text("منفی", fontWeight = FontWeight.Bold)
+                }
             }
             // جمع هر درس
             val perSubject = data.subjects.mapNotNull { sj ->
@@ -154,7 +163,7 @@ internal fun StudentFile(
     // ---- فهرست مثبت و منفی‌ها ----
     if (myMarks.isNotEmpty()) {
         FoldCard(icon = "", title = "همهٔ مثبت و منفی‌ها (${faInt(myMarks.size)})", stateKey = student.id) {
-            myMarks.asReversed().sortedByDescending { it.date }.forEach { m ->
+            PagedForEach(myMarks.asReversed().sortedByDescending { it.date }, "marks" + student.id) { _, m ->
                 val sn = data.subjects.firstOrNull { it.id == m.subjectId }?.name ?: "درس حذف‌شده"
                 ItemCard(
                     icon = if (m.positive) "➕" else "➖",

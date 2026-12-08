@@ -308,3 +308,21 @@ fun pulseScale(active: Boolean): Float {
     )
     return s
 }
+
+/**
+ * لرزش افقیِ کوتاه وقتی active تازه درست می‌شود (برای پاسخ نادرست). بار اول که صفحه ساخته می‌شود نمی‌لرزد.
+ */
+@Composable
+fun Modifier.shakeWhen(active: Boolean): Modifier {
+    val x = remember { Animatable(0f) }
+    val seen = remember { booleanArrayOf(false) }
+    LaunchedEffect(active) {
+        if (active && seen[0]) {
+            for (v in listOf(-10f, 9f, -7f, 5f, -2f, 0f)) x.animateTo(v, tween(45))
+        } else {
+            x.snapTo(0f)
+        }
+        seen[0] = true
+    }
+    return this.graphicsLayer { translationX = x.value }
+}

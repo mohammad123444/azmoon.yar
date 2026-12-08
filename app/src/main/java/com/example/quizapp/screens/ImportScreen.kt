@@ -322,7 +322,7 @@ private fun MakerTab(icon: String, title: String, selected: Boolean, modifier: M
         border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) GreenPrimary else MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.padding(Ds.spaceMd).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(icon, fontSize = Ds.fsHero)
+            AliveIcon(icon, size = 26, color = fg)
             Text(title, color = fg, fontWeight = FontWeight.Bold, fontSize = Ds.fsTitle)
         }
     }
@@ -333,7 +333,7 @@ private fun MakerTab(icon: String, title: String, selected: Boolean, modifier: M
 private fun GroupHeader(icon: String, title: String, hint: String) {
     Column(modifier = Modifier.fillMaxWidth().padding(top = Ds.spaceMd, bottom = Ds.spaceSm)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(icon, fontSize = Ds.fsXl)
+            AliveIcon(icon, size = 22, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(8.dp))
             Text(title, fontSize = Ds.fsHeading, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         }

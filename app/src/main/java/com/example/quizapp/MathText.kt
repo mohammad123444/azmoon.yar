@@ -243,6 +243,9 @@ try{
 report();
 setTimeout(report, 120);
 setTimeout(report, 400);
+setTimeout(report, 1000);
+window.addEventListener('resize', report);
+try{ new ResizeObserver(report).observe(document.getElementById('c')); }catch(e){}
 if (document.fonts && document.fonts.ready) { document.fonts.ready.then(report); }
 </script></body></html>"""
 

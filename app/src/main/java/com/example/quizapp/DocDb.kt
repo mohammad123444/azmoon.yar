@@ -149,11 +149,32 @@ object DocDb {
         return null
     }
 
+    /**
+     * حافظهٔ میانیِ خواندن: تا وقتی مجموعه نوشته نشده، همان رشته (همان شیء) برمی‌گردد و به SQLite سر نمی‌زنیم.
+     * فقط [write] آن را باطل می‌کند و همهٔ نوشتن‌ها از همان‌جا می‌گذرد. رشتهٔ یکسان به لایهٔ بالاتر اجازه می‌دهد
+     * پارس را هم با مقایسهٔ هویت ([RawCache]) نگه دارد.
+     */
+    private val readCache = HashMap<String, String?>()
+
     /** آرایهٔ JSON مجموعه به‌صورت رشته؛ null = هیچ دادهٔ ذخیره‌شده‌ای نیست */
     fun read(context: Context, c: Coll): String? = synchronized(lock) {
+        if (readCache.containsKey(c.name)) return@synchronized readCache[c.name]
+        val v = readFromDb(context, c)
+        if (v.fromDb) readCache[c.name] = v.text
+        v.text
+    }
+
+    /** پیش‌خوانی در پس‌زمینه (هنگام باز شدن برنامه) تا اولین صفحه‌ها روی نخ اصلی منتظر دیسک نمانند */
+    fun warmUp(context: Context, colls: List<Coll>) {
+        for (c in colls) try { read(context, c) } catch (e: Exception) { /* بعداً هنگام نیاز دوباره تلاش می‌شود */ }
+    }
+
+    private class Read(val text: String?, val fromDb: Boolean)
+
+    private fun readFromDb(context: Context, c: Coll): Read {
         val db = db(context)
         val legacy = migrate(context, db, c)
-        if (legacy != null) return@synchronized legacy
+        if (legacy != null) return Read(legacy, false) // دادهٔ قدیمیِ منتقل‌نشده: در حافظهٔ میانی نمی‌ماند
         val sb = StringBuilder("[")
         var count = 0
         db.rawQuery("SELECT body FROM docs WHERE coll=? ORDER BY ord", arrayOf(c.name)).use {
@@ -162,8 +183,8 @@ object DocDb {
                 sb.append(it.getString(0))
             }
         }
-        if (count == 0 && !hasMeta(db, "has:" + c.name)) return@synchronized null
-        sb.append(']').toString()
+        if (count == 0 && !hasMeta(db, "has:" + c.name)) return Read(null, true)
+        return Read(sb.append(']').toString(), true)
     }
 
     /** آرایهٔ JSON (رشته) را ذخیره می‌کند */
@@ -177,6 +198,7 @@ object DocDb {
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
+            readCache.remove(c.name) // چه موفق چه ناموفق، دفعهٔ بعد از دیتابیس خوانده شود
         }
     }
 }

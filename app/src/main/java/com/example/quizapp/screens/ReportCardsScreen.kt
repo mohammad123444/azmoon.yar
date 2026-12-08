@@ -84,16 +84,7 @@ fun ReportCardsScreen(presetClassId: String, onBack: () -> Unit) {
         Spacer(Modifier.height(Ds.spaceMd))
 
         if (classes.size > 1) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Ds.spaceSm),
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-            ) {
-                classes.forEach { c ->
-                    ChoicePill(Insights.classLabel(c) + if (c.year.isNotBlank()) " (${GradeFmt.fa(c.year)})" else "", c.id == cls.id) {
-                        if (c.id != classId) { classId = c.id; query = "" }
-                    }
-                }
-            }
+            ClassPicker(classes = classes, selectedId = cls.id, onSelect = { id -> if (id != classId) { classId = id; query = "" } })
             Spacer(Modifier.height(Ds.spaceMd))
         }
 

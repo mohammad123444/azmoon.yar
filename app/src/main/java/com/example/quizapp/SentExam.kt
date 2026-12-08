@@ -122,9 +122,12 @@ object SentStore {
     }
 
     /** همهٔ ارسال‌ها؛ تازه‌ترین اول */
-    fun loadAll(context: Context): List<SentExam> =
-        parse(DocDb.read(context, COLL))
-            .sortedByDescending { it.sentAt }
+    private val loadCache = RawCache<List<SentExam>>()
+
+    fun loadAll(context: Context): List<SentExam> {
+        val raw = DocDb.read(context, COLL) ?: return emptyList()
+        return loadCache.get(raw) { parse(it).sortedByDescending { s -> s.sentAt } }
+    }
 
     fun get(context: Context, id: String): SentExam? = loadAll(context).firstOrNull { it.id == id }
 

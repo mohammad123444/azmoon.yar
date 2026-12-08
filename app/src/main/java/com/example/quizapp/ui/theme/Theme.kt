@@ -6,7 +6,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
@@ -17,7 +23,12 @@ private val LightColors = lightColorScheme(
     onPrimaryContainer = GreenDark,
     secondary = BlueSecondary,
     onSecondary = Color.Black,
-    background = Color(0xFFF5F7F6),
+    // رنگ تأکید گرم: فقط برای اقدام‌های اصلی (tertiaryContainer) و متن‌های برجسته (tertiary)
+    tertiary = AccentText,
+    onTertiary = Color.White,
+    tertiaryContainer = AccentLight,
+    onTertiaryContainer = OnAccentLight,
+    background = Color(0xFFF7F6F3),
     onBackground = Color(0xFF191C1A),
     surface = Color.White,
     onSurface = Color(0xFF191C1A),
@@ -34,6 +45,10 @@ private val DarkColors = darkColorScheme(
     onPrimaryContainer = Color(0xFFBDEBD6),
     secondary = BlueSecondary,
     onSecondary = Color.Black,
+    tertiary = AccentTextDark,
+    onTertiary = Color(0xFF3B2600),
+    tertiaryContainer = AccentDark,
+    onTertiaryContainer = OnAccentDark,
     background = Color(0xFF0E1311),
     onBackground = Color(0xFFE1E6E3),
     surface = Color(0xFF151B18),
@@ -52,14 +67,35 @@ private val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp)
 )
 
+/**
+ * فونت وزیرمتن از assets/fonts (هنگام بیلد توسط downloadFonts دانلود می‌شود).
+ * اگر فایل‌ها نبودند یا خراب بودند، فونت سیستم می‌ماند و برنامه خراب نمی‌شود.
+ */
+private fun loadFaFamily(ctx: Context): FontFamily? = try {
+    val names = ctx.assets.list("fonts")?.toSet() ?: emptySet()
+    fun f(file: String, w: FontWeight): Font? =
+        if (file in names) Font(path = "fonts/$file", assetManager = ctx.assets, weight = w) else null
+    val list = listOfNotNull(
+        f("Vazirmatn-Regular.ttf", FontWeight.Normal),
+        f("Vazirmatn-Medium.ttf", FontWeight.Medium),
+        f("Vazirmatn-SemiBold.ttf", FontWeight.SemiBold),
+        f("Vazirmatn-Bold.ttf", FontWeight.Bold)
+    )
+    if (list.isEmpty()) null else FontFamily(list)
+} catch (e: Throwable) {
+    null
+}
+
 @Composable
 fun QuizAppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
+    val ctx = LocalContext.current
+    val typography = remember(ctx) { appTypography(loadFaFamily(ctx)) }
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = AppTypography,
+        typography = typography,
         shapes = AppShapes,
         content = content
     )

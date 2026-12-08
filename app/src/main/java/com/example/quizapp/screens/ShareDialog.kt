@@ -74,122 +74,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-fun copyToClipboard(context: Context, text: String) {
-    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    cm.setPrimaryClip(ClipData.newPlainText("exam", text))
-}
-
 /** شناسهٔ ویژهٔ «همهٔ کلاس‌ها» در انتخابِ فهرست نام دانش‌آموزان */
 private const val ROSTER_ALL_CLASSES = "*all-classes*"
-
-private fun safeFileName(title: String): String =
-    title.replace(Regex("[\\\\/:*?\"<>|\\s]+"), "_").trim('_').ifEmpty { "azmoon-exam" }
-
-/** فایل را با FileProvider در اختیار برنامهٔ انتخاب‌شده (واتساپ، تلگرام، ایتا، بله...) می‌گذارد */
-private fun launchShare(context: Context, file: File, mime: String, bookName: String, exam: Exam, sealed: Boolean = false) {
-    val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = mime
-        putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(
-            Intent.EXTRA_TEXT,
-            if (sealed) "📝 آزمون «${exam.title}»\nبا «باز کردن با آزمون‌یار» باز کنید؛ نام خود را بنویسید، پاسخ دهید و در پایان «ارسال» را بزنید."
-            else "📝 ${exam.title}\nبا «باز کردن با آزمون‌یار» دریافت کنید."
-        )
-        clipData = ClipData.newRawUri("", uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(intent, "ارسال آزمون"))
-}
-
-/** ارسال یک فایل دلخواه (مثل فایل پشتیبان) از طریق منوی اشتراک‌گذاری */
-fun shareFile(context: Context, file: File, mime: String, title: String, text: String) {
-    val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = mime
-        putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_TEXT, text)
-        clipData = ClipData.newRawUri("", uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(intent, title))
-}
-
-
-private fun mimeOf(f: File): String = when (f.extension.lowercase()) {
-    "pdf" -> "application/pdf"
-    "png" -> "image/png"
-    "webp" -> "image/webp"
-    else -> "image/jpeg"
-}
-
-/** یک یا چند فایل (PDF یا عکس) را با منوی اشتراک‌گذاری به برنامه‌های دیگر می‌فرستد */
-fun shareFiles(context: Context, files: List<File>, title: String, text: String = "") {
-    if (files.isEmpty()) return
-    val uris = ArrayList<Uri>(files.map { FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it) })
-    val mimes = files.map { mimeOf(it) }.distinct()
-    val mime = when {
-        mimes.size == 1 -> mimes[0]
-        mimes.all { it.startsWith("image/") } -> "image/*"
-        else -> "*/*"
-    }
-    val intent = if (uris.size == 1) {
-        Intent(Intent.ACTION_SEND).apply { putExtra(Intent.EXTRA_STREAM, uris[0]) }
-    } else {
-        Intent(Intent.ACTION_SEND_MULTIPLE).apply { putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris) }
-    }
-    intent.apply {
-        type = mime
-        if (text.isNotBlank()) putExtra(Intent.EXTRA_TEXT, text)
-        val clip = ClipData.newRawUri("", uris[0])
-        uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
-        clipData = clip
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    try {
-        context.startActivity(Intent.createChooser(intent, title))
-    } catch (e: Exception) {
-        Toast.makeText(context, "برنامه‌ای برای ارسال پیدا نشد", Toast.LENGTH_LONG).show()
-    }
-}
-
-/** فایل‌های داخل حافظهٔ آزمون (PDF / عکس) را با نام خوانا کپی می‌کند و برای برنامه‌های دیگر می‌فرستد */
-suspend fun shareExamFiles(context: Context, names: List<String>, baseName: String, title: String) {
-    val files = withContext(Dispatchers.IO) {
-        try {
-            val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-            val base = safeFileName(baseName)
-            names.mapIndexedNotNull { i, n ->
-                val src = ExamFiles.file(context, n)
-                if (!src.exists()) null
-                else File(dir, base + (if (names.size > 1) "-${i + 1}" else "") + "." + src.extension)
-                    .also { src.copyTo(it, overwrite = true) }
-            }
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }
-    if (files.isEmpty()) {
-        Toast.makeText(context, "فایلی برای ارسال پیدا نشد", Toast.LENGTH_LONG).show()
-    } else {
-        shareFiles(context, files, title)
-    }
-}
-
-/** ارسال یک فایل PDF موقت (مثلاً فایلی که از اینترنت یا گوشی گرفته شده) */
-suspend fun shareLooseFile(context: Context, src: File, baseName: String, title: String) {
-    val out = withContext(Dispatchers.IO) {
-        try {
-            if (!src.exists()) null
-            else File(File(context.cacheDir, "shared").apply { mkdirs() }, safeFileName(baseName.ifBlank { "azmoon" }) + "." + src.extension)
-                .also { src.copyTo(it, overwrite = true) }
-        } catch (e: Exception) {
-            null
-        }
-    }
-    if (out == null) Toast.makeText(context, "فایلی برای ارسال پیدا نشد", Toast.LENGTH_LONG).show()
-    else shareFiles(context, listOf(out), title)
-}
 
 /**
  * ارسال آزمون به‌صورت فایل (برای هر اندازه):
@@ -684,7 +570,13 @@ fun ShareExamDialog(
                         // ---- کلاس و فهرست نام ----
                         SendSection("👥", "کلاس و فهرست نام", "دانش‌آموز نامش را از فهرست انتخاب می‌کند؛ نه تایپ") {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                allClasses.forEach { c ->
+                                if (allClasses.size > 1) {
+                                    ClassPicker(
+                                        classes = allClasses, selectedId = rosterClassId,
+                                        onSelect = { rosterClassId = it },
+                                        noneLabel = if (rosterAll) "همهٔ کلاس‌ها" else null
+                                    )
+                                } else allClasses.forEach { c ->
                                     val cnt = c.data.students.map { it.name.trim() }.filter { it.isNotEmpty() }.distinct().size
                                     ChoiceRow(
                                         selected = c.id == rosterClassId,
@@ -762,7 +654,7 @@ fun ShareExamDialog(
                                 onClick = doSendLink,
                                 shape = RoundedCornerShape(Ds.radiusMd),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer)
                             ) { if (busy) Text("⏳", fontSize = Ds.fsLarge) else AliveIcon("📤", size = 22) }
                             Spacer(Modifier.height(8.dp))
                             androidx.compose.material3.OutlinedButton(
@@ -777,7 +669,7 @@ fun ShareExamDialog(
                                 onClick = doSendFile,
                                 shape = RoundedCornerShape(Ds.radiusMd),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer)
                             ) { AliveIcon("📤", size = 22) }
                         }
 
@@ -823,39 +715,4 @@ fun ShareExamDialog(
 @Composable
 private fun SendSection(icon: String, title: String, subtitle: String = "", content: @Composable () -> Unit) {
     SectionCard(title = title, subtitle = subtitle, icon = icon) { content() }
-}
-
-/** گزینهٔ تکی (دایره‌ای) */
-@Composable
-private fun ChoiceRow(selected: Boolean, title: String, desc: String = "", onClick: () -> Unit) {
-    SelectRow(selected = selected, title = title, desc = desc, onClick = onClick)
-}
-
-/** گزینهٔ چندتایی (مربعی) */
-@Composable
-private fun CheckRow(checked: Boolean, title: String, desc: String = "", onChange: (Boolean) -> Unit) {
-    SelectRow(selected = checked, title = title, desc = desc, multi = true, onClick = { onChange(!checked) })
-}
-
-/** کارت بزرگِ انتخاب نوع ارسال (با پاسخ / بدون پاسخ) */
-@Composable
-private fun ModeCard(selected: Boolean, icon: String, title: String, desc: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(Ds.radiusMd)
-    val tick = rememberTick()
-    Column(
-        modifier = modifier.popOnSelect(selected).clip(shape)
-            .background(animSel(selected, cs.primaryContainer, Color.Transparent))
-            .border(if (selected) 2.dp else 1.dp, animSel(selected, cs.primary, cs.outlineVariant), shape)
-            .clickable { tick(); onClick() }
-            .padding(Ds.spaceMd),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        AliveIcon(icon, size = 26)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            title, fontSize = Ds.fsBody, fontWeight = FontWeight.Bold,
-            color = if (selected) cs.onPrimaryContainer else cs.onSurface
-        )
-    }
 }
