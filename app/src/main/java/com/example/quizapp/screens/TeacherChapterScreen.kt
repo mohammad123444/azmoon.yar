@@ -241,11 +241,12 @@ private fun PrintExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit)
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    fun make(mode: com.example.quizapp.ExamPrint.Mode) {
+    var askMode by remember { mutableStateOf<com.example.quizapp.ExamPrint.Mode?>(null) }
+    fun make(mode: com.example.quizapp.ExamPrint.Mode, info: com.example.quizapp.ExamPrint.PrintInfo? = null) {
         scope.launch {
             busy = true
             try {
-                val f = withContext(Dispatchers.IO) { com.example.quizapp.ExamPrint.render(context, bookName, exam, mode) }
+                val f = withContext(Dispatchers.IO) { com.example.quizapp.ExamPrint.render(context, bookName, exam, mode, info) }
                 shareFile(context, f, "application/pdf", "خروجی چاپی", exam.title)
                 onDismiss()
             } catch (e: Throwable) {
@@ -253,6 +254,13 @@ private fun PrintExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit)
                 android.widget.Toast.makeText(context, "ساخت PDF انجام نشد", android.widget.Toast.LENGTH_LONG).show()
             }
         }
+    }
+    askMode?.let { m ->
+        PrintInfoDialog(
+            exam = exam,
+            onConfirm = { info -> askMode = null; make(m, info) },
+            onDismiss = { askMode = null }
+        )
     }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -264,11 +272,11 @@ private fun PrintExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit)
                     Text("در حال ساخت...", color = androidx.compose.ui.graphics.Color.Gray)
                 } else {
                     androidx.compose.material3.Button(
-                        onClick = { make(com.example.quizapp.ExamPrint.Mode.QUESTIONS) },
+                        onClick = { askMode = com.example.quizapp.ExamPrint.Mode.QUESTIONS },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("برگهٔ سوال (برای دانش‌آموز)") }
                     androidx.compose.material3.OutlinedButton(
-                        onClick = { make(com.example.quizapp.ExamPrint.Mode.QUESTIONS_AND_KEY) },
+                        onClick = { askMode = com.example.quizapp.ExamPrint.Mode.QUESTIONS_AND_KEY },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("سوال + پاسخ‌نامه") }
                     androidx.compose.material3.OutlinedButton(

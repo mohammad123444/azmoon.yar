@@ -572,6 +572,7 @@ fun AppRoot(
                     is Screen.TeacherHub -> com.example.quizapp.screens.TeacherHubScreen(
                         onOpenGradebook = { screen = Screen.Gradebook },
                         onOpenStudents = { screen = Screen.Students },
+                        onOpenMarks = { screen = Screen.Marks },
                         onOpenResults = { screen = Screen.ResultsList },
                         onOpenAnalysis = { screen = Screen.AnalysisList },
                         onOpenReport = { screen = Screen.ClassReport(it) },
@@ -614,6 +615,10 @@ fun AppRoot(
                         books = books,
                         onBack = { screen = Screen.TeacherHub },
                         onOpen = { screen = Screen.ResultReview(it) }
+                    )
+                    is Screen.Marks -> com.example.quizapp.screens.MarksScreen(
+                        onBack = { screen = Screen.TeacherHub },
+                        onOpenSubject = { screen = Screen.Grades(it) }
                     )
                     is Screen.Students -> com.example.quizapp.screens.StudentsScreen(
                         onBack = { screen = Screen.TeacherHub },

@@ -58,6 +58,7 @@ import kotlinx.coroutines.withContext
 fun TeacherHubScreen(
     onOpenGradebook: () -> Unit,
     onOpenStudents: () -> Unit,
+    onOpenMarks: () -> Unit,
     onOpenResults: () -> Unit,
     onOpenAnalysis: () -> Unit,
     onOpenReport: (classId: String) -> Unit,
@@ -70,8 +71,6 @@ fun TeacherHubScreen(
     ) {
         ManageHeader(title = "معلم")
         Spacer(Modifier.height(14.dp))
-        MorningBriefCard(onOpenResults = onOpenResults, onOpenReport = onOpenReport)
-        Spacer(Modifier.height(10.dp))
         ActionCard(
             "📥",
             "ورود آزمون‌های پاسخ داده شده" + if (pending > 0) " (${GradeFmt.fa(pending.toString())} در انتظار تأیید)" else "",
@@ -86,6 +85,8 @@ fun TeacherHubScreen(
         ActionCard("📊", "تحلیل سوال‌های آزمون", onClick = onOpenAnalysis)
         Spacer(Modifier.height(10.dp))
         ActionCard("🧑‍🎓", "دانش‌آموزان", onClick = onOpenStudents)
+        Spacer(Modifier.height(10.dp))
+        ActionCard("➕", "مثبت و منفی", onClick = onOpenMarks)
         Spacer(Modifier.height(10.dp))
         ActionCard("🎓", "دفتر نمرات", onClick = onOpenGradebook)
     }

@@ -231,35 +231,6 @@ fun SettingsScreen(
         }
         Spacer(Modifier.height(14.dp))
 
-        SettingsCard(icon = "🏫", title = "مشخصات سربرگ برگهٔ سوال") {
-            Text("این موارد در سربرگ PDF آزمون‌ها چاپ می‌شود", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = Ds.fsCaption)
-            Spacer(Modifier.height(10.dp))
-            androidx.compose.material3.OutlinedTextField(
-                value = settings.schoolName,
-                onValueChange = { onChange(settings.copy(schoolName = it)) },
-                label = { Text("نام مدرسه") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
-            androidx.compose.material3.OutlinedTextField(
-                value = settings.teacherName,
-                onValueChange = { onChange(settings.copy(teacherName = it)) },
-                label = { Text("نام معلم (طراح)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
-            androidx.compose.material3.OutlinedTextField(
-                value = settings.gradeName,
-                onValueChange = { onChange(settings.copy(gradeName = it)) },
-                label = { Text("پایه / دوره (مثلاً: پایه هشتم دورهٔ اول متوسطه)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        Spacer(Modifier.height(14.dp))
-
         SettingsCard(
             icon = "💾",
             title = "پشتیبان‌گیری"

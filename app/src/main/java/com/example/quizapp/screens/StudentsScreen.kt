@@ -82,18 +82,7 @@ fun StudentsScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit = {}) {
     var deleteStudent by remember { mutableStateOf<GStudent?>(null) }
     val cls = classes.firstOrNull { it.id == classKey } ?: classes.first()
     var openStudentId by rememberSaveable { mutableStateOf("") }
-    // درسِ «ثبت سریع»: مثبت و منفیِ دکمه‌های کنار نام برای همین درس ثبت می‌شود
-    var quickSubject by rememberSaveable { mutableStateOf("") }
-    val quickId = if (data.subjects.any { it.id == quickSubject }) quickSubject else data.subjects.firstOrNull()?.id ?: ""
     val quickUndo = LocalUndo.current
-    fun quickMark(st: GStudent, positive: Boolean) {
-        if (quickId.isEmpty()) return
-        val before = data
-        val m = GMark(GradeStore.newId(), st.id, quickId, positive, GradeFmt.today(), "")
-        h.update(data.copy(marks = data.marks + m))
-        val sj = data.subjects.firstOrNull { it.id == quickId }?.name.orEmpty()
-        quickUndo.offer("${if (positive) "مثبت" else "منفی"} برای «${st.name}» (${sj}) ثبت شد") { h.update(before) }
-    }
 
     // جای اسکرولِ فهرست: بعد از بستن پرونده، فهرست همان‌جا که بود می‌ماند (نه بالای صفحه)
     val listScroll = androidx.compose.foundation.rememberScrollState()
@@ -179,17 +168,6 @@ fun StudentsScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit = {}) {
             )
             val q = ExamSearch.normalize(query).trim()
             val shown = data.students.filter { q.isEmpty() || ExamSearch.normalize(it.name).contains(q) }
-            if (data.subjects.isNotEmpty()) {
-                Spacer(Modifier.height(Ds.spaceSm))
-                Text("ثبت سریع مثبت و منفی برای درس:", fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(Ds.spaceSm),
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                ) {
-                    data.subjects.forEach { sj -> ChoicePill(sj.name, sj.id == quickId) { quickSubject = sj.id } }
-                }
-            }
             SectionLabel("دانش‌آموزان", shown.size)
             PagedForEach(shown, "students") { _, st ->
                 val (pos, neg) = GradeStore.markCounts(data, st.id)
@@ -201,10 +179,6 @@ fun StudentsScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit = {}) {
                     onClick = { openStudentId = st.id },
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (quickId.isNotEmpty()) {
-                                IconAction("➕", "ثبت مثبت", { quickMark(st, true) }, size = 36.dp, iconSize = 16)
-                                IconAction("➖", "ثبت منفی", { quickMark(st, false) }, size = 36.dp, iconSize = 16)
-                            }
                         RowMenu(
                             listOf(
                                 MenuAction("پروندهٔ دانش‌آموز", "📂") { openStudentId = st.id },

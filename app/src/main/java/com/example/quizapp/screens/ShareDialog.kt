@@ -278,14 +278,15 @@ fun ShareExamDialog(
                             }
                         }
     }
-    val doSendPdf: () -> Unit = {
+    var pdfInfoOpen by remember { mutableStateOf(false) }
+    val doSendPdfWith: (com.example.quizapp.ExamPrint.PrintInfo) -> Unit = { pdfInfo ->
                             scope.launch {
                                 busy = true
                                 try {
                                     val pts = parsedPoints()
                                     val pdfExam = work.copy(questions = selectedIdx.map { i -> work.questions[i].copy(points = pts[i]) })
                                     val pdf = withContext(Dispatchers.IO) {
-                                        com.example.quizapp.ExamPrint.render(context, bookName, pdfExam, com.example.quizapp.ExamPrint.Mode.QUESTIONS)
+                                        com.example.quizapp.ExamPrint.render(context, bookName, pdfExam, com.example.quizapp.ExamPrint.Mode.QUESTIONS, pdfInfo)
                                     }
                                     shareFile(context, pdf, "application/pdf", "ارسال آزمون PDF", "برگهٔ آزمون «${pdfExam.title}» — بدون پاسخ‌نامه")
                                     busy = false
@@ -295,6 +296,15 @@ fun ShareExamDialog(
                                     Toast.makeText(context, "ساخت PDF آزمون ناموفق بود", Toast.LENGTH_LONG).show()
                                 }
                             }
+    }
+    val doSendPdf: () -> Unit = { pdfInfoOpen = true }
+
+    if (pdfInfoOpen) {
+        PrintInfoDialog(
+            exam = work,
+            onConfirm = { info -> pdfInfoOpen = false; doSendPdfWith(info) },
+            onDismiss = { pdfInfoOpen = false }
+        )
     }
 
     val cs = MaterialTheme.colorScheme

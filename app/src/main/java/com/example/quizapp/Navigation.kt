@@ -10,6 +10,8 @@ sealed interface Screen {
     object Teacher : Screen
     /** منوی «معلم»: ورود آزمون‌های پاسخ داده شده و دفتر نمرات */
     object TeacherHub : Screen
+    /** «مثبت و منفی» در منوی معلم */
+    object Marks : Screen
     /** «ورود آزمون‌های پاسخ داده شده»: همهٔ نتیجه‌ها یک‌جا، دسته‌بندی‌شده بر اساس آزمون */
     object ResultsList : Screen
     /** بررسی، نمره‌دهی، مشخص‌کردنِ دانش‌آموز و تأییدِ یک نتیجه (شناسهٔ نتیجه) */
@@ -93,6 +95,7 @@ fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayList<String
             is Screen.TestEditor ->
                 arrayListOf("ted", s.bookName, s.chapter).also { l -> s.examKey?.let { l.add(it) } }
             is Screen.Students -> arrayListOf("students")
+            is Screen.Marks -> arrayListOf("marks")
             is Screen.Gradebook -> arrayListOf("gbook")
             is Screen.Grades -> arrayListOf("grades", s.subjectId)
             is Screen.Sealed -> arrayListOf("home") // بعد از بسته‌شدنِ کاملِ برنامه، آزمون را باید دوباره از فایل باز کرد
@@ -131,6 +134,7 @@ fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayList<String
                 "fed" -> Screen.FileExamEditor(l[1], l[2], l.getOrNull(3))
                 "ted" -> Screen.TestEditor(l[1], l[2], l.getOrNull(3))
                 "students" -> Screen.Students
+                "marks" -> Screen.Marks
                 "gbook" -> Screen.Gradebook
                 "grades" -> Screen.Grades(l[1])
                 else -> Screen.Home
@@ -180,6 +184,7 @@ object NavRules {
         is Screen.FileExamEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
         is Screen.TestEditor -> Screen.TeacherChapter(s.bookName, s.chapter)
         is Screen.Students -> Screen.TeacherHub
+        is Screen.Marks -> Screen.TeacherHub
         is Screen.Gradebook -> Screen.TeacherHub
         is Screen.Grades -> Screen.Gradebook
         is Screen.Sealed -> Screen.Home
@@ -191,7 +196,7 @@ object NavRules {
         is Screen.Import, is Screen.Search, is Screen.Online -> Screen.Import()
         is Screen.InService -> Screen.Import()
         is Screen.TeacherHub, is Screen.ResultsList, is Screen.ResultReview, is Screen.AnalysisList, is Screen.ItemAnalysis,
-        is Screen.ClassReport, is Screen.ReportCards, is Screen.Students, is Screen.Gradebook, is Screen.Grades -> Screen.TeacherHub
+        is Screen.ClassReport, is Screen.ReportCards, is Screen.Students, is Screen.Marks, is Screen.Gradebook, is Screen.Grades -> Screen.TeacherHub
         is Screen.Teacher, is Screen.TeacherBook, is Screen.TeacherChapter,
         is Screen.ExamEditor, is Screen.FileExamEditor, is Screen.TestEditor -> Screen.Teacher
         else -> Screen.Home

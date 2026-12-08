@@ -40,7 +40,7 @@ object ExamPrint {
         fun newPage() {
             finishPage()
             pageNo++
-            page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, pageNo).create())
+            page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, pageOffset + pageNo).create())
             canvas = page!!.canvas
             canvas!!.drawColor(Color.WHITE)
             y = M.toFloat()
@@ -142,14 +142,50 @@ object ExamPrint {
         val school: String,
         val teacher: String,
         val date: String,
+        val time: String,
         val minutes: Int
     )
+
+    /** مشخصات سربرگِ برگهٔ سوال که معلم هنگام ساخت PDF می‌نویسد (students خالی = یک برگ با جای خالیِ نام) */
+    data class PrintInfo(
+        val school: String = "",
+        val grade: String = "",
+        val teacher: String = "",
+        val date: String = "",
+        val time: String = "",
+        val minutes: Int = 0,
+        val students: List<String> = emptyList()
+    )
+
+    /** آخرین مقدارهای نوشته‌شده را نگه می‌دارد تا دفعهٔ بعد خودکار پر شود */
+    object PrintInfoStore {
+        private const val PREFS = "print_info"
+
+        fun defaults(context: Context, exam: Exam): PrintInfo {
+            val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val cls = try { GradeStore.classes(context).firstOrNull { it.id == GradeStore.activeId(context) } } catch (e: Throwable) { null }
+            return PrintInfo(
+                school = p.getString("school", null) ?: cls?.school.orEmpty(),
+                grade = p.getString("grade", null) ?: cls?.grade.orEmpty(),
+                teacher = p.getString("teacher", "").orEmpty(),
+                date = PersianDate.format(System.currentTimeMillis()),
+                time = p.getString("time", "").orEmpty(),
+                minutes = exam.timeLimitMin
+            )
+        }
+
+        fun save(context: Context, i: PrintInfo) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString("school", i.school).putString("grade", i.grade)
+                .putString("teacher", i.teacher).putString("time", i.time).apply()
+        }
+    }
 
     /**
      * برگهٔ سوال به سبک برگهٔ امتحانی مدرسه: سربرگ جدولی در هر صفحه، سوال‌ها در جدول با ستون بارم،
      * گزینه‌ها با کادر خالی، جمع بارم هر صفحه و جمع کل.
      */
-    private class Sheet(val doc: PdfDocument, val head: Head, val totalPages: Int) {
+    private class Sheet(val doc: PdfDocument, val head: Head, val totalPages: Int, val pageOffset: Int = 0, val studentName: String = "") {
         private val MG = 28f
         private val TW = W - 2 * MG
         private val BW = 42f
@@ -196,9 +232,10 @@ object ExamPrint {
             val xR = W - MG - rightW; val xC = MG + leftW; val xL = MG
             val y0 = y
             cell(xR, y0, rightW, ROW_H, "به نام یکتای بی‌همتا", 10.5f, true, true, true)
-            cell(xR, y0 + ROW_H, rightW, ROW_H * 2, "نام و نام خانوادگی:", 10f, false, false, false, top = true)
+            cell(xR, y0 + ROW_H, rightW, ROW_H * 2,
+                if (studentName.isNotBlank()) "نام و نام خانوادگی: " + studentName else "نام و نام خانوادگی:", 10f, studentName.isNotBlank(), false, false, top = true)
             cell(xC, y0, centerW, ROW_H, "سوالات آزمون " + head.title, 12f, true, true, true)
-            cell(xC, y0 + ROW_H, centerW, ROW_H, "تاریخ امتحان: " + head.date, 10f, false, true, false)
+            cell(xC, y0 + ROW_H, centerW, ROW_H, "تاریخ امتحان: " + head.date + (if (head.time.isNotBlank()) "      ساعت شروع: " + head.time else ""), 10f, false, true, false)
             val pages = if (totalPages > 0) faStr(totalPages.toString()) else "۲"
             cell(xC, y0 + ROW_H * 2, centerW, ROW_H,
                 (if (head.school.isNotBlank()) head.school else "مدرسه: ............") + "      تعداد صفحه: " + pages, 10f, false, true, false)
@@ -317,7 +354,7 @@ object ExamPrint {
     }
 
     /** فایل PDF را در پوشهٔ اشتراک‌گذاری برنامه می‌سازد و برمی‌گرداند (باید روی نخ پس‌زمینه صدا زده شود) */
-    fun render(context: Context, bookName: String, exam: Exam, mode: Mode): File {
+    fun render(context: Context, bookName: String, exam: Exam, mode: Mode, info: PrintInfo? = null): File {
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val safe = exam.title.replace(Regex("[\\\\/:*?\"<>|\\n]"), " ").trim().ifBlank { "exam" }
@@ -329,24 +366,27 @@ object ExamPrint {
         val file = File(dir, "$safe - $suffix.pdf")
         val doc = PdfDocument()
         fonts = loadFonts(context)
-        val st = AppSettings.load(context)
+        val pi = info ?: PrintInfoStore.defaults(context, exam)
         val head = Head(
             title = exam.title,
-            grade = st.gradeName.ifBlank { bookName },
-            school = st.schoolName,
-            teacher = st.teacherName,
-            date = PersianDate.format(System.currentTimeMillis()),
-            minutes = exam.timeLimitMin
+            grade = pi.grade.ifBlank { bookName },
+            school = pi.school.trim(),
+            teacher = pi.teacher.trim(),
+            date = pi.date.trim(),
+            time = pi.time.trim(),
+            minutes = pi.minutes
         )
         var used = 0
         val w = Writer(doc, exam.title)
         try {
             val qs = exam.questions
             if (mode != Mode.KEY_ONLY) {
-                // یک بار آزمایشی برای شمردن صفحه‌ها (برای «تعداد صفحه» در سربرگ)، بار دوم خروجی اصلی
+                // یک بار آزمایشی برای شمردن صفحه‌ها (برای «تعداد صفحه» در سربرگ)
                 val dry = PdfDocument()
                 val n = try { Sheet(dry, head, 0).build(exam) } finally { dry.close() }
-                used = Sheet(doc, head, n).build(exam)
+                // برای هر دانش‌آموزِ فهرست یک برگ با نامِ خودش؛ بدون فهرست یک برگ با جای خالی
+                val names = pi.students.map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("") }
+                for (nm in names) used += Sheet(doc, head, n, used, nm).build(exam)
             }
             w.pageNo = used
             if (mode != Mode.QUESTIONS) {
