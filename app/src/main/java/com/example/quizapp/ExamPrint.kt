@@ -40,7 +40,7 @@ object ExamPrint {
         fun newPage() {
             finishPage()
             pageNo++
-            page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, pageOffset + pageNo).create())
+            page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, pageNo).create())
             canvas = page!!.canvas
             canvas!!.drawColor(Color.WHITE)
             y = M.toFloat()
@@ -256,7 +256,7 @@ object ExamPrint {
         private fun newPage() {
             finishPage(last = false)
             pageNo++
-            page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, pageNo).create())
+            page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, pageOffset + pageNo).create())
             cv = page!!.canvas
             cv!!.drawColor(Color.WHITE)
             y = 26f
