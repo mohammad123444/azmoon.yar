@@ -292,14 +292,14 @@ object ExamPrint {
             val numP = paint(11f, true)
             if (qs.isEmpty()) newPage()
             qs.forEachIndexed { i, q ->
-                val qLay = lay(q.q.trim(), body, textW.toInt())
+                val qLay = lay(MathPlain.toPrint(q.q.trim()), body, textW.toInt())
                 var h = PAD * 0.7f + qLay.height
                 // گزینه‌ها: کنار هم و در صورت نیاز چندخطی (با کادر خالی)
                 val optLines = ArrayList<List<Opt>>()
                 if (q.isTest) {
                     var cur = ArrayList<Opt>(); var used = 0f
                     for (o in q.options) {
-                        val txt = o.trim()
+                        val txt = MathPlain.toPrint(o.trim())
                         val tw = Math.ceil(Layout.getDesiredWidth(txt, optP).toDouble()).toFloat().coerceAtMost(textW - 20f)
                         val l = lay(txt, optP, tw.toInt() + 2)
                         val itemW = 8f + 5f + tw + 2f
@@ -396,8 +396,8 @@ object ExamPrint {
                 w.rule()
                 qs.forEachIndexed { i, q ->
                     val ans = if (q.isTest && q.correct in q.options.indices) {
-                        labels.getOrElse(q.correct) { fa(q.correct + 1) } + ") " + q.options[q.correct].trim()
-                    } else q.a.trim()
+                        labels.getOrElse(q.correct) { fa(q.correct + 1) } + ") " + MathPlain.toPrint(q.options[q.correct].trim())
+                    } else MathPlain.toPrint(q.a.trim())
                     w.block(fa(i + 1) + ") " + ans, paint(12.5f), gapAfter = 7f, keepTogether = false)
                 }
             }

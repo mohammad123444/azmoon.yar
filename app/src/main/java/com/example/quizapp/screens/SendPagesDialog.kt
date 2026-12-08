@@ -186,7 +186,7 @@ fun SendPagesDialog(
         scope.launch {
             busy = true
             val baseMsg = if (withPrompts && promptText.isNotBlank()) promptText.trim() else baseName
-            val msg = if (samplesOn) ExamPrompts.sampleRule(t - f + 1, samplePageCount) + baseMsg else baseMsg
+            val msg = if (samplesOn) ExamPrompts.sampleRule(t - f + 1, samplePageCount) + baseMsg + ExamPrompts.sampleReminder(samplePageCount) else baseMsg
             if (withPrompts && promptText.isNotBlank()) {
                 try {
                     val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -329,6 +329,20 @@ fun SendPagesDialog(
                                             fontSize = Ds.fsCaption
                                         )
                                     }
+                                }
+                                if (sampleFiles.isNotEmpty()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    val sampleHint: String
+                                    val sampleOk: Boolean
+                                    when {
+                                        tickSummary -> { sampleHint = "⚠️ در «مرور درس» نمونهٔ معلم فرستاده نمی‌شود؛ سوال (تستی یا تشریحی) را انتخاب کنید."; sampleOk = false }
+                                        promptText.isBlank() -> { sampleHint = "⚠️ نمونه فقط وقتی فرستاده می‌شود که تستی یا تشریحی را تیک بزنید."; sampleOk = false }
+                                        else -> { sampleHint = "✓ $samplePageCount صفحهٔ نمونهٔ معلم آخر فایل می‌آید و هوش مصنوعی موظف است سبک سوال‌ها را از آن‌ها بگیرد."; sampleOk = true }
+                                    }
+                                    Text(
+                                        sampleHint, fontSize = Ds.fsCaption,
+                                        color = if (sampleOk) GreenDark else com.example.quizapp.ui.theme.Danger
+                                    )
                                 }
 
                                 Spacer(Modifier.height(12.dp))
