@@ -311,11 +311,12 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
                                             )
                                         }
                                         Spacer(Modifier.width(12.dp))
-                                        Text(
-                                            opt, fontSize = Ds.fsBody, lineHeight = 23.sp,
-                                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                                        RichText(
+                                            text = opt, fontSize = Ds.fsBody, lineHeight = 23.sp,
+                                            bold = sel,
                                             color = animSel(sel, cs.onPrimaryContainer, cs.onSurface),
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier.weight(1f),
+                                            touchable = false
                                         )
                                     }
                                     Spacer(Modifier.height(8.dp))

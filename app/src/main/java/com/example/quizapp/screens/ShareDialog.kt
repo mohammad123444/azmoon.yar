@@ -760,10 +760,12 @@ fun ShareExamDialog(
             title = { Text("سوال ${qi + 1} — ${if (q.isTest) "تستی" else "تشریحی"}") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(q.q, fontSize = Ds.fsTitle, lineHeight = 24.sp)
+                    RichText(text = q.q, color = MaterialTheme.colorScheme.onSurface, fontSize = Ds.fsTitle, lineHeight = 24.sp)
                     if (q.options.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
-                        q.options.forEachIndexed { oi, option -> Text("${oi + 1}) $option", fontSize = Ds.fsBody) }
+                        q.options.forEachIndexed { oi, option ->
+                            RichText(text = "${oi + 1}) $option", color = MaterialTheme.colorScheme.onSurface, fontSize = Ds.fsBody)
+                        }
                     }
                     Spacer(Modifier.height(12.dp))
                     Text("پاسخ صحیح / پاسخ‌نامه", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)

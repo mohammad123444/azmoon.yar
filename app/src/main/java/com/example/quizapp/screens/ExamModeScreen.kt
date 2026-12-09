@@ -705,6 +705,7 @@ private fun ExamOptionCard(number: Int, text: String, selected: Boolean, onClick
                 fontWeight = FontWeight.Bold
             )
         }
-        Text(text, fontSize = Ds.fsTitle, color = cs.onSurface, modifier = Modifier.weight(1f))
+        // گزینه ممکن است فرمول داشته باشد (مثلاً ماتریس یا بردار)؛ لمس از روی فرمول رد می‌شود تا کلیکِ کارت کار کند
+        RichText(text = text, color = cs.onSurface, fontSize = Ds.fsTitle, modifier = Modifier.weight(1f), touchable = false)
     }
 }

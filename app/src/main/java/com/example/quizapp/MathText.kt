@@ -203,8 +203,8 @@ object MathText {
 <script src="auto-render.min.js"></script>
 <style>
 html,body{margin:0;padding:0;background:transparent;}
-body{direction:rtl;text-align:right;font-family:sans-serif;color:__COLOR__;font-size:__SIZE__px;line-height:1.75;word-wrap:break-word;overflow-wrap:break-word;}
-.katex{direction:ltr;unicode-bidi:isolate;font-size:1.08em;}
+body{direction:rtl;text-align:right;font-family:sans-serif;color:__COLOR__;font-size:__SIZE__px;font-weight:__W__;line-height:1.75;word-wrap:break-word;overflow-wrap:break-word;}
+.katex{direction:ltr;unicode-bidi:isolate;font-size:1.08em;white-space:normal;}
 .katex-display{overflow-x:auto;overflow-y:hidden;direction:ltr;}
 </style></head>
 <body><div id="c">__BODY__</div>
@@ -249,8 +249,9 @@ try{ new ResizeObserver(report).observe(document.getElementById('c')); }catch(e)
 if (document.fonts && document.fonts.ready) { document.fonts.ready.then(report); }
 </script></body></html>"""
 
-    fun buildHtml(text: String, cssColor: String, fontPx: Float): String =
+    fun buildHtml(text: String, cssColor: String, fontPx: Float, bold: Boolean = false): String =
         template
+            .replace("__W__", if (bold) "700" else "400")
             .replace("__COLOR__", cssColor)
             .replace("__SIZE__", fontPx.toString())
             .replace("__FA__", if (usesPersianDigits(text)) "true" else "false")

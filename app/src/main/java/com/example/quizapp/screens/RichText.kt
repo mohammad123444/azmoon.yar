@@ -3,6 +3,7 @@ package com.example.quizapp.screens
 import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
+import android.view.MotionEvent
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -32,19 +34,29 @@ fun RichText(
     color: Color,
     fontSize: TextUnit,
     lineHeight: TextUnit = TextUnit.Unspecified,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** false: لمس‌ها از روی فرمول رد می‌شود تا کارتِ قابل‌لمسِ دورش (مثلاً گزینهٔ آزمون) کار کند */
+    touchable: Boolean = true,
+    bold: Boolean = false
 ) {
     if (MathText.needsMath(text)) {
-        MathWebView(text = text, color = color, fontSizeSp = fontSize.value, modifier = modifier)
+        MathWebView(text = text, color = color, fontSizeSp = fontSize.value, bold = bold, touchable = touchable, modifier = modifier)
     } else {
         Text(
             text = text,
             color = color,
             fontSize = fontSize,
             lineHeight = lineHeight,
+            fontWeight = if (bold) FontWeight.Bold else null,
             modifier = modifier
         )
     }
+}
+
+/** WebView که لمس را نمی‌گیرد؛ برای فرمولِ داخل کارت‌های قابل‌کلیک */
+private class PassThroughWebView(ctx: android.content.Context) : WebView(ctx) {
+    override fun onTouchEvent(event: MotionEvent?): Boolean = false
+    override fun dispatchTouchEvent(event: MotionEvent?): Boolean = false
 }
 
 private class HeightBridge(private val callback: (Int) -> Unit) {
@@ -56,14 +68,16 @@ private class HeightBridge(private val callback: (Int) -> Unit) {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun MathWebView(text: String, color: Color, fontSizeSp: Float, modifier: Modifier) {
+private fun MathWebView(text: String, color: Color, fontSizeSp: Float, bold: Boolean, touchable: Boolean, modifier: Modifier) {
     val density = LocalDensity.current
     val fontPx = fontSizeSp * density.fontScale
     val argb = color.toArgb()
     val cssColor = "rgb(${(argb shr 16) and 255},${(argb shr 8) and 255},${argb and 255})"
-    val html = remember(text, cssColor, fontPx) { MathText.buildHtml(text, cssColor, fontPx) }
+    val html = remember(text, cssColor, fontPx, bold) { MathText.buildHtml(text, cssColor, fontPx, bold) }
 
-    val heightState = remember(html) { mutableIntStateOf(40) }
+    // یک state ثابت: پل جاوااسکریپت فقط یک بار (در factory) ساخته می‌شود و باید همیشه همین state را به‌روز کند.
+    // (قبلاً با هر متنِ تازه یک state تازه ساخته می‌شد و پل به state قدیمی می‌نوشت؛ نتیجه: ارتفاع روی ۴۰ می‌ماند و سوال بریده می‌شد)
+    val heightState = remember { mutableIntStateOf(40) }
     val holder = remember { arrayOfNulls<WebView>(1) }
     DisposableEffect(Unit) {
         onDispose {
@@ -75,7 +89,7 @@ private fun MathWebView(text: String, color: Color, fontSizeSp: Float, modifier:
     AndroidView(
         modifier = modifier.fillMaxWidth().height(heightState.intValue.dp),
         factory = { ctx ->
-            WebView(ctx).apply {
+            (if (touchable) WebView(ctx) else PassThroughWebView(ctx)).apply {
                 holder[0] = this
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 settings.javaScriptEnabled = true
