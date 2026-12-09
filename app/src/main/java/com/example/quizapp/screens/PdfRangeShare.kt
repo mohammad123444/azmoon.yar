@@ -94,6 +94,15 @@ private fun samplePageList(files: List<File>): List<Triple<File, Boolean, Int>> 
     return all.take(MAX_SAMPLE_PAGES)
 }
 
+/** پیش‌نمایش صفحه‌های نمونه‌سوال معلم (حداکثر ۸ صفحه) برای نشان دادن داخل پنجرهٔ شبیه‌سازی */
+suspend fun sampleThumbs(files: List<File>, width: Int = 800): List<android.graphics.Bitmap> = withContext(Dispatchers.IO) {
+    samplePageList(files).mapNotNull { p ->
+        try {
+            if (p.second) PdfPages.preview(p.first, p.third, width) else decodeForPdf(p.first, width)
+        } catch (e: Throwable) { null }
+    }
+}
+
 suspend fun countSamplePages(files: List<File>): Int = withContext(Dispatchers.IO) { samplePageList(files).size }
 
 /** تعداد کل صفحه‌های فایل‌های آزمون (هر صفحهٔ PDF و هر عکس = یک صفحه) */

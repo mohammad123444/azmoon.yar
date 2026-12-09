@@ -30,7 +30,8 @@ sealed interface Screen {
     object Online : Screen
     object Search : Screen
     object Library : Screen
-    data class LibraryBook(val id: String, val title: String) : Screen
+    /** sim = باز شدن از «شبیه‌سازی آزمون معلم» در آزمون‌ساز (برگشت به آزمون‌ساز، ارسال با نمونهٔ معلم) */
+    data class LibraryBook(val id: String, val title: String, val sim: Boolean = false) : Screen
     data class StudentBook(val bookName: String) : Screen
     data class StudentChapter(val bookName: String, val chapter: String) : Screen
     data class Setup(val bookName: String, val exam: Exam) : Screen
@@ -78,7 +79,7 @@ fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayList<String
             is Screen.Online -> arrayListOf("online")
             is Screen.Search -> arrayListOf("search")
             is Screen.Library -> arrayListOf("library")
-            is Screen.LibraryBook -> arrayListOf("libbook", s.id, s.title)
+            is Screen.LibraryBook -> arrayListOf("libbook", s.id, s.title, if (s.sim) "1" else "0")
             is Screen.Import -> arrayListOf("import", if (s.prefill.length <= MAX_SAVED_PREFILL) s.prefill else "", s.book, s.chapter)
             is Screen.StudentBook -> arrayListOf("sbook", s.bookName)
             is Screen.StudentChapter -> arrayListOf("schap", s.bookName, s.chapter)
@@ -120,7 +121,7 @@ fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayList<String
                 "online" -> Screen.Online
                 "search" -> Screen.Search
                 "library" -> Screen.Library
-                "libbook" -> Screen.LibraryBook(l[1], l[2])
+                "libbook" -> Screen.LibraryBook(l[1], l[2], l.getOrNull(3) == "1")
                 "import" -> Screen.Import(l.getOrElse(1) { "" }, l.getOrElse(2) { "" }, l.getOrElse(3) { "" })
                 "sbook" -> Screen.StudentBook(l[1])
                 "schap" -> Screen.StudentChapter(l[1], l[2])
@@ -170,7 +171,7 @@ object NavRules {
         is Screen.Online -> env.onlineParent()
         is Screen.Search -> Screen.Import()
         is Screen.Library -> Screen.Home
-        is Screen.LibraryBook -> Screen.Library
+        is Screen.LibraryBook -> if (s.sim) Screen.Import() else Screen.Library
         is Screen.StudentBook -> Screen.Home
         is Screen.StudentChapter ->
             if (env.hasChapters(s.bookName) && env.onlyChapter(s.bookName) == null) Screen.StudentBook(s.bookName) else Screen.Home
@@ -192,7 +193,8 @@ object NavRules {
 
     // صفحهٔ اصلیِ تبی که الان در آن هستیم (دکمهٔ «خانه» به همین‌جا برمی‌گردد)
     fun tabRootOf(s: Screen): Screen = when (s) {
-        is Screen.Library, is Screen.LibraryBook -> Screen.Library
+        is Screen.LibraryBook -> if (s.sim) Screen.Import() else Screen.Library
+        is Screen.Library -> Screen.Library
         is Screen.Import, is Screen.Search, is Screen.Online -> Screen.Import()
         is Screen.InService -> Screen.Import()
         is Screen.TeacherHub, is Screen.ResultsList, is Screen.ResultReview, is Screen.AnalysisList, is Screen.ItemAnalysis,

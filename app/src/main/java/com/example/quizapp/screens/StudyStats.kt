@@ -65,7 +65,7 @@ object StudyStats {
         val last = p.getLong("lastDay", -10L)
         val streak = if (last >= today - 1) p.getInt("streak", 0) else 0
         val count = if (p.getLong("countDay", -10L) == today) p.getInt("count", 0) else 0
-        return Snap(streak, count, p.getInt("goal", 10))
+        return Snap(streak, count, 0)
     }
 
     /** پایان یک آزمون را ثبت می‌کند و وضعیتِ تازه را برمی‌گرداند */
@@ -81,12 +81,11 @@ object StudyStats {
         }
         val before = if (p.getLong("countDay", -10L) == today) p.getInt("count", 0) else 0
         val after = before + answered.coerceAtLeast(0)
-        val goal = p.getInt("goal", 10)
         p.edit()
             .putLong("lastDay", today).putInt("streak", streak)
             .putLong("countDay", today).putInt("count", after)
             .apply()
-        return Snap(streak, after, goal, goalJustReached = before < goal && after >= goal)
+        return Snap(streak, after, 0)
     }
 
     /** رگه و هدف برای پشتیبان‌گیری (JSON) */
@@ -119,29 +118,25 @@ object StudyStats {
     }
 }
 
-/** کارت کوچکِ صفحهٔ اصلی: رگهٔ روزانه + نوار هدف امروز (با لمس، هدف عوض می‌شود) */
+/** کارت کوچکِ صفحهٔ اصلی: سلام و تاریخ شمسیِ امروز */
 @Composable
 fun StudyStatsCard() {
     val context = LocalContext.current
-    var snap by remember { mutableStateOf(StudyStats.read(context)) }
-    var picking by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
-    val frac = animatedFraction(if (snap.goal == 0) 0f else snap.today.toFloat() / snap.goal)
-    val noGoal = snap.goal == 0
-    val done = !noGoal && snap.today >= snap.goal
     val darkMode = cs.surface.luminance() < 0.5f
     val heroColors = if (darkMode) listOf(Color(0xFF0B3B2E), Color(0xFF136B4F)) else listOf(GreenDark, GreenPrimary)
     val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+    val date = remember { com.example.quizapp.PersianDate.parts(System.currentTimeMillis()) }
     val greeting = when {
         hour < 5 -> "شب بخیر"
         hour < 12 -> "صبح بخیر"
-        hour < 17 -> "روز بخیر"
+        hour < 16 -> "ظهر بخیر"
         hour < 20 -> "عصر بخیر"
         else -> "شب بخیر"
     }
     val onHero = Color.White
     Card(
-        modifier = Modifier.fillMaxWidth().bouncyClickable(MaterialTheme.shapes.large) { picking = true },
+        modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.cardElevation(defaultElevation = Ds.elevRaised)
@@ -152,68 +147,18 @@ fun StudyStatsCard() {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(greeting, color = onHero, fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    when {
-                        noGoal -> "امروز هم یک آزمون بده"
-                        done -> "هدف امروز انجام شد ✓"
-                        else -> "امروز ${faInt(snap.today)} از ${faInt(snap.goal)} سؤال"
-                    },
-                    color = onHero.copy(alpha = 0.9f), fontSize = Ds.fsSmall
-                )
-                Spacer(Modifier.height(Ds.spaceSm))
-                Box(
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(onHero.copy(alpha = 0.18f))
-                        .padding(horizontal = Ds.spaceSm, vertical = Ds.spaceXs)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AliveIcon("🔥", size = 16, color = onHero)
-                        Spacer(Modifier.width(Ds.spaceXs))
-                        Text(
-                            if (snap.streak > 0) "${faInt(snap.streak)} روز پیاپی" else "رگهٔ روزانه را شروع کن",
-                            fontSize = Ds.fsCaption, fontWeight = FontWeight.Bold, color = onHero
-                        )
-                    }
-                }
             }
             Spacer(Modifier.width(Ds.spaceMd))
-            Box(modifier = Modifier.size(66.dp), contentAlignment = Alignment.Center) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val sw = 8.dp.toPx()
-                    val arcSize = Size(size.width - sw, size.height - sw)
-                    val topLeft = Offset(sw / 2f, sw / 2f)
-                    drawArc(
-                        color = Color.White.copy(alpha = 0.25f), startAngle = -90f, sweepAngle = 360f, useCenter = false,
-                        topLeft = topLeft, size = arcSize, style = Stroke(width = sw, cap = StrokeCap.Round)
-                    )
-                    drawArc(
-                        color = Color.White, startAngle = -90f, sweepAngle = 360f * (if (noGoal) 0f else frac.coerceIn(0f, 1f)), useCenter = false,
-                        topLeft = topLeft, size = arcSize, style = Stroke(width = sw, cap = StrokeCap.Round)
-                    )
-                }
-                Text(
-                    if (noGoal) faInt(snap.streak) else faInt((frac * 100).toInt().coerceIn(0, 100)) + "٪",
-                    color = onHero, fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold
-                )
+            // تاریخ شمسیِ امروز به‌جای حلقهٔ درصد
+            Column(
+                modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(onHero.copy(alpha = 0.18f))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(date.weekday, color = onHero.copy(alpha = 0.9f), fontSize = Ds.fsCaption)
+                Text(date.day, color = onHero, fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold)
+                Text("${date.month} ${date.year}", color = onHero.copy(alpha = 0.9f), fontSize = Ds.fsCaption)
             }
         }
-    }
-    if (picking) {
-        AlertDialog(
-            onDismissRequest = { picking = false },
-            title = { Text("هدف روزانه (تعداد سؤال)") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(Ds.spaceSm)) {
-                    StudyStats.GOALS.forEach { g ->
-                        SelectRow(selected = snap.goal == g, title = if (g == 0) "بدون سؤال" else "${faInt(g)} سؤال در روز") {
-                            StudyStats.setGoal(context, g)
-                            snap = StudyStats.read(context)
-                            picking = false
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { picking = false }) { Text("بستن") } }
-        )
     }
 }

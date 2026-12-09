@@ -3,10 +3,7 @@ package com.example.quizapp.screens
 import android.provider.Settings
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
@@ -23,6 +20,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -61,13 +63,20 @@ enum class AliveMotion { PULSE, WIGGLE, FLOAT, SHAKE, SWAY }
 /** ساعت مشترک ۰ تا ۱ که مدام تکرار می‌شود */
 val LocalAliveClock = staticCompositionLocalOf<State<Float>> { mutableStateOf(0f) }
 
-/** ساعت مشترک را برای همهٔ صفحه‌ها فراهم می‌کند؛ اگر کاربر انیمیشن‌های گوشی را خاموش کرده باشد ساکن می‌ماند */
+/**
+ * ساعت مشترک را برای همهٔ صفحه‌ها فراهم می‌کند.
+ * برای صرفه‌جویی در باتری ساعت دائماً نمی‌چرخد: فقط چند ثانیه بعد از شروع برنامه یا هر لمس حرکت می‌کند
+ * و بعد می‌ایستد (صفحه ساکن می‌شود و دیگر هر فریم دوباره کشیده نمی‌شود).
+ * اگر انیمیشن‌های گوشی خاموش یا «صرفه‌جویی باتری» روشن باشد اصلاً حرکت نمی‌کند.
+ */
 @Composable
 fun ProvideAliveClock(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val reduced = remember {
         try {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+            val off = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+            val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+            off || pm.isPowerSaveMode
         } catch (e: Exception) {
             false
         }
@@ -76,14 +85,33 @@ fun ProvideAliveClock(content: @Composable () -> Unit) {
         content()
         return
     }
-    val t = rememberInfiniteTransition(label = "aliveClock")
-    val phase = t.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing)),
-        label = "alivePhase"
-    )
-    CompositionLocalProvider(LocalAliveClock provides phase, content = content)
+    val phase = remember { mutableStateOf(0f) }
+    var kick by remember { mutableStateOf(0) }
+    val lastKick = remember { longArrayOf(0L) }
+    LaunchedEffect(kick) {
+        // دو دور کامل (حدود ۷ ثانیه) و بعد توقف کامل
+        val start = phase.value % 1f
+        val a = androidx.compose.animation.core.Animatable(start)
+        a.animateTo(start + 2f, tween(7200, easing = LinearEasing)) { phase.value = value % 1f }
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Initial)
+                        val now = System.currentTimeMillis()
+                        if (now - lastKick[0] > 6000L) {
+                            lastKick[0] = now
+                            kick++
+                        }
+                    }
+                }
+            }
+    ) {
+        CompositionLocalProvider(LocalAliveClock provides phase, content = content)
+    }
 }
 
 /** نوع حرکت مناسب هر شکلک */

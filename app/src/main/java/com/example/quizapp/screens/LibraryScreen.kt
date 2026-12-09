@@ -453,7 +453,8 @@ private fun LevelSection(title: String, count: Int, content: @Composable () -> U
 @Composable
 fun LibraryBookScreen(
     id: String, title: String, onBack: () -> Unit,
-    onGoExam: (book: String, chapter: String) -> Unit = { _, _ -> }
+    onGoExam: (book: String, chapter: String) -> Unit = { _, _ -> },
+    teacherSim: Boolean = false
 ) {
     val context = LocalContext.current
     val dir = remember { LibraryStore.dir(context) }
@@ -507,7 +508,7 @@ fun LibraryBookScreen(
                     container = GreenLight, content = GreenDark
                 ) { gotoText = ""; gotoDialog = true }
                 HeaderPill(
-                    "📤 ارسال", enabled = total > 0,
+                    if (teacherSim) "🎯 شبیه‌سازی" else "📤 ارسال", enabled = total > 0,
                     container = GreenPrimary, content = Color.White
                 ) { sendDialog = true }
             }
@@ -585,7 +586,8 @@ fun LibraryBookScreen(
             baseName = title,
             onDismiss = { sendDialog = false; pendingTarget = com.example.quizapp.PendingAi.target(context) },
             dir = dir,
-            withPrompts = true
+            withPrompts = true,
+            teacherSim = teacherSim
         )
     }
 }

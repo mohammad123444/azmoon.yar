@@ -275,7 +275,7 @@ private fun BottomTabs(screen: Screen, onGo: (Screen) -> Unit) {
             val selected = when (target) {
                 is Screen.Home -> screen is Screen.Home
                 is Screen.TeacherHub -> screen is Screen.TeacherHub
-                is Screen.Library -> screen is Screen.Library || screen is Screen.Teacher
+                is Screen.Teacher -> screen is Screen.Teacher || screen is Screen.Library
                 else -> screen is Screen.Import
             }
             NavigationBarItem(
@@ -476,14 +476,21 @@ fun AppRoot(
                     targetState = screen,
                     contentKey = { it::class },
                     transitionSpec = {
+                        // جابه‌جایی بین تب‌های اصلی: فقط محو شدنِ کوتاه (سریع و سبک)؛ لغزش و بزرگ‌نمایی فقط برای رفتن به صفحه‌های داخلی
+                        fun isTab(x: Screen) = x is Screen.Home || x is Screen.Teacher || x is Screen.TeacherHub ||
+                            x is Screen.Import || x is Screen.Library
+                        if (isTab(initialState) && isTab(targetState)) {
+                            return@transitionSpec androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(130)) togetherWith
+                                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90))
+                        }
                         val back = parentOf(initialState) == targetState
                         val dir = (if (back) -1 else 1) * (if (rtl) -1 else 1)
-                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(300, delayMillis = 90, easing = EmphasizedEasing)) +
-                            androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(420, easing = EmphasizedEasing)) { dir * it / 5 } +
-                            androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(420, easing = EmphasizedEasing), initialScale = 0.94f)) togetherWith
+                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200, delayMillis = 40, easing = EmphasizedEasing)) +
+                            androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(280, easing = EmphasizedEasing)) { dir * it / 5 } +
+                            androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(280, easing = EmphasizedEasing), initialScale = 0.94f)) togetherWith
                             (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) +
-                                androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(420, easing = EmphasizedEasing)) { -dir * it / 8 } +
-                                androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(300, easing = EmphasizedEasing), targetScale = 0.96f))
+                                androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(240, easing = EmphasizedEasing)) { -dir * it / 8 } +
+                                androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(200, easing = EmphasizedEasing), targetScale = 0.96f))
                     },
                     label = "screen"
                 ) { s ->
@@ -675,6 +682,7 @@ fun AppRoot(
                         onImported = { shared -> requestImport(shared) },
                         onOpenSearch = { screen = Screen.Search },
                         onOpenLibrary = { screen = Screen.Library },
+                        onOpenSimBook = { id, title -> screen = Screen.LibraryBook(id, title, true) },
                         onOpenPdfMaker = { screen = Screen.InService(it) },
                         onResumeAi = { b, c ->
                             if (books.any { it.name == b }) {
@@ -705,7 +713,8 @@ fun AppRoot(
                     is Screen.LibraryBook -> LibraryBookScreen(
                         id = s.id,
                         title = s.title,
-                        onBack = { screen = Screen.Library },
+                        teacherSim = s.sim,
+                        onBack = { screen = if (s.sim) Screen.Import() else Screen.Library },
                         onGoExam = { b, c ->
                             if (books.any { it.name == b }) {
                                 PendingAi.autoPaste = true

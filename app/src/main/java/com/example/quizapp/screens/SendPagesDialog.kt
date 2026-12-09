@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +45,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +81,7 @@ fun SendPagesDialog(
     var to by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
+    var askOut by remember { mutableStateOf(false) }
     // پیام همراه فایل (فقط در کتابخانه): با انتخاب‌ها ساخته می‌شود و آخرین انتخاب‌ها یادآوری می‌شود
     val prefs = remember { context.getSharedPreferences("library", android.content.Context.MODE_PRIVATE) }
     var tickTest by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_test", false)) }
@@ -108,6 +113,12 @@ fun SendPagesDialog(
     var moreOpen by remember { mutableStateOf(skipChosen.isNotEmpty() || skipCustom.isNotBlank() || tickSummary) }
     var sampleFiles by remember { mutableStateOf(if (teacherSim) savedTeacherSamples(context, bookKey) else emptyList()) }
     var samplePageCount by remember { mutableStateOf(0) }
+    // نمایش تاشوی صفحه‌های نمونه؛ وضعیت باز/بسته یادآوری می‌شود
+    var sampleOpen by remember { mutableStateOf(prefs.getBoolean("sim_sample_open", true)) }
+    var sampleThumbList by remember { mutableStateOf<List<android.graphics.Bitmap>>(emptyList()) }
+    LaunchedEffect(sampleFiles, sampleOpen) {
+        sampleThumbList = if (teacherSim && sampleOpen && sampleFiles.isNotEmpty()) sampleThumbs(sampleFiles) else emptyList()
+    }
     LaunchedEffect(Unit) { if (sampleFiles.isNotEmpty()) samplePageCount = countSamplePages(sampleFiles) }
     val samplePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<android.net.Uri> ->
         if (uris.isNotEmpty()) scope.launch {
@@ -179,7 +190,7 @@ fun SendPagesDialog(
     // نمونهٔ معلم فقط وقتی همراه می‌شود که سوال انتخاب شده باشد (نه خلاصهٔ نکته‌ها)
     val samplesOn = withPrompts && teacherSim && sampleFiles.isNotEmpty() && samplePageCount > 0 && promptText.isNotBlank() && !tickSummary
 
-    fun send() {
+    fun send(pdf: Boolean = false) {
         if (!rangeOk || f == null || t == null) {
             Toast.makeText(context, "صفحه‌ها را درست بنویسید (۱ تا $total)", Toast.LENGTH_LONG).show()
             return
@@ -195,7 +206,7 @@ fun SendPagesDialog(
         scope.launch {
             busy = true
             val baseMsg = if (withPrompts && promptText.isNotBlank()) promptText.trim() else baseName
-            val msg = if (samplesOn) ExamPrompts.sampleRule(t - f + 1, samplePageCount) + ExamPrompts.simulationRules() + baseMsg + ExamPrompts.sampleReminder(samplePageCount) else baseMsg
+            val msg = if (samplesOn) ExamPrompts.sampleRule(t - f + 1, samplePageCount) + (if (pdf) ExamPrompts.pdfOutputRules() else "") + baseMsg + ExamPrompts.sampleReminder(samplePageCount) else baseMsg
             if (withPrompts && promptText.isNotBlank()) {
                 try {
                     val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -211,13 +222,36 @@ fun SendPagesDialog(
             if (err != null) {
                 Toast.makeText(context, err, Toast.LENGTH_LONG).show()
             } else {
-                if (withPrompts && promptText.isNotBlank() && targetBook.isNotBlank()) {
+                if (!pdf && withPrompts && promptText.isNotBlank() && targetBook.isNotBlank()) {
                     prefs.edit().putString("t_book", targetBook).putString("t_chapter", targetChapter).apply()
                     com.example.quizapp.PendingAi.set(context, targetBook, targetChapter)
                 }
                 onDismiss()
             }
         }
+    }
+
+    if (askOut) {
+        AlertDialog(
+            onDismissRequest = { askOut = false },
+            title = { Text("خروجی هوش مصنوعی چه باشد؟") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = { askOut = false; send(false) },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                    ) { Text("📝 متن (برای چسباندن در برنامه)", fontWeight = FontWeight.Bold) }
+                    Button(
+                        onClick = { askOut = false; send(true) },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                    ) { Text("📄 PDF و عکس با کیفیت بالا", fontWeight = FontWeight.Bold) }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { askOut = false }) { Text("✕") } }
+        )
     }
 
     Dialog(
@@ -334,13 +368,32 @@ fun SendPagesDialog(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("✓ $samplePageCount صفحه", color = GreenDark, fontWeight = FontWeight.Bold, fontSize = Ds.fsBody)
+                                        Text(
+                                            (if (sampleOpen) "▲ " else "▼ ") + "✓ $samplePageCount صفحه",
+                                            color = GreenDark, fontWeight = FontWeight.Bold, fontSize = Ds.fsBody,
+                                            modifier = Modifier.clickable {
+                                                sampleOpen = !sampleOpen
+                                                prefs.edit().putBoolean("sim_sample_open", sampleOpen).apply()
+                                            }.padding(vertical = 8.dp)
+                                        )
                                         TextButton(onClick = { samplePicker.launch(arrayOf("application/pdf", "image/*")) }) {
                                             Text("تغییر", fontSize = Ds.fsSmall)
                                         }
                                         TextButton(onClick = {
                                             clearTeacherSamples(context, bookKey); sampleFiles = emptyList(); samplePageCount = 0
                                         }) { Text("حذف", fontSize = Ds.fsSmall) }
+                                    }
+                                    if (sampleOpen) {
+                                        sampleThumbList.forEach { bmp ->
+                                            Spacer(Modifier.height(8.dp))
+                                            Image(
+                                                bitmap = bmp.asImageBitmap(),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.FillWidth,
+                                                modifier = Modifier.fillMaxWidth().clip(androidx.compose.material3.MaterialTheme.shapes.small)
+                                            )
+                                        }
+                                        Spacer(Modifier.height(6.dp))
                                     }
                                     if (promptText.isBlank()) {
                                         Text(
@@ -519,7 +572,7 @@ fun SendPagesDialog(
                         shape = androidx.compose.material3.MaterialTheme.shapes.medium
                     ) { AliveIcon("✕", size = 18) }
                     Button(
-                        onClick = { send() },
+                        onClick = { if (teacherSim && samplesOn && rangeOk) askOut = true else send() },
                         enabled = ready && !busy && (!teacherSim || samplesOn),
                         modifier = Modifier.weight(2f).height(46.dp),
                         shape = androidx.compose.material3.MaterialTheme.shapes.medium,

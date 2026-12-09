@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -182,15 +183,15 @@ fun HeaderActionButton(label: String, onClick: () -> Unit) {
 fun EmptyHint(icon: String, text: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     val title = text.substringBefore('\n')
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "emptyFloat")
-    val bob by t.animateFloat(
-        initialValue = -6f, targetValue = 6f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(1800, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-            androidx.compose.animation.core.RepeatMode.Reverse
-        ),
-        label = "emptyBob"
-    )
+    // شناور شدن فقط چند بار و بعد ایستادن (صرفه‌جویی در باتری)
+    val bobAnim = remember { androidx.compose.animation.core.Animatable(-6f) }
+    LaunchedEffect(Unit) {
+        repeat(3) {
+            bobAnim.animateTo(6f, androidx.compose.animation.core.tween(1800, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            bobAnim.animateTo(-6f, androidx.compose.animation.core.tween(1800, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        }
+    }
+    val bob = bobAnim.value
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = Ds.spaceXl, bottom = Ds.spaceSm, start = Ds.spaceLg, end = Ds.spaceLg),
         horizontalAlignment = Alignment.CenterHorizontally

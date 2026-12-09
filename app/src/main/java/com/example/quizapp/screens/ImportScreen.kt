@@ -89,6 +89,7 @@ fun ImportScreen(
     onImported: (SharedExam) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenLibrary: () -> Unit = {},
+    onOpenSimBook: (id: String, title: String) -> Unit = { _, _ -> },
     onOpenPdfMaker: (mode: Int) -> Unit = {},
     onResumeAi: (book: String, chapter: String) -> Unit = { _, _ -> }
 ) {
@@ -98,7 +99,6 @@ fun ImportScreen(
 
     // «شبیه‌سازی آزمون معلم»: اول کتاب انتخاب می‌شود، بعد پنجرهٔ ارسال (کتاب + نمونهٔ معلم)
     var simPick by rememberSaveable { mutableStateOf(false) }
-    var simBookId by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var pickedUri by remember { mutableStateOf<Uri?>(null) }
     var inspection by remember { mutableStateOf<FileInspection?>(null) }
@@ -212,42 +212,29 @@ fun ImportScreen(
         PendingAiBanner(onGo = onResumeAi)
         if (simPick) {
             val libBooks = remember { com.example.quizapp.LibraryStore.saved(context) }
-            val chosen = libBooks.firstOrNull { it.id == simBookId }
-            if (chosen == null) {
-                AlertDialog(
-                    onDismissRequest = { simPick = false },
-                    title = { Text("کدام کتاب؟") },
-                    text = {
-                        if (libBooks.isEmpty()) {
-                            Text("هنوز کتابی در کتابخانه نیست. از «مدیریت ← کتاب‌ها» یک کتاب اضافه کنید.")
-                        } else {
-                            Column(
-                                modifier = Modifier.verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                libBooks.forEach { b ->
-                                    OutlinedButton(
-                                        onClick = { simBookId = b.id },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) { Text(b.title, maxLines = 1) }
-                                }
+            AlertDialog(
+                onDismissRequest = { simPick = false },
+                title = { Text("کدام کتاب؟") },
+                text = {
+                    if (libBooks.isEmpty()) {
+                        Text("هنوز کتابی در کتابخانه نیست. از «مدیریت ← کتاب‌ها» یک کتاب اضافه کنید.")
+                    } else {
+                        Column(
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            libBooks.forEach { b ->
+                                OutlinedButton(
+                                    onClick = { simPick = false; onOpenSimBook(b.id, b.title) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(b.title, maxLines = 1) }
                             }
                         }
-                    },
-                    confirmButton = {},
-                    dismissButton = { TextButton(onClick = { simPick = false }) { Text("✕") } }
-                )
-            } else {
-                SendPagesDialog(
-                    files = listOf(com.example.quizapp.LibraryStore.fileName(chosen.id)),
-                    currentPage = 1,
-                    baseName = chosen.title,
-                    onDismiss = { simPick = false; simBookId = "" },
-                    dir = com.example.quizapp.LibraryStore.dir(context),
-                    withPrompts = true,
-                    teacherSim = true
-                )
-            }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = { TextButton(onClick = { simPick = false }) { Text("✕") } }
+            )
         }
         Spacer(Modifier.height(8.dp))
 

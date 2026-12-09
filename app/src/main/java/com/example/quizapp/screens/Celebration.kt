@@ -80,13 +80,8 @@ fun ScoreCelebration(correct: Int, total: Int, wrong: Int) {
     }
 }
 
-/** خلاصهٔ رگه و هدف امروز، زیر نمرهٔ پایان آزمون */
+/** رگه و هدف روزانه حذف شده‌اند؛ این تابع فقط برای سازگاری با صفحه‌ها می‌ماند و چیزی نشان نمی‌دهد */
 @Composable
+@Suppress("UNUSED_PARAMETER")
 fun StreakResultChip(stats: StudyStats.Snap) {
-    val warn = Tones.warn()
-    val msg = buildString {
-        append("🔥 ${faInt(stats.streak)} روز پیاپی")
-        if (stats.goal > 0) append(if (stats.goalJustReached) "  ·  هدف امروز انجام شد ✓" else "  ·  امروز ${faInt(stats.today)} از ${faInt(stats.goal)} سؤال")
-    }
-    StaggerIn(4) { Pill(msg, container = warn.container, content = warn.content) }
 }

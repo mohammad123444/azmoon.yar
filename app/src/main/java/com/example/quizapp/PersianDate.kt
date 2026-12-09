@@ -45,4 +45,29 @@ object PersianDate {
         )
         return toPersianDigits(String.format(Locale.US, "%04d/%02d/%02d", jy, jm, jd))
     }
+
+    private val MONTHS = listOf(
+        "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+        "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
+    )
+
+    /** روز هفته، شمارهٔ روز و نام ماهِ شمسیِ لحظهٔ داده‌شده (برای کارت صفحهٔ اصلی) */
+    class Parts(val weekday: String, val day: String, val month: String, val year: String)
+
+    fun parts(millis: Long): Parts {
+        val cal = Calendar.getInstance().apply { timeInMillis = millis }
+        val (jy, jm, jd) = gregorianToJalali(
+            cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH)
+        )
+        val weekday = when (cal.get(Calendar.DAY_OF_WEEK)) {
+            Calendar.SATURDAY -> "شنبه"
+            Calendar.SUNDAY -> "یکشنبه"
+            Calendar.MONDAY -> "دوشنبه"
+            Calendar.TUESDAY -> "سه‌شنبه"
+            Calendar.WEDNESDAY -> "چهارشنبه"
+            Calendar.THURSDAY -> "پنجشنبه"
+            else -> "جمعه"
+        }
+        return Parts(weekday, toPersianDigits(jd.toString()), MONTHS[(jm - 1).coerceIn(0, 11)], toPersianDigits(jy.toString()))
+    }
 }
