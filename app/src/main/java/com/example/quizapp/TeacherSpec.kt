@@ -9,7 +9,13 @@ enum class SpecType(val title: String) {
 }
 
 /** یک سطر از «نقشهٔ موضوع‌ها»: سوالِ نمونه از کدام بخش یا صفحهٔ کتاب است */
-data class TopicRef(val type: SpecType?, val section: String, val page: String)
+data class TopicRef(
+    val type: SpecType?, val section: String, val page: String,
+    /** نوع بخشِ کتاب که سوال از آن آمده (مثلاً واژه‌آموزی، پایان درس، کلیدواژه، تمرین)؛ خالی = نامشخص */
+    val part: String = "",
+    /** نسبت سوال به کتاب؛ یکی از RELATIONS یا خالی */
+    val relation: String = ""
+)
 
 /**
  * «مشخصات آزمون معلم»: خروجی مرحلهٔ اول (تحلیل نمونه). هوش مصنوعی آن را در قالب ثابتی می‌نویسد،
@@ -25,7 +31,8 @@ data class TopicRef(val type: SpecType?, val section: String, val page: String)
  *   سختی: متوسط
  *   دستور جای‌خالی: جاهای خالی را کامل کنید
  *   نقشهٔ موضوع‌ها:
- *   1. تستی | فصل ۲ درس ۱ | صفحهٔ ۱۴
+ *   1. تستی | فصل ۲ درس ۱ | صفحهٔ ۱۴ | بخش: واژه‌آموزی | نسبت: عین کتاب
+ *   (دو ستون آخر اختیاری‌اند؛ مشخصات قدیمی بدون آن‌ها هم خوانده می‌شود)
  */
 class TeacherSpec(
     val counts: Map<SpecType, Int>,
@@ -37,6 +44,37 @@ class TeacherSpec(
     val topics: List<TopicRef>
 ) {
     val total: Int get() = counts.values.sum()
+
+    /** توزیع «بخش‌های کتاب» که معلم دستی اصلاح کرده؛ null یعنی همان توزیع تحلیل نمونه */
+    var partsEdit: List<Pair<String, Int>>? = null
+
+    /** تعداد سوال‌های نمونه از هر «بخش کتاب» (واژه‌آموزی، پایان درس، ...) به ترتیب اولین دیده‌شدن */
+    fun partCounts(): List<Pair<String, Int>> {
+        val map = LinkedHashMap<String, Int>()
+        for (t in topics) {
+            val k = t.part.trim()
+            if (k.isEmpty() || k == "نامشخص") continue
+            map[k] = (map[k] ?: 0) + 1
+        }
+        return map.map { it.key to it.value }
+    }
+
+    /** نسخهٔ تازه با توزیع بخش‌های اصلاح‌شده (null = برگشت به توزیع تحلیل)؛ برای اینکه Compose تغییر را ببیند */
+    fun withParts(p: List<Pair<String, Int>>?): TeacherSpec =
+        TeacherSpec(counts, bareme, order, levels, difficulty, phrases, topics).also { it.partsEdit = p?.takeIf { l -> l.isNotEmpty() } }
+
+    /** توزیع بخش‌ها با در نظر گرفتن اصلاح معلم */
+    fun effectiveParts(): List<Pair<String, Int>> = partsEdit?.takeIf { it.isNotEmpty() } ?: partCounts()
+
+    /** تعداد سوال‌های نمونه به تفکیک «نسبت به کتاب» (به ترتیب ثابت RELATIONS) */
+    fun relationCounts(): List<Pair<String, Int>> {
+        val map = LinkedHashMap<String, Int>()
+        for (t in topics) {
+            if (t.relation.isBlank()) continue
+            map[t.relation] = (map[t.relation] ?: 0) + 1
+        }
+        return RELATIONS.filter { map.containsKey(it) }.map { it to map.getValue(it) }
+    }
 
     /** ترتیب نوع‌ها در برگه؛ فقط نوع‌هایی که تعدادشان بیشتر از صفر است (نوع‌های ناگفته در انتها به ترتیب رایج) */
     fun effectiveOrder(active: Collection<SpecType>): List<SpecType> {
@@ -58,6 +96,10 @@ class TeacherSpec(
         if (difficulty.isNotBlank()) out.add("سختی: $difficulty")
         val sections = topicCounts()
         if (sections.isNotEmpty()) out.add("نقشهٔ موضوع‌ها: ${sections.size} بخش")
+        val parts = effectiveParts()
+        if (parts.isNotEmpty()) out.add("بخش‌های کتاب: " + parts.joinToString("  •  ") { "${it.first} ${it.second}" })
+        val rel = relationCounts()
+        if (rel.isNotEmpty()) out.add("نسبت به کتاب: " + rel.joinToString("  •  ") { "${it.first} ${it.second}" })
         return out
     }
 
@@ -75,6 +117,44 @@ class TeacherSpec(
 
     companion object {
         val DEFAULT_ORDER = listOf(SpecType.TEST, SpecType.BLANK, SpecType.TF, SpecType.ESSAY)
+
+        /** نسبت یک سوال به کتاب (برچسب‌های ثابت؛ برنامه هر نوشتهٔ هوش مصنوعی را به یکی از این‌ها نگاشت می‌کند) */
+        const val REL_VERBATIM = "عین کتاب"
+        const val REL_NEW_DATA = "عدد یا داده تازه"
+        const val REL_NEW_SITUATION = "موقعیت تازه"
+        const val REL_MIXED = "ترکیب چند بخش"
+        val RELATIONS = listOf(REL_VERBATIM, REL_NEW_DATA, REL_NEW_SITUATION, REL_MIXED)
+
+        /** نوشتهٔ آزاد را به یکی از RELATIONS نگاشت می‌کند؛ ناشناخته = خالی */
+        fun relationOf(word: String): String {
+            val w = norm(word).replace(" ", "")
+            return when {
+                w.contains("ترکیب") || w.contains("چندبخش") -> REL_MIXED
+                w.contains("عدد") || w.contains("داده") || w.contains("تغییر") -> REL_NEW_DATA
+                w.contains("موقعیت") || w.contains("تازه") || w.contains("کاربرد") -> REL_NEW_SITUATION
+                w.contains("عین") || w.contains("مستقیم") || w.contains("همان") || w.contains("خودکتاب") -> REL_VERBATIM
+                else -> ""
+            }
+        }
+
+        /** متنِ «نام بخش: تعداد» (هر بخش یک خط) را به توزیع بخش‌ها تبدیل می‌کند؛ سطر نامعتبر نادیده گرفته می‌شود */
+        fun parseParts(text: String): List<Pair<String, Int>> {
+            val out = ArrayList<Pair<String, Int>>()
+            for (raw in norm(text).split("\n")) {
+                val line = raw.trim().trimStart('-', '•', '*', ' ')
+                if (line.isEmpty()) continue
+                val m = Regex("^(.+?)\\s*[:：=]\\s*(\\d{1,3})\\s*(?:سوال)?\\s*$").find(line)
+                val name = (m?.groupValues?.get(1) ?: line).trim()
+                val n = m?.groupValues?.get(2)?.toIntOrNull() ?: 1
+                if (name.length < 2 || n <= 0) continue
+                val idx = out.indexOfFirst { it.first == name }
+                if (idx >= 0) out[idx] = name to (out[idx].second + n) else out.add(name to n)
+            }
+            return out
+        }
+
+        /** برعکس parseParts: برای نمایش در پنجرهٔ ویرایش */
+        fun partsToText(parts: List<Pair<String, Int>>): String = parts.joinToString("\n") { "${it.first}: ${it.second}" }
 
         private fun norm(s: String): String {
             val sb = StringBuilder()
@@ -109,6 +189,28 @@ class TeacherSpec(
         private val baremRe = Regex("بارم[^:：\\d]*[:：]?\\s*(\\d+(?:[./]\\d+)?)")
         private val topicRe = Regex("^\\s*(?:\\d{1,3}\\s*[.)\\-]\\s*)?([^|]{2,30}?)\\s*\\|\\s*([^|]*?)\\s*\\|\\s*(.+?)\\s*$")
 
+        /** یک سطر «نقشهٔ موضوع‌ها»: نوع | بخش درس | صفحه | بخش: ... | نسبت: ... (دو ستون آخر اختیاری و بی‌ترتیب) */
+        private fun parseTopic(line: String): TopicRef? {
+            val m = topicRe.find(line) ?: return null
+            val cols = line.split("|").map { it.trim() }
+            val head = cols[0].replace(Regex("^\\d{1,3}\\s*[.)\\-]\\s*"), "")
+            var part = ""
+            var rel = ""
+            val pageParts = ArrayList<String>()
+            for (c in cols.drop(2)) {
+                val k = c.indexOfFirst { it == ':' || it == '：' }
+                val key = if (k > 0) c.substring(0, k).trim() else ""
+                val v = if (k > 0) c.substring(k + 1).trim() else ""
+                when {
+                    key.startsWith("بخش") && !key.contains("درس") -> part = v.trim('«', '»', '"', ' ')
+                    key.startsWith("نسبت") -> rel = relationOf(v)
+                    else -> pageParts.add(c)
+                }
+            }
+            val page = pageParts.firstOrNull() ?: m.groupValues[3].trim()
+            return TopicRef(typeOf(head), cols.getOrElse(1) { "" }, page, part, rel)
+        }
+
         private fun clean(raw: String): List<String> =
             norm(raw).replace("\r", "").replace("**", "").replace("__", "").replace("`", "")
                 .split("\n").map { it.trim().trimStart('#', '>').trim() }
@@ -135,9 +237,9 @@ class TeacherSpec(
                 if (line.isEmpty()) continue
                 if (line.contains("نقشه") && line.contains("موضوع")) { inTopics = true; continue }
                 if (inTopics) {
-                    val m = topicRe.find(line)
-                    if (m != null) {
-                        topics.add(TopicRef(typeOf(m.groupValues[1]), m.groupValues[2].trim(), m.groupValues[3].trim()))
+                    val tr = parseTopic(line)
+                    if (tr != null) {
+                        topics.add(tr)
                         continue
                     }
                     if (line.startsWith("دستور") || line.startsWith("ترتیب") || line.startsWith("سطح") || line.startsWith("سختی")) {

@@ -52,41 +52,56 @@ suspend fun sharePdfRange(context: Context, pdf: File, from: Int, to: Int, title
     }
 }
 
-private const val MAX_SAMPLE_PAGES = 8
+/** حداکثر صفحه‌های همهٔ نمونه‌ها با هم؛ بین فایل‌ها مساوی تقسیم می‌شود تا آزمون آخر جا نماند */
+const val MAX_SAMPLE_PAGES = 12
+
+/** حداکثر تعداد نمونه‌آزمون (هر فایل یک آزمون) */
+const val MAX_SAMPLE_FILES = 3
 
 /** نمونه‌های ذخیره‌شدهٔ یک کتاب (خالی اگر نیست) */
 fun savedTeacherSamples(context: Context, key: String): List<File> =
-    File(context.filesDir, "teacher_samples/$key").listFiles()?.filter { it.isFile }?.sortedBy { it.name }.orEmpty()
+    File(context.filesDir, "teacher_samples/$key").listFiles()?.filter { it.isFile }
+        ?.sortedBy { Regex("(\\d+)").find(it.name)?.groupValues?.get(1)?.toIntOrNull() ?: 0 }.orEmpty()
 
 fun clearTeacherSamples(context: Context, key: String) {
     File(context.filesDir, "teacher_samples/$key").listFiles()?.forEach { it.delete() }
 }
 
-/** نمونه‌سوال معلم (PDF یا عکس) را برای همین کتاب (key) در حافظهٔ برنامه نگه می‌دارد؛ انتخاب قبلیِ همان کتاب پاک می‌شود */
-suspend fun importTeacherSamples(context: Context, key: String, uris: List<android.net.Uri>): List<File> = withContext(Dispatchers.IO) {
+/**
+ * نمونه‌سوال معلم (PDF یا عکس) را برای همین کتاب (key) در حافظهٔ برنامه نگه می‌دارد (حداکثر MAX_SAMPLE_FILES فایل).
+ * append=false: انتخاب قبلیِ همان کتاب پاک و جایگزین می‌شود؛ append=true: به نمونه‌های موجود اضافه می‌شود تا سقف مجاز.
+ * خروجی: فهرست همهٔ نمونه‌های ذخیره‌شده بعد از این کار.
+ */
+suspend fun importTeacherSamples(
+    context: Context, key: String, uris: List<android.net.Uri>, append: Boolean = false
+): List<File> = withContext(Dispatchers.IO) {
     val dir = File(context.filesDir, "teacher_samples/$key").apply { mkdirs() }
-    dir.listFiles()?.forEach { it.delete() }
-    val res = mutableListOf<File>()
-    for ((i, u) in uris.withIndex()) {
+    if (!append) dir.listFiles()?.forEach { it.delete() }
+    val existing = dir.listFiles()?.filter { it.isFile }.orEmpty()
+    var next = (existing.mapNotNull { Regex("sample_(\\d+)").find(it.name)?.groupValues?.get(1)?.toIntOrNull() }.maxOrNull() ?: 0) + 1
+    val room = (MAX_SAMPLE_FILES - existing.size).coerceAtLeast(0)
+    for (u in uris.take(room)) {
         try {
             val mime = context.contentResolver.getType(u).orEmpty()
-            val f = File(dir, "sample_${i + 1}." + (if (mime.contains("pdf")) "pdf" else "jpg"))
+            val f = File(dir, "sample_${next}." + (if (mime.contains("pdf")) "pdf" else "jpg"))
             val input = context.contentResolver.openInputStream(u) ?: continue
             input.use { src -> f.outputStream().use { dst -> src.copyTo(dst) } }
-            res.add(f)
+            next++
         } catch (e: Throwable) { }
     }
-    res
+    savedTeacherSamples(context, key)
 }
 
-/** صفحه‌های نمونه‌سوال معلم (حداکثر ۸ صفحه): (فایل، آیا PDF است، شمارهٔ صفحه در همان فایل) */
+/** صفحه‌های نمونه‌سوال معلم: (فایل، آیا PDF است، شمارهٔ صفحه در همان فایل)؛ سقف کل MAX_SAMPLE_PAGES و بین فایل‌ها مساوی */
 private fun samplePageList(files: List<File>): List<Triple<File, Boolean, Int>> {
+    val live = files.filter { it.exists() }.take(MAX_SAMPLE_FILES)
+    if (live.isEmpty()) return emptyList()
+    val perFile = (MAX_SAMPLE_PAGES / live.size).coerceAtLeast(1)
     val all = mutableListOf<Triple<File, Boolean, Int>>()
-    for (f in files) {
-        if (!f.exists()) continue
+    for (f in live) {
         if (com.example.quizapp.ExamFiles.isPdf(f.name)) {
             val c = try { PdfPages.pageCount(f) } catch (e: Throwable) { 0 }
-            for (i in 1..c) all.add(Triple(f, true, i))
+            for (i in 1..minOf(c, perFile)) all.add(Triple(f, true, i))
         } else {
             all.add(Triple(f, false, 1))
         }
@@ -94,7 +109,7 @@ private fun samplePageList(files: List<File>): List<Triple<File, Boolean, Int>> 
     return all.take(MAX_SAMPLE_PAGES)
 }
 
-/** پیش‌نمایش صفحه‌های نمونه‌سوال معلم (حداکثر ۸ صفحه) برای نشان دادن داخل پنجرهٔ شبیه‌سازی */
+/** پیش‌نمایش صفحه‌های نمونه‌سوال معلم برای نشان دادن داخل پنجرهٔ شبیه‌سازی */
 suspend fun sampleThumbs(files: List<File>, width: Int = 800): List<android.graphics.Bitmap> = withContext(Dispatchers.IO) {
     samplePageList(files).mapNotNull { p ->
         try {
@@ -104,6 +119,12 @@ suspend fun sampleThumbs(files: List<File>, width: Int = 800): List<android.grap
 }
 
 suspend fun countSamplePages(files: List<File>): Int = withContext(Dispatchers.IO) { samplePageList(files).size }
+
+/** تعداد صفحه‌های هر نمونه (به ترتیب فایل‌ها، بعد از سقف) */
+suspend fun samplePageCounts(files: List<File>): List<Int> = withContext(Dispatchers.IO) {
+    val pages = samplePageList(files)
+    files.filter { it.exists() }.take(MAX_SAMPLE_FILES).map { f -> pages.count { it.first == f } }
+}
 
 /** تعداد کل صفحه‌های فایل‌های آزمون (هر صفحهٔ PDF و هر عکس = یک صفحه) */
 suspend fun countExamPages(context: Context, names: List<String>, dir: File? = null): Int = withContext(Dispatchers.IO) {
