@@ -96,8 +96,8 @@ class TeacherSpec(
         if (difficulty.isNotBlank()) out.add("سختی: $difficulty")
         val sections = topicCounts()
         if (sections.isNotEmpty()) out.add("نقشهٔ موضوع‌ها: ${sections.size} بخش")
-        val parts = effectiveParts()
-        if (parts.isNotEmpty()) out.add("بخش‌های کتاب: " + parts.joinToString("  •  ") { "${it.first} ${it.second}" })
+        val bookParts = effectiveParts()
+        if (bookParts.isNotEmpty()) out.add("بخش‌های کتاب: " + bookParts.joinToString("  •  ") { "${it.first} ${it.second}" })
         val rel = relationCounts()
         if (rel.isNotEmpty()) out.add("نسبت به کتاب: " + rel.joinToString("  •  ") { "${it.first} ${it.second}" })
         return out
