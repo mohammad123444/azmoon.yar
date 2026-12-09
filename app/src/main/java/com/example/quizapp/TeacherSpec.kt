@@ -118,6 +118,33 @@ class TeacherSpec(
     companion object {
         val DEFAULT_ORDER = listOf(SpecType.TEST, SpecType.BLANK, SpecType.TF, SpecType.ESSAY)
 
+        /**
+         * چند «مشخصات» (مثلاً آزمون‌های چند سال) را یکی می‌کند: تعدادِ هر نوع میانگینِ سال‌هایی است که آن نوع را داشته‌اند،
+         * بارم و دستورها از اولین سالی که نوشته، و نقشهٔ موضوع‌ها و بخش‌های کتاب جمعِ همه است.
+         */
+        fun merge(list: List<TeacherSpec>): TeacherSpec? {
+            if (list.isEmpty()) return null
+            if (list.size == 1) return list[0]
+            val counts = LinkedHashMap<SpecType, Int>()
+            val bareme = HashMap<SpecType, String>()
+            val phrases = HashMap<SpecType, String>()
+            for (t in DEFAULT_ORDER) {
+                val vals = list.map { it.counts[t] ?: 0 }.filter { it > 0 }
+                if (vals.isNotEmpty()) counts[t] = Math.round(vals.sum().toDouble() / vals.size).toInt().coerceAtLeast(1)
+                list.firstNotNullOfOrNull { it.bareme[t]?.takeIf { b -> b.isNotBlank() } }?.let { bareme[t] = it }
+                list.firstNotNullOfOrNull { it.phrases[t]?.takeIf { b -> b.isNotBlank() } }?.let { phrases[t] = it }
+            }
+            if (counts.isEmpty()) return null
+            val order = list.firstOrNull { it.order.isNotEmpty() }?.order ?: emptyList()
+            val levels = list.map { it.levels }.filter { it.isNotBlank() }.distinct().joinToString(" / ")
+            val difficulty = list.map { it.difficulty }.filter { it.isNotBlank() }.distinct().joinToString(" / ")
+            val topics = list.flatMap { it.topics }
+            val parts = LinkedHashMap<String, Int>()
+            for (sp in list) for ((k, v) in sp.effectiveParts()) parts[k] = (parts[k] ?: 0) + v
+            return TeacherSpec(counts, bareme, order, levels, difficulty, phrases, topics)
+                .withParts(parts.map { it.key to it.value })
+        }
+
         /** نسبت یک سوال به کتاب (برچسب‌های ثابت؛ برنامه هر نوشتهٔ هوش مصنوعی را به یکی از این‌ها نگاشت می‌کند) */
         const val REL_VERBATIM = "عین کتاب"
         const val REL_NEW_DATA = "عدد یا داده تازه"

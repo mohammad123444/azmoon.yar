@@ -24,6 +24,10 @@ sealed interface Screen {
     object AnalysisList : Screen
     /** تحلیل سوال‌های یک آزمون از روی ورود آزمون‌های پاسخ داده شده (کلید گروه در «ورود آزمون‌های پاسخ داده شده») */
     data class ItemAnalysis(val groupKey: String) : Screen
+    /** «تحلیل آزمون‌های معلم» (زیر «شبیه‌سازی آزمون معلم»): نمونه‌آزمون‌های هر کتاب و سال بارگذاری و تحلیل می‌شود */
+    object TeacherAnalysis : Screen
+    /** یک تحلیل (شناسهٔ تحلیل): نمونه‌ها، ارسال برای تحلیل و ثبت مشخصات */
+    data class TeacherAnalysisEdit(val id: String) : Screen
     /** آزمون ضمن خدمت: ارسال آزمونِ آماده به هوش مصنوعی برای جدا کردن سوال و پاسخ */
     /** mode 0: سوال و پاسخ در PDF؛ mode 1: سوال تایپی + پاسخ دست‌نویس */
     data class InService(val mode: Int = 0) : Screen
@@ -75,6 +79,8 @@ fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayList<String
             is Screen.ReportCards -> arrayListOf("rcards", s.classId)
             is Screen.AnalysisList -> arrayListOf("alist")
             is Screen.ItemAnalysis -> arrayListOf("ianalysis", s.groupKey)
+            is Screen.TeacherAnalysis -> arrayListOf("tanalysis")
+            is Screen.TeacherAnalysisEdit -> arrayListOf("tanedit", s.id)
             is Screen.InService -> arrayListOf("inservice", s.mode.toString())
             is Screen.Online -> arrayListOf("online")
             is Screen.Search -> arrayListOf("search")
@@ -117,6 +123,8 @@ fun screenSaver(booksProvider: () -> List<Book>): Saver<Screen, ArrayList<String
                 "rcards" -> Screen.ReportCards(l.getOrElse(1) { "" })
                 "alist" -> Screen.AnalysisList
                 "ianalysis" -> Screen.ItemAnalysis(l[1])
+                "tanalysis" -> Screen.TeacherAnalysis
+                "tanedit" -> Screen.TeacherAnalysisEdit(l[1])
                 "inservice" -> Screen.InService(l.getOrNull(1)?.toIntOrNull() ?: 0)
                 "online" -> Screen.Online
                 "search" -> Screen.Search
@@ -166,6 +174,8 @@ object NavRules {
         is Screen.ReportCards -> Screen.TeacherHub
         is Screen.AnalysisList -> Screen.TeacherHub
         is Screen.ItemAnalysis -> Screen.AnalysisList
+        is Screen.TeacherAnalysis -> Screen.Import()
+        is Screen.TeacherAnalysisEdit -> Screen.TeacherAnalysis
         is Screen.InService -> Screen.Import()
         is Screen.Import -> Screen.Home
         is Screen.Online -> env.onlineParent()
@@ -197,6 +207,7 @@ object NavRules {
         is Screen.Library -> Screen.Library
         is Screen.Import, is Screen.Search, is Screen.Online -> Screen.Import()
         is Screen.InService -> Screen.Import()
+        is Screen.TeacherAnalysis, is Screen.TeacherAnalysisEdit -> Screen.Import()
         is Screen.TeacherHub, is Screen.ResultsList, is Screen.ResultReview, is Screen.AnalysisList, is Screen.ItemAnalysis,
         is Screen.ClassReport, is Screen.ReportCards, is Screen.Students, is Screen.Marks, is Screen.Gradebook, is Screen.Grades -> Screen.TeacherHub
         is Screen.Teacher, is Screen.TeacherBook, is Screen.TeacherChapter,
@@ -210,6 +221,7 @@ object NavRules {
         is Screen.Settings -> "تنظیمات"
         is Screen.Import -> "آزمون‌ساز"
         is Screen.Teacher, is Screen.Library -> "مدیریت"
+        is Screen.TeacherAnalysis, is Screen.TeacherAnalysisEdit -> "تحلیل آزمون‌های معلم"
         is Screen.TeacherHub -> "معلم"
         is Screen.LibraryBook -> s.title
         is Screen.Search -> "جست‌وجو"

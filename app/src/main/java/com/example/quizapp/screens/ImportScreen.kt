@@ -90,6 +90,7 @@ fun ImportScreen(
     onOpenSearch: () -> Unit,
     onOpenLibrary: () -> Unit = {},
     onOpenSimBook: (id: String, title: String) -> Unit = { _, _ -> },
+    onOpenTeacherAnalysis: () -> Unit = {},
     onOpenPdfMaker: (mode: Int) -> Unit = {},
     onResumeAi: (book: String, chapter: String) -> Unit = { _, _ -> }
 ) {
@@ -278,6 +279,11 @@ fun ImportScreen(
                     "🎯", "شبیه‌سازی آزمون معلم",
                     "کتاب و نمونه‌سوال معلم را بفرستید؛ آزمونِ همسبک (و PDF با شکل) ساخته می‌شود",
                     onClick = { simPick = true }
+                )
+                ChoiceCard(
+                    "📊", "تحلیل آزمون‌های معلم",
+                    "برای هر کتاب و سال، آزمون‌های معلم را بارگذاری و تحلیل کنید؛ شبیه‌سازی از همین تحلیل‌ها می‌خواند",
+                    onClick = onOpenTeacherAnalysis
                 )
                 ChoiceCard(
                     "📝", "PDF سوال و پاسخ",

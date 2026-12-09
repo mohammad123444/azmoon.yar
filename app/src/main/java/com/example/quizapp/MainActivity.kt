@@ -602,6 +602,14 @@ fun AppRoot(
                         onBack = { screen = Screen.ResultsList },
                         onNext = { next -> screen = if (next != null) Screen.ResultReview(next) else Screen.ResultsList }
                     )
+                    is Screen.TeacherAnalysis -> com.example.quizapp.screens.TeacherAnalysisScreen(
+                        onBack = { screen = Screen.Import() },
+                        onOpen = { screen = Screen.TeacherAnalysisEdit(it) }
+                    )
+                    is Screen.TeacherAnalysisEdit -> com.example.quizapp.screens.TeacherAnalysisEditScreen(
+                        analysisId = s.id,
+                        onBack = { screen = Screen.TeacherAnalysis }
+                    )
                     is Screen.InService -> com.example.quizapp.screens.InServiceScreen(
                         books = books,
                         mode = s.mode,
@@ -684,6 +692,7 @@ fun AppRoot(
                         onOpenSearch = { screen = Screen.Search },
                         onOpenLibrary = { screen = Screen.Library },
                         onOpenSimBook = { id, title -> screen = Screen.LibraryBook(id, title, true) },
+                        onOpenTeacherAnalysis = { screen = Screen.TeacherAnalysis },
                         onOpenPdfMaker = { screen = Screen.InService(it) },
                         onResumeAi = { b, c ->
                             if (books.any { it.name == b }) {
@@ -715,6 +724,7 @@ fun AppRoot(
                         id = s.id,
                         title = s.title,
                         teacherSim = s.sim,
+                        onOpenAnalysis = { screen = Screen.TeacherAnalysis },
                         onBack = { screen = if (s.sim) Screen.Import() else Screen.Library },
                         onGoExam = { b, c ->
                             if (books.any { it.name == b }) {

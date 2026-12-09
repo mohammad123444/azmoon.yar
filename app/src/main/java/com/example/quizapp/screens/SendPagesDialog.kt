@@ -71,7 +71,8 @@ import kotlinx.coroutines.launch
 fun SendPagesDialog(
     files: List<String>, currentPage: Int, baseName: String, onDismiss: () -> Unit, dir: java.io.File? = null,
     withPrompts: Boolean = false,
-    teacherSim: Boolean = false
+    teacherSim: Boolean = false,
+    onOpenAnalysis: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -112,57 +113,32 @@ fun SendPagesDialog(
         )
     }
 
-    // «مشخصات آزمون معلم» (خروجی مرحلهٔ ۱: تحلیل نمونه) برای هر کتاب جدا نگه داشته می‌شود
-    var spec by remember {
-        mutableStateOf<com.example.quizapp.TeacherSpec?>(
-            if (teacherSim) prefs.getString("sim_spec@$bookKey", "")?.takeIf { it.isNotBlank() }
-                ?.let { com.example.quizapp.TeacherSpec.parse(it) }
-                ?.let { sp ->
-                    // اصلاح دستیِ معلم روی «بخش‌های کتاب» (اگر کرده باشد)
-                    val saved = prefs.getString("sim_parts@$bookKey", "").orEmpty()
-                    if (saved.isBlank()) sp else sp.withParts(com.example.quizapp.TeacherSpec.parseParts(saved))
-                } else null
+    // تحلیل‌های ذخیره‌شدهٔ همین کتاب (از «تحلیل آزمون‌های معلم»): شبیه‌سازی فقط نام کتاب و سال را می‌گیرد
+    val analyses = remember(baseName) {
+        if (teacherSim) {
+            com.example.quizapp.TeacherAnalysisStore.migrateLegacy(
+                context, com.example.quizapp.LibraryStore.saved(context).map { it.id to it.title }
+            )
+            com.example.quizapp.TeacherAnalysisStore.forBook(context, baseName).filter { it.analyzed }
+        } else emptyList()
+    }
+    var selectedIds by remember {
+        mutableStateOf<Set<String>>(
+            run {
+                val all = analyses.map { it.id }
+                val saved = prefs.getString("sim_sel@$bookKey", null)
+                val chosen = saved?.split("|")?.filter { it in all }?.toSet().orEmpty()
+                if (saved == null || chosen.isEmpty()) all.toSet() else chosen
+            }
         )
     }
-    var editPartsOpen by remember { mutableStateOf(false) }
-    var partsText by remember { mutableStateOf("") }
+    val spec: com.example.quizapp.TeacherSpec? = remember(selectedIds, analyses) {
+        if (teacherSim) com.example.quizapp.TeacherAnalysisStore.merged(analyses.filter { it.id in selectedIds }) else null
+    }
 
-    // نمونه‌سوال معلم (PDF یا عکس): در انتهای همان فایل کتاب می‌آید تا هوش مصنوعی سبک او را یاد بگیرد
     // «تنظیمات بیشتر» تا وقتی چیزی انتخاب نشده بسته است تا پنجره شلوغ نباشد
+
     var moreOpen by remember { mutableStateOf(skipChosen.isNotEmpty() || skipCustom.isNotBlank() || tickSummary) }
-    var sampleFiles by remember { mutableStateOf(if (teacherSim) savedTeacherSamples(context, bookKey) else emptyList()) }
-    var samplePageCount by remember { mutableStateOf(0) }
-    var sampleCounts by remember { mutableStateOf<List<Int>>(emptyList()) }
-    // دو کارت «نمونه‌سوال» و «تحلیل» تاشو هستند: تا وقتی تحلیل ثبت نشده باز می‌مانند و بعد از ثبتِ آن خودکار بسته می‌شوند (یک بار تحلیل کافی است)
-    var sampleCardOpen by remember { mutableStateOf(spec == null || sampleFiles.isEmpty()) }
-    var analysisCardOpen by remember { mutableStateOf(spec == null) }
-    var sampleAppend by remember { mutableStateOf(false) }
-    var sampleThumbList by remember { mutableStateOf<List<android.graphics.Bitmap>>(emptyList()) }
-    LaunchedEffect(sampleFiles, sampleCardOpen) {
-        sampleThumbList = if (teacherSim && sampleCardOpen && sampleFiles.isNotEmpty()) sampleThumbs(sampleFiles) else emptyList()
-    }
-    suspend fun reloadSamples(fs: List<java.io.File>) {
-        val counts = samplePageCounts(fs)
-        sampleFiles = fs
-        sampleCounts = counts
-        samplePageCount = counts.sum()
-    }
-    LaunchedEffect(Unit) { if (sampleFiles.isNotEmpty()) reloadSamples(sampleFiles) }
-    val samplePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<android.net.Uri> ->
-        if (uris.isNotEmpty()) scope.launch {
-            val room = if (sampleAppend) MAX_SAMPLE_FILES - sampleFiles.size else MAX_SAMPLE_FILES
-            if (uris.size > room) {
-                Toast.makeText(context, "حداکثر $MAX_SAMPLE_FILES نمونه؛ فقط $room مورد اول گرفته شد", Toast.LENGTH_LONG).show()
-            }
-            val fs = importTeacherSamples(context, bookKey, uris, sampleAppend)
-            reloadSamples(fs)
-            if (samplePageCount == 0) {
-                Toast.makeText(context, "فایل نمونه خوانده نشد", Toast.LENGTH_LONG).show()
-            } else {
-                sampleCardOpen = true
-            }
-        }
-    }
 
     // مقصد جواب هوش مصنوعی (کتاب و فصلِ آزمونی که بعداً ساخته می‌شود)؛ آخرین انتخاب یادآوری می‌شود
     val allBooks = remember { if (withPrompts) com.example.quizapp.ExamStore.load(context) else emptyList() }
@@ -183,7 +159,7 @@ fun SendPagesDialog(
     fun skipList(): List<String> =
         SKIP_SECTIONS.filter { it in skipChosen } + skipCustom.split(",", "،", "\n").map { it.trim() }.filter { it.isNotEmpty() }
 
-    fun regen() {
+    fun regen(sp: com.example.quizapp.TeacherSpec? = spec) {
         if (!withPrompts) return
         promptText = ExamPrompts.build(
             test = if (tickTest) (countTest.toIntOrNull() ?: 0) else 0,
@@ -194,7 +170,7 @@ fun SendPagesDialog(
             skip = skipList(),
             blank = if (tickBlank) (countBlank.toIntOrNull() ?: 0) else 0,
             tf = if (tickTf) (countTf.toIntOrNull() ?: 0) else 0,
-            spec = if (teacherSim) spec else null
+            spec = if (teacherSim) sp else null
         )
         prefs.edit()
             .putString("p_skip@$bookKey", skipChosen.joinToString("|")).putString("p_skip_custom@$bookKey", skipCustom)
@@ -206,7 +182,31 @@ fun SendPagesDialog(
             .putString("p_nblank", countBlank).putString("p_ntf", countTf)
             .apply()
     }
-    LaunchedEffect(Unit) { regen() }
+
+    // انتخاب سال‌ها: تعدادها از تحلیل پر می‌شوند و معلم می‌تواند در بخش «ساخت» اصلاحشان کند
+    fun applySpec(sp: com.example.quizapp.TeacherSpec?) {
+        if (sp == null) { regen(null); return }
+        val c = sp.counts
+        tickSummary = false
+        tickTest = (c[com.example.quizapp.SpecType.TEST] ?: 0) > 0
+        tickBlank = (c[com.example.quizapp.SpecType.BLANK] ?: 0) > 0
+        tickTf = (c[com.example.quizapp.SpecType.TF] ?: 0) > 0
+        tickEssay = (c[com.example.quizapp.SpecType.ESSAY] ?: 0) > 0
+        c[com.example.quizapp.SpecType.TEST]?.let { countTest = it.coerceIn(1, 200).toString() }
+        c[com.example.quizapp.SpecType.BLANK]?.let { countBlank = it.coerceIn(1, 200).toString() }
+        c[com.example.quizapp.SpecType.TF]?.let { countTf = it.coerceIn(1, 200).toString() }
+        c[com.example.quizapp.SpecType.ESSAY]?.let { countEssay = it.coerceIn(1, 200).toString() }
+        regen(sp)
+    }
+    fun select(ids: Set<String>) {
+        selectedIds = ids
+        prefs.edit().putString("sim_sel@$bookKey", ids.joinToString("|")).apply()
+        applySpec(com.example.quizapp.TeacherAnalysisStore.merged(analyses.filter { it.id in ids }))
+    }
+    LaunchedEffect(Unit) {
+        // بار اولی که تحلیل هست و هیچ نوع سوالی انتخاب نشده، تعدادها از تحلیل پر می‌شوند
+        if (teacherSim && spec != null && !tickTest && !tickBlank && !tickTf && !tickEssay) applySpec(spec) else regen()
+    }
 
     LaunchedEffect(files) {
         total = countExamPages(context, files, dir)
@@ -222,18 +222,18 @@ fun SendPagesDialog(
     val rangeOk = total > 0 && f != null && t != null && f >= 1 && t <= total && f <= t
     val ready = loaded && total > 0
 
-    // نمونهٔ معلم فقط وقتی همراه می‌شود که سوال انتخاب شده باشد (نه خلاصهٔ نکته‌ها)
-    val samplesOn = withPrompts && teacherSim && sampleFiles.isNotEmpty() && samplePageCount > 0 && promptText.isNotBlank() && !tickSummary
+    // در شبیه‌سازی مشخصاتِ تحلیل‌شده و نوع سوال لازم است؛ نمونه‌ها دیگر همراه فایل نمی‌آیند (فقط نام کتاب و سال)
+    val simReady = withPrompts && teacherSim && spec != null && promptText.isNotBlank() && !tickSummary
 
     fun send(pdf: Boolean = false) {
         if (!rangeOk || f == null || t == null) {
             Toast.makeText(context, "صفحه‌ها را درست بنویسید (۱ تا $total)", Toast.LENGTH_LONG).show()
             return
         }
-        if (teacherSim && !samplesOn) {
+        if (teacherSim && !simReady) {
             Toast.makeText(
                 context,
-                if (sampleFiles.isEmpty()) "اول نمونهٔ معلم را انتخاب کنید" else "نوع سوال را انتخاب کنید",
+                if (spec == null) "اول در «تحلیل آزمون‌های معلم» برای این کتاب تحلیل بگیرید" else "نوع سوال را انتخاب کنید",
                 Toast.LENGTH_LONG
             ).show()
             return
@@ -243,7 +243,7 @@ fun SendPagesDialog(
             val baseMsg = if (withPrompts && promptText.isNotBlank()) promptText.trim() else baseName
             // «منبع هر سوال» فقط در خروجی متنی (برای چسباندن در برنامه) و وقتی پاسخ خواسته شده
             val srcRule = if (!pdf && withPrompts && promptText.isNotBlank() && tickAnswers && !tickSummary) ExamPrompts.sourceRule(f) else ""
-            val msg = if (samplesOn) ExamPrompts.sampleRule(t - f + 1, samplePageCount) + (if (pdf) ExamPrompts.pdfOutputRules() else "") + baseMsg + srcRule + ExamPrompts.sampleReminder(samplePageCount) else baseMsg + srcRule
+            val msg = if (simReady) (if (pdf) ExamPrompts.pdfOutputRules() else "") + baseMsg + srcRule else baseMsg + srcRule
             if (withPrompts && promptText.isNotBlank()) {
                 try {
                     val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -252,8 +252,7 @@ fun SendPagesDialog(
                 } catch (e: Exception) { }
             }
             val err = shareExamFilesRange(
-                context, files, f, t, "ارسال صفحه‌های $f تا $t", msg, dir,
-                samples = if (samplesOn) sampleFiles else emptyList()
+                context, files, f, t, "ارسال صفحه‌های $f تا $t", msg, dir
             )
             busy = false
             if (err != null) {
@@ -274,104 +273,6 @@ fun SendPagesDialog(
                 onDismiss()
             }
         }
-    }
-
-    // مرحلهٔ ۱: فقط تحلیل نمونه (هوش مصنوعی سوال نمی‌سازد؛ «مشخصات آزمون معلم» می‌نویسد)
-    fun analyze() {
-        if (!rangeOk || f == null || t == null) {
-            Toast.makeText(context, "صفحه‌ها را درست بنویسید (۱ تا $total)", Toast.LENGTH_LONG).show()
-            return
-        }
-        if (sampleFiles.isEmpty() || samplePageCount == 0) {
-            Toast.makeText(context, "اول نمونهٔ معلم را انتخاب کنید", Toast.LENGTH_LONG).show()
-            return
-        }
-        scope.launch {
-            busy = true
-            val msg = ExamPrompts.analyzeSample(t - f + 1, samplePageCount, f, sampleCounts)
-            try {
-                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("prompt", msg))
-                Toast.makeText(context, "پیام تحلیل کپی شد", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) { }
-            val err = shareExamFilesRange(
-                context, files, f, t, "ارسال برای تحلیل نمونه", msg, dir, samples = sampleFiles
-            )
-            busy = false
-            if (err != null) Toast.makeText(context, err, Toast.LENGTH_LONG).show()
-            else Toast.makeText(context, "جواب هوش مصنوعی را کپی کنید و به اینجا برگردید؛ «چسباندن مشخصات» را بزنید", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    // چسباندن «مشخصات آزمون معلم» از کلیپ‌بورد: تعدادها خودکار پر می‌شوند و معلم می‌تواند اصلاحشان کند
-    fun pasteSpec() {
-        val raw = try {
-            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-        } catch (e: Exception) { "" }
-        val parsed = if (raw.isBlank()) null else com.example.quizapp.TeacherSpec.parse(raw)
-        if (parsed == null) {
-            Toast.makeText(
-                context,
-                if (raw.isBlank()) "چیزی کپی نشده است؛ جواب هوش مصنوعی را کپی کنید و دوباره بزنید"
-                else "مشخصات آزمون در متن کپی‌شده پیدا نشد؛ کل بلاک جواب را کپی کنید",
-                Toast.LENGTH_LONG
-            ).show()
-            return
-        }
-        spec = parsed
-        prefs.edit().putString("sim_spec@$bookKey", raw).remove("sim_parts@$bookKey").apply()
-        analysisCardOpen = false
-        sampleCardOpen = false
-        val c = parsed.counts
-        tickSummary = false
-        tickTest = (c[com.example.quizapp.SpecType.TEST] ?: 0) > 0
-        tickBlank = (c[com.example.quizapp.SpecType.BLANK] ?: 0) > 0
-        tickTf = (c[com.example.quizapp.SpecType.TF] ?: 0) > 0
-        tickEssay = (c[com.example.quizapp.SpecType.ESSAY] ?: 0) > 0
-        c[com.example.quizapp.SpecType.TEST]?.let { countTest = it.coerceIn(1, 200).toString() }
-        c[com.example.quizapp.SpecType.BLANK]?.let { countBlank = it.coerceIn(1, 200).toString() }
-        c[com.example.quizapp.SpecType.TF]?.let { countTf = it.coerceIn(1, 200).toString() }
-        c[com.example.quizapp.SpecType.ESSAY]?.let { countEssay = it.coerceIn(1, 200).toString() }
-        regen()
-        Toast.makeText(context, "مشخصات ثبت شد: ${parsed.total} سوال", Toast.LENGTH_LONG).show()
-    }
-
-    if (editPartsOpen) {
-        AlertDialog(
-            onDismissRequest = { editPartsOpen = false },
-            title = { Text("بخش‌های کتاب", fontWeight = FontWeight.Bold) },
-            text = {
-                Column {
-                    Text(
-                        "هر بخش در یک خط، به شکل «نام بخش: تعداد». نسبت‌ها مهم‌اند، نه عدد دقیق؛ سوال‌های تازه با همین نسبت از این بخش‌ها ساخته می‌شوند. خط را پاک کنید تا بخش حذف شود، یا بخش تازه اضافه کنید. اگر همه را پاک کنید به نتیجهٔ تحلیل برمی‌گردد.",
-                        fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = partsText, onValueChange = { partsText = it },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 260.dp),
-                        placeholder = { Text("واژه‌آموزی: 3\nسوال‌های پایان درس: 4\nنام شاعر: 1", fontSize = Ds.fsSmall) }
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val parts = com.example.quizapp.TeacherSpec.parseParts(partsText)
-                    val cur = spec
-                    if (cur != null) {
-                        spec = cur.withParts(parts.takeIf { it.isNotEmpty() })
-                        prefs.edit().apply {
-                            if (parts.isEmpty()) remove("sim_parts@$bookKey")
-                            else putString("sim_parts@$bookKey", com.example.quizapp.TeacherSpec.partsToText(parts))
-                        }.apply()
-                        regen()
-                    }
-                    editPartsOpen = false
-                }) { Text("ذخیره") }
-            },
-            dismissButton = { TextButton(onClick = { editPartsOpen = false }) { Text("انصراف") } }
-        )
     }
 
     if (askOut) {
@@ -494,131 +395,52 @@ fun SendPagesDialog(
                         }
 
                         if (withPrompts && teacherSim) {
-                            // نمونه‌سوال معلم: یک تا سه آزمون (هر فایل یک آزمون)؛ کارت تاشو است
+                            // نمونه‌آزمون‌ها و تحلیلشان در «تحلیل آزمون‌های معلم» می‌ماند؛ اینجا فقط سال‌ها انتخاب می‌شود
                             SendCard {
-                                FoldHeader(
-                                    title = "📎 نمونه‌سوال معلم",
-                                    status = if (sampleFiles.isEmpty()) "انتخاب نشده" else "✓ ${sampleCounts.size} نمونه • $samplePageCount صفحه",
-                                    open = sampleCardOpen,
-                                    onToggle = { sampleCardOpen = !sampleCardOpen }
-                                )
-                                if (sampleCardOpen) {
-                                    Spacer(Modifier.height(6.dp))
+                                SendTitle("🎯 تحلیل آزمون‌های معلم")
+                                Spacer(Modifier.height(6.dp))
+                                if (analyses.isEmpty()) {
                                     Text(
-                                        "از یک تا $MAX_SAMPLE_FILES نمونه‌آزمونِ معلم بدهید؛ هر فایل یک آزمون حساب می‌شود (آزمونی که چند عکس دارد را در یک PDF بگذارید). هر چه نمونه بیشتر باشد، تحلیلِ عادت معلم دقیق‌تر است.",
+                                        "برای «$baseName» هنوز تحلیلی ثبت نشده است. اول نمونه‌آزمون‌های معلم را در «تحلیل آزمون‌های معلم» بارگذاری و تحلیل کنید؛ بعد از آن، شبیه‌سازی خودکار از همان می‌خواند و فقط نام کتاب و سال لازم است.",
                                         fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Spacer(Modifier.height(8.dp))
-                                    if (sampleFiles.isEmpty()) {
-                                        Button(
-                                            onClick = { sampleAppend = false; samplePicker.launch(arrayOf("application/pdf", "image/*")) },
-                                            modifier = Modifier.fillMaxWidth().height(46.dp),
-                                            shape = androidx.compose.material3.MaterialTheme.shapes.medium,
-                                            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                                        ) { Text("انتخاب نمونه (PDF یا عکس)", fontWeight = FontWeight.Bold) }
-                                    } else {
-                                        sampleFiles.forEachIndexed { i, file ->
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    "✓ نمونهٔ ${i + 1} • ${sampleCounts.getOrElse(i) { 0 }} صفحه",
-                                                    color = GreenDark, fontWeight = FontWeight.Bold, fontSize = Ds.fsSmall
-                                                )
-                                                TextButton(onClick = {
-                                                    file.delete()
-                                                    scope.launch { reloadSamples(savedTeacherSamples(context, bookKey)) }
-                                                }) { Text("حذف", fontSize = Ds.fsSmall) }
-                                            }
-                                        }
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            if (sampleFiles.size < MAX_SAMPLE_FILES) {
-                                                TextButton(onClick = { sampleAppend = true; samplePicker.launch(arrayOf("application/pdf", "image/*")) }) {
-                                                    Text("＋ افزودن نمونه", fontSize = Ds.fsSmall)
+                                    Button(
+                                        onClick = onOpenAnalysis,
+                                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                                        shape = androidx.compose.material3.MaterialTheme.shapes.medium,
+                                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                                    ) { Text("📊 رفتن به تحلیل آزمون‌های معلم", fontWeight = FontWeight.Bold) }
+                                } else {
+                                    Text(
+                                        "کتاب: $baseName. سال‌هایی را که الگوی معلم از آن‌ها گرفته شود انتخاب کنید (اگر چند سال انتخاب شود، میانگین آن‌ها حساب می‌شود).",
+                                        fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    analyses.chunked(2).forEach { pair ->
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            pair.forEach { an ->
+                                                val label = an.yearLabel + if (an.note.isNotBlank()) " (" + an.note.take(12) + ")" else ""
+                                                SelectChip(label, an.id in selectedIds, true, Modifier.weight(1f)) {
+                                                    val next = if (an.id in selectedIds) selectedIds - an.id else selectedIds + an.id
+                                                    if (next.isNotEmpty()) select(next)
                                                 }
                                             }
-                                            TextButton(onClick = { sampleAppend = false; samplePicker.launch(arrayOf("application/pdf", "image/*")) }) {
-                                                Text("تغییر همه", fontSize = Ds.fsSmall)
-                                            }
-                                            TextButton(onClick = {
-                                                clearTeacherSamples(context, bookKey); sampleFiles = emptyList(); sampleCounts = emptyList(); samplePageCount = 0
-                                            }) { Text("حذف همه", fontSize = Ds.fsSmall) }
+                                            if (pair.size == 1) Spacer(Modifier.weight(1f))
                                         }
-                                        sampleThumbList.forEach { bmp ->
-                                            Spacer(Modifier.height(8.dp))
-                                            Image(
-                                                bitmap = bmp.asImageBitmap(),
-                                                contentDescription = null,
-                                                contentScale = ContentScale.FillWidth,
-                                                modifier = Modifier.fillMaxWidth().clip(androidx.compose.material3.MaterialTheme.shapes.small)
-                                            )
-                                        }
-                                        Spacer(Modifier.height(6.dp))
-                                        if (promptText.isBlank()) {
-                                            Text(
-                                                "⚠️ نوع سوال را انتخاب کنید.",
-                                                fontSize = Ds.fsCaption, color = com.example.quizapp.ui.theme.Danger
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (withPrompts && teacherSim) {
-                            // مرحلهٔ ۱: تحلیل نمونه ← «مشخصات آزمون معلم»؛ کارت تاشو است و بعد از ثبت خودکار بسته می‌شود
-                            SendCard {
-                                val sp = spec
-                                FoldHeader(
-                                    title = "🔍 مرحلهٔ ۱: تحلیل نمونه",
-                                    status = if (sp == null) "هنوز انجام نشده" else "✓ ثبت شد • ${sp.total} سوال",
-                                    open = analysisCardOpen,
-                                    onToggle = { analysisCardOpen = !analysisCardOpen }
-                                )
-                                if (analysisCardOpen) {
-                                    Spacer(Modifier.height(6.dp))
-                                    if (sp == null) {
-                                        Text(
-                                            "اول از هوش مصنوعی بخواهید نمونه‌ها را تحلیل کند (تعداد و نوع سوال‌ها، بارم، ترتیب، سختی، بخش‌های کتاب). جوابش را کپی کنید و اینجا بچسبانید؛ تعدادها خودکار پر می‌شوند. فقط یک بار تحلیل کافی است.",
-                                            fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
                                         Spacer(Modifier.height(8.dp))
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                            Button(
-                                                onClick = { analyze() },
-                                                enabled = ready && !busy && sampleFiles.isNotEmpty() && samplePageCount > 0 && rangeOk,
-                                                modifier = Modifier.weight(1f).height(46.dp),
-                                                shape = androidx.compose.material3.MaterialTheme.shapes.medium,
-                                                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                                            ) { Text("📤 ارسال برای تحلیل", fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold) }
-                                            OutlinedButton(
-                                                onClick = { pasteSpec() },
-                                                modifier = Modifier.weight(1f).height(46.dp),
-                                                shape = androidx.compose.material3.MaterialTheme.shapes.medium
-                                            ) { Text("📋 چسباندن مشخصات", fontSize = Ds.fsSmall) }
-                                        }
-                                    } else {
-                                        Text("✓ مشخصات نمونه ثبت شد؛ تعدادها را در مرحلهٔ ۲ می‌توانید اصلاح کنید.", color = GreenDark, fontWeight = FontWeight.Bold, fontSize = Ds.fsCaption)
-                                        Spacer(Modifier.height(4.dp))
+                                    }
+                                    val sp = spec
+                                    if (sp != null) {
                                         sp.summaryLines().forEach { line ->
                                             Text(line, fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurface)
                                         }
-                                        TextButton(onClick = {
-                                            partsText = com.example.quizapp.TeacherSpec.partsToText(sp.effectiveParts())
-                                            editPartsOpen = true
-                                        }) { Text("✏️ ویرایش بخش‌های کتاب", fontSize = Ds.fsSmall) }
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            TextButton(onClick = { pasteSpec() }) { Text("📋 چسباندن دوباره", fontSize = Ds.fsSmall) }
-                                            TextButton(onClick = {
-                                                spec = null
-                                                prefs.edit().remove("sim_spec@$bookKey").remove("sim_parts@$bookKey").apply()
-                                                analysisCardOpen = true
-                                                regen()
-                                            }) { Text("حذف مشخصات", fontSize = Ds.fsSmall) }
-                                        }
                                     }
+                                    if (promptText.isBlank()) {
+                                        Spacer(Modifier.height(4.dp))
+                                        Text("⚠️ نوع سوال را انتخاب کنید.", fontSize = Ds.fsCaption, color = com.example.quizapp.ui.theme.Danger)
+                                    }
+                                    TextButton(onClick = onOpenAnalysis) { Text("📊 مدیریت تحلیل‌ها / افزودن سال", fontSize = Ds.fsSmall) }
                                 }
                             }
                         }
@@ -635,7 +457,7 @@ fun SendPagesDialog(
                                 }
 
                                 Spacer(Modifier.height(12.dp))
-                                SendLabel(if (teacherSim) "مرحلهٔ ۲: ساخت (نوع و تعداد سوال‌ها)" else "سوال‌ها")
+                                SendLabel(if (teacherSim) "ساخت (نوع و تعداد سوال‌ها)" else "سوال‌ها")
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     SelectChip("تستی ۴گزینه‌ای", tickTest, !tickSummary, Modifier.weight(1f)) {
                                         tickTest = !tickTest; regen()
@@ -807,8 +629,8 @@ fun SendPagesDialog(
                         shape = androidx.compose.material3.MaterialTheme.shapes.medium
                     ) { AliveIcon("✕", size = 18) }
                     Button(
-                        onClick = { if (teacherSim && samplesOn && rangeOk) askOut = true else send() },
-                        enabled = ready && !busy && (!teacherSim || samplesOn),
+                        onClick = { if (teacherSim && simReady && rangeOk) askOut = true else send() },
+                        enabled = ready && !busy && (!teacherSim || simReady),
                         modifier = Modifier.weight(2f).height(46.dp),
                         shape = androidx.compose.material3.MaterialTheme.shapes.medium,
                         colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)

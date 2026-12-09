@@ -456,7 +456,8 @@ private fun LevelSection(title: String, count: Int, content: @Composable () -> U
 fun LibraryBookScreen(
     id: String, title: String, onBack: () -> Unit,
     onGoExam: (book: String, chapter: String) -> Unit = { _, _ -> },
-    teacherSim: Boolean = false
+    teacherSim: Boolean = false,
+    onOpenAnalysis: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val dir = remember { LibraryStore.dir(context) }
@@ -589,7 +590,8 @@ fun LibraryBookScreen(
             onDismiss = { sendDialog = false; pendingTarget = com.example.quizapp.PendingAi.target(context) },
             dir = dir,
             withPrompts = true,
-            teacherSim = teacherSim
+            teacherSim = teacherSim,
+            onOpenAnalysis = { sendDialog = false; onOpenAnalysis() }
         )
     }
 }
