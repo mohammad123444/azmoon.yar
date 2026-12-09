@@ -121,10 +121,10 @@ fun ManageHeader(
     }
 }
 
-/** دو تبِ بالای منوی «مدیریت»: کتاب‌ها (کتابخانه) و مدیریت آزمون‌ها */
+/** دو تبِ بالای منوی «مدیریت»: مدیریت آزمون‌ها (۰) و کتاب‌ها (۱، کتابخانه) */
 @Composable
 fun ManageTabs(selected: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf("📚 کتاب‌ها", "🗂️ مدیریت آزمون‌ها")
+    val labels = listOf("🗂️ مدیریت آزمون‌ها", "📚 کتاب‌ها")
     Row(
         modifier = Modifier
             .fillMaxWidth()

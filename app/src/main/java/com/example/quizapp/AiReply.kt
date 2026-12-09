@@ -117,6 +117,8 @@ object AiReply {
      * بخش‌های پیدا‌شده جای محتوای قبلیِ همان کادر را می‌گیرند؛ کادرهای دیگر دست نمی‌خورند.
      */
     fun place(raw: String, q: String, a: String, n: String): AiPlacement? {
+        // «مشخصات آزمون معلم» (خروجی مرحلهٔ تحلیل نمونه) جواب سوال نیست
+        if (TeacherSpec.looksLike(raw)) return null
         val chunks = split(raw)
         if (chunks.isEmpty()) return null
 
@@ -173,6 +175,38 @@ object AiReply {
             notes.add(AiNote(if (m.groupValues[1].startsWith("تکمیل")) "ai" else "mismatch", nums))
         }
         return kept.joinToString("\n") to notes
+    }
+
+    private val trailingSource = Regex("\\s*(?:[|｜]|\\[|\\()\\s*منبع\\s*[:：]\\s*(.*?)\\s*[\\])]?\\s*$")
+    private val lineSource = Regex("^\\s*[|｜\\-•*]?\\s*[\\[(]?\\s*منبع\\s*[:：]\\s*(.*?)\\s*[\\])]?\\s*$")
+    private val answerNumber = Regex("^\\s*(\\d{1,4})\\s*[.)\\-–—:،]")
+
+    /**
+     * «منبع» هر پاسخ («3. ب | منبع: صفحهٔ 14») را از متن پاسخ‌ها جدا می‌کند تا جزو پاسخ نشود.
+     * خروجی: متن پاسخ‌های تمیز و نقشهٔ «شمارهٔ سوال ← منبع». منبعِ «[؟]» یا خالی ثبت نمی‌شود.
+     */
+    fun splitSources(answers: String): Pair<String, Map<Int, String>> {
+        val sources = LinkedHashMap<Int, String>()
+        val kept = ArrayList<String>()
+        var current: Int? = null
+        fun put(src: String) {
+            val s = src.trim().trim('«', '»', '"', ' ')
+            val n = current
+            if (n != null && s.isNotEmpty() && !s.contains("؟") && !s.contains("?") && n !in sources) sources[n] = s
+        }
+        for (line in answers.split("\n")) {
+            val num = answerNumber.find(normalizeDigits(line))?.groupValues?.get(1)?.toIntOrNull()
+            if (num != null) current = num
+            val only = lineSource.find(line)
+            if (only != null && num == null) { put(only.groupValues[1]); continue }
+            val tail = trailingSource.find(line)
+            if (tail != null) {
+                put(tail.groupValues[1])
+                val rest = line.substring(0, tail.range.first).trimEnd()
+                if (rest.isNotEmpty()) kept.add(rest)
+            } else kept.add(line)
+        }
+        return kept.joinToString("\n") to sources
     }
 
     fun label(k: AiKind): String = when (k) {

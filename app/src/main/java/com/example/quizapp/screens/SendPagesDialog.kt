@@ -89,8 +89,12 @@ fun SendPagesDialog(
     var tickAnswers by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_answers", false)) }
     var tickAnalysis by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_analysis", false)) }
     var tickSummary by remember { mutableStateOf(withPrompts && !teacherSim && prefs.getBoolean("p_summary", false)) }
+    var tickBlank by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_blank", false)) }
+    var tickTf by remember { mutableStateOf(withPrompts && prefs.getBoolean("p_tf", false)) }
     var countTest by remember { mutableStateOf(prefs.getString("p_ntest", "20") ?: "20") }
     var countEssay by remember { mutableStateOf(prefs.getString("p_nessay", "10") ?: "10") }
+    var countBlank by remember { mutableStateOf(prefs.getString("p_nblank", "10") ?: "10") }
+    var countTf by remember { mutableStateOf(prefs.getString("p_ntf", "10") ?: "10") }
     var promptText by remember { mutableStateOf("") }
     // بخش‌هایی که نباید از آن‌ها سوال یا نکته ساخته شود (مثل «بیشتر بدانیم»)؛ آخرین انتخاب یادآوری می‌شود
     // انتخاب‌های «بخش ممنوع» و نمونهٔ معلم برای هر کتاب جدا نگه داشته می‌شود
@@ -105,6 +109,14 @@ fun SendPagesDialog(
     var skipCustom by remember {
         mutableStateOf(
             if (withPrompts) prefs.getString("p_skip_custom@$bookKey", prefs.getString("p_skip_custom", "")) ?: "" else ""
+        )
+    }
+
+    // «مشخصات آزمون معلم» (خروجی مرحلهٔ ۱: تحلیل نمونه) برای هر کتاب جدا نگه داشته می‌شود
+    var spec by remember {
+        mutableStateOf<com.example.quizapp.TeacherSpec?>(
+            if (teacherSim) prefs.getString("sim_spec@$bookKey", "")?.takeIf { it.isNotBlank() }
+                ?.let { com.example.quizapp.TeacherSpec.parse(it) } else null
         )
     }
 
@@ -161,14 +173,19 @@ fun SendPagesDialog(
             answers = tickAnswers,
             analysis = tickAnalysis,
             summary = tickSummary,
-            skip = skipList()
+            skip = skipList(),
+            blank = if (tickBlank) (countBlank.toIntOrNull() ?: 0) else 0,
+            tf = if (tickTf) (countTf.toIntOrNull() ?: 0) else 0,
+            spec = if (teacherSim) spec else null
         )
         prefs.edit()
             .putString("p_skip@$bookKey", skipChosen.joinToString("|")).putString("p_skip_custom@$bookKey", skipCustom)
             .putBoolean("p_test", tickTest).putBoolean("p_essay", tickEssay)
             .putBoolean("p_answers", tickAnswers).putBoolean("p_analysis", tickAnalysis)
             .putBoolean("p_summary", tickSummary)
+            .putBoolean("p_blank", tickBlank).putBoolean("p_tf", tickTf)
             .putString("p_ntest", countTest).putString("p_nessay", countEssay)
+            .putString("p_nblank", countBlank).putString("p_ntf", countTf)
             .apply()
     }
     LaunchedEffect(Unit) { regen() }
@@ -198,7 +215,7 @@ fun SendPagesDialog(
         if (teacherSim && !samplesOn) {
             Toast.makeText(
                 context,
-                if (sampleFiles.isEmpty()) "اول نمونهٔ معلم را انتخاب کنید" else "تستی یا تشریحی را تیک بزنید",
+                if (sampleFiles.isEmpty()) "اول نمونهٔ معلم را انتخاب کنید" else "نوع سوال را انتخاب کنید",
                 Toast.LENGTH_LONG
             ).show()
             return
@@ -206,7 +223,9 @@ fun SendPagesDialog(
         scope.launch {
             busy = true
             val baseMsg = if (withPrompts && promptText.isNotBlank()) promptText.trim() else baseName
-            val msg = if (samplesOn) ExamPrompts.sampleRule(t - f + 1, samplePageCount) + (if (pdf) ExamPrompts.pdfOutputRules() else "") + baseMsg + ExamPrompts.sampleReminder(samplePageCount) else baseMsg
+            // «منبع هر سوال» فقط در خروجی متنی (برای چسباندن در برنامه) و وقتی پاسخ خواسته شده
+            val srcRule = if (!pdf && withPrompts && promptText.isNotBlank() && tickAnswers && !tickSummary) ExamPrompts.sourceRule(f) else ""
+            val msg = if (samplesOn) ExamPrompts.sampleRule(t - f + 1, samplePageCount) + (if (pdf) ExamPrompts.pdfOutputRules() else "") + baseMsg + srcRule + ExamPrompts.sampleReminder(samplePageCount) else baseMsg + srcRule
             if (withPrompts && promptText.isNotBlank()) {
                 try {
                     val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -225,10 +244,77 @@ fun SendPagesDialog(
                 if (!pdf && withPrompts && promptText.isNotBlank() && targetBook.isNotBlank()) {
                     prefs.edit().putString("t_book", targetBook).putString("t_chapter", targetChapter).apply()
                     com.example.quizapp.PendingAi.set(context, targetBook, targetChapter)
+                    // تعدادِ خواسته‌شده (تستی، جای‌خالی، درست/نادرست، تشریحی) برای مقایسه در ویرایشگر بعد از چسباندن
+                    if (teacherSim && !tickSummary) {
+                        fun n(on: Boolean, v: String) = if (on) (v.toIntOrNull() ?: 0) else 0
+                        prefs.edit().putString(
+                            "sim_expect",
+                            "${n(tickTest, countTest)},${n(tickBlank, countBlank)},${n(tickTf, countTf)},${n(tickEssay, countEssay)}|$targetBook|${System.currentTimeMillis()}"
+                        ).apply()
+                    }
                 }
                 onDismiss()
             }
         }
+    }
+
+    // مرحلهٔ ۱: فقط تحلیل نمونه (هوش مصنوعی سوال نمی‌سازد؛ «مشخصات آزمون معلم» می‌نویسد)
+    fun analyze() {
+        if (!rangeOk || f == null || t == null) {
+            Toast.makeText(context, "صفحه‌ها را درست بنویسید (۱ تا $total)", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (sampleFiles.isEmpty() || samplePageCount == 0) {
+            Toast.makeText(context, "اول نمونهٔ معلم را انتخاب کنید", Toast.LENGTH_LONG).show()
+            return
+        }
+        scope.launch {
+            busy = true
+            val msg = ExamPrompts.analyzeSample(t - f + 1, samplePageCount, f)
+            try {
+                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("prompt", msg))
+                Toast.makeText(context, "پیام تحلیل کپی شد", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) { }
+            val err = shareExamFilesRange(
+                context, files, f, t, "ارسال برای تحلیل نمونه", msg, dir, samples = sampleFiles
+            )
+            busy = false
+            if (err != null) Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+            else Toast.makeText(context, "جواب هوش مصنوعی را کپی کنید و به اینجا برگردید؛ «چسباندن مشخصات» را بزنید", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // چسباندن «مشخصات آزمون معلم» از کلیپ‌بورد: تعدادها خودکار پر می‌شوند و معلم می‌تواند اصلاحشان کند
+    fun pasteSpec() {
+        val raw = try {
+            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+        } catch (e: Exception) { "" }
+        val parsed = if (raw.isBlank()) null else com.example.quizapp.TeacherSpec.parse(raw)
+        if (parsed == null) {
+            Toast.makeText(
+                context,
+                if (raw.isBlank()) "چیزی کپی نشده است؛ جواب هوش مصنوعی را کپی کنید و دوباره بزنید"
+                else "مشخصات آزمون در متن کپی‌شده پیدا نشد؛ کل بلاک جواب را کپی کنید",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        spec = parsed
+        prefs.edit().putString("sim_spec@$bookKey", raw).apply()
+        val c = parsed.counts
+        tickSummary = false
+        tickTest = (c[com.example.quizapp.SpecType.TEST] ?: 0) > 0
+        tickBlank = (c[com.example.quizapp.SpecType.BLANK] ?: 0) > 0
+        tickTf = (c[com.example.quizapp.SpecType.TF] ?: 0) > 0
+        tickEssay = (c[com.example.quizapp.SpecType.ESSAY] ?: 0) > 0
+        c[com.example.quizapp.SpecType.TEST]?.let { countTest = it.coerceIn(1, 200).toString() }
+        c[com.example.quizapp.SpecType.BLANK]?.let { countBlank = it.coerceIn(1, 200).toString() }
+        c[com.example.quizapp.SpecType.TF]?.let { countTf = it.coerceIn(1, 200).toString() }
+        c[com.example.quizapp.SpecType.ESSAY]?.let { countEssay = it.coerceIn(1, 200).toString() }
+        regen()
+        Toast.makeText(context, "مشخصات ثبت شد: ${parsed.total} سوال", Toast.LENGTH_LONG).show()
     }
 
     if (askOut) {
@@ -397,9 +483,53 @@ fun SendPagesDialog(
                                     }
                                     if (promptText.isBlank()) {
                                         Text(
-                                            "⚠️ تستی یا تشریحی را تیک بزنید.",
+                                            "⚠️ نوع سوال را انتخاب کنید.",
                                             fontSize = Ds.fsCaption, color = com.example.quizapp.ui.theme.Danger
                                         )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (withPrompts && teacherSim) {
+                            // مرحلهٔ ۱: تحلیل نمونه ← «مشخصات آزمون معلم»
+                            SendCard {
+                                SendTitle("🔍 مرحلهٔ ۱: تحلیل نمونه")
+                                Spacer(Modifier.height(6.dp))
+                                val sp = spec
+                                if (sp == null) {
+                                    Text(
+                                        "اول از هوش مصنوعی بخواهید نمونه را تحلیل کند (تعداد و نوع سوال‌ها، بارم، ترتیب، سختی و بخش‌های کتاب). جوابش را کپی کنید و اینجا بچسبانید؛ تعدادها خودکار پر می‌شوند.",
+                                        fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        Button(
+                                            onClick = { analyze() },
+                                            enabled = ready && !busy && sampleFiles.isNotEmpty() && samplePageCount > 0 && rangeOk,
+                                            modifier = Modifier.weight(1f).height(46.dp),
+                                            shape = androidx.compose.material3.MaterialTheme.shapes.medium,
+                                            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                                        ) { Text("📤 ارسال برای تحلیل", fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold) }
+                                        OutlinedButton(
+                                            onClick = { pasteSpec() },
+                                            modifier = Modifier.weight(1f).height(46.dp),
+                                            shape = androidx.compose.material3.MaterialTheme.shapes.medium
+                                        ) { Text("📋 چسباندن مشخصات", fontSize = Ds.fsSmall) }
+                                    }
+                                } else {
+                                    Text("✓ مشخصات نمونه ثبت شد؛ تعدادها را در مرحلهٔ ۲ می‌توانید اصلاح کنید.", color = GreenDark, fontWeight = FontWeight.Bold, fontSize = Ds.fsCaption)
+                                    Spacer(Modifier.height(4.dp))
+                                    sp.summaryLines().forEach { line ->
+                                        Text(line, fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurface)
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        TextButton(onClick = { pasteSpec() }) { Text("📋 چسباندن دوباره", fontSize = Ds.fsSmall) }
+                                        TextButton(onClick = {
+                                            spec = null
+                                            prefs.edit().remove("sim_spec@$bookKey").apply()
+                                            regen()
+                                        }) { Text("حذف مشخصات", fontSize = Ds.fsSmall) }
                                     }
                                 }
                             }
@@ -417,7 +547,7 @@ fun SendPagesDialog(
                                 }
 
                                 Spacer(Modifier.height(12.dp))
-                                SendLabel("سوال‌ها")
+                                SendLabel(if (teacherSim) "مرحلهٔ ۲: ساخت (نوع و تعداد سوال‌ها)" else "سوال‌ها")
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     SelectChip("تستی ۴گزینه‌ای", tickTest, !tickSummary, Modifier.weight(1f)) {
                                         tickTest = !tickTest; regen()
@@ -426,9 +556,26 @@ fun SendPagesDialog(
                                         tickEssay = !tickEssay; regen()
                                     }
                                 }
+                                Spacer(Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    SelectChip("جای‌خالی", tickBlank, !tickSummary, Modifier.weight(1f)) {
+                                        tickBlank = !tickBlank; regen()
+                                    }
+                                    SelectChip("درست و نادرست", tickTf, !tickSummary, Modifier.weight(1f)) {
+                                        tickTf = !tickTf; regen()
+                                    }
+                                }
                                 if (tickTest && !tickSummary) {
                                     Spacer(Modifier.height(8.dp))
                                     CountRow("تعداد سوال تستی", countTest) { countTest = it; regen() }
+                                }
+                                if (tickBlank && !tickSummary) {
+                                    Spacer(Modifier.height(8.dp))
+                                    CountRow("تعداد سوال جای‌خالی", countBlank) { countBlank = it; regen() }
+                                }
+                                if (tickTf && !tickSummary) {
+                                    Spacer(Modifier.height(8.dp))
+                                    CountRow("تعداد سوال درست و نادرست", countTf) { countTf = it; regen() }
                                 }
                                 if (tickEssay && !tickSummary) {
                                     Spacer(Modifier.height(8.dp))

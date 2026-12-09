@@ -55,7 +55,7 @@ object ExamCodec {
     fun readQuestion(o: JSONObject, dateKey: String, now: Long): Question {
         val d = o.optLong(dateKey, 0L)
         val (opts, k) = readOptions(o)
-        return Question(o.getString("q"), o.getString("a"), if (d > 0L) d else now, o.optString("x", ""), opts, k, readPoints(o), o.optString("id", ""))
+        return Question(o.getString("q"), o.getString("a"), if (d > 0L) d else now, o.optString("x", ""), opts, k, readPoints(o), o.optString("id", ""), o.optString("src", ""))
     }
 
     // ---------- ارسال (wire) ----------

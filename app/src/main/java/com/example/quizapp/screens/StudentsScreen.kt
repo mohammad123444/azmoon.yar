@@ -2,6 +2,7 @@ package com.example.quizapp.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -150,22 +151,33 @@ fun StudentsScreen(onBack: () -> Unit, onOpenSubject: (String) -> Unit = {}) {
                 colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
             ) { AliveIcon("➕", size = 20) }
         }
-        OutlinedButton(
-            onClick = { bulkOpen = true },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
-        ) { Text("وارد کردن گروهی") }
+        // جستجوی دانش‌آموز: درست زیر کادر نام و دکمهٔ ➕
+        if (data.students.isNotEmpty()) {
+            Spacer(Modifier.height(Ds.spaceSm))
+            SearchField(query, { query = it }, "جستجوی دانش‌آموز")
+        }
+        Spacer(Modifier.height(Ds.spaceSm))
+        // وارد کردن گروهی: هم‌اندازهٔ کادر نام دانش‌آموز
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { bulkOpen = true }
+                .padding(horizontal = Ds.spaceMd),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AliveIcon("📋", size = 20)
+            Spacer(Modifier.width(10.dp))
+            Text("وارد کردن گروهی", fontSize = Ds.fsBody, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("‹", fontSize = Ds.fsXl, color = MaterialTheme.colorScheme.outline)
+        }
         Spacer(Modifier.height(Ds.spaceMd))
 
         if (data.students.isEmpty()) {
             EmptyHint("🧑‍🎓", "هنوز دانش‌آموزی ننوشته‌اید.\nنام را بنویسید یا چند نام را یکجا بچسبانید.")
         } else {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it.take(60) },
-                label = { Text("🔎 جست‌وجوی دانش‌آموز") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
             val q = ExamSearch.normalize(query).trim()
             val shown = data.students.filter { q.isEmpty() || ExamSearch.normalize(it.name).contains(q) }
             SectionLabel("دانش‌آموزان", shown.size)

@@ -51,6 +51,8 @@ object PersianDate {
         "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
     )
 
+    fun monthName(m: Int): String = MONTHS.getOrElse(m - 1) { "" }
+
     /** روز هفته، شمارهٔ روز و نام ماهِ شمسیِ لحظهٔ داده‌شده (برای کارت صفحهٔ اصلی) */
     class Parts(val weekday: String, val day: String, val month: String, val year: String)
 

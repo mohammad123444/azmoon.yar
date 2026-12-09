@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,12 +61,16 @@ fun TeacherScreen(
             .verticalScroll(rememberScrollState())
             .padding(Ds.spaceLg)
     ) {
-        ManageHeader(
-            title = "مدیریت",
-            action = { if (!addOpen) HeaderActionButton("افزودن کتاب") { addOpen = true } }
-        )
+        ManageHeader(title = "مدیریت")
+        Spacer(Modifier.height(12.dp))
+        TeacherAccountCard()
+
+        // «کتاب‌های شما» و دکمهٔ افزودن در یک خط
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Box(modifier = Modifier.weight(1f)) { SectionLabel("کتاب‌های شما", books.size) }
+            if (!addOpen) CompactAddButton("افزودن کتاب") { addOpen = true }
+        }
         if (addOpen) {
-            Spacer(Modifier.height(8.dp))
             CompactAddForm(
                 fieldLabel = "نام کتاب (مثلاً عربی هفتم)",
                 onSubmit = { name ->
@@ -79,11 +84,8 @@ fun TeacherScreen(
                 },
                 onClose = { addOpen = false }
             )
+            Spacer(Modifier.height(10.dp))
         }
-        Spacer(Modifier.height(12.dp))
-        TeacherAccountCard()
-
-        SectionLabel("کتاب‌های شما", books.size)
         if (books.isEmpty()) {
             EmptyHint("📚", "کتابی نیست")
         }

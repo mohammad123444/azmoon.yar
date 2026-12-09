@@ -235,6 +235,10 @@ fun LibraryScreen(
             }
         }
 
+        // «افزودن کتاب از حافظه» درست زیر جستجوی اینترنتی
+        Spacer(Modifier.height(Ds.spaceSm))
+        AddBookBox(onClick = { addOpen = true })
+
         if (search.open) {
             Spacer(Modifier.height(10.dp))
             Card(
@@ -333,8 +337,6 @@ fun LibraryScreen(
                 )
             }
         }
-        Spacer(Modifier.height(14.dp))
-        AddBookBox(onClick = { addOpen = true })
         Spacer(Modifier.height(16.dp))
     }
 

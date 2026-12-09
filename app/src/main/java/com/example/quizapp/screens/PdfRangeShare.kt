@@ -118,6 +118,26 @@ suspend fun countExamPages(context: Context, names: List<String>, dir: File? = n
     n
 }
 
+/** صفحهٔ جداکنندهٔ سفید با عنوان «نمونه‌سوال معلم» (بین صفحه‌های کتاب و نمونه‌ها) */
+private fun dividerBitmap(): android.graphics.Bitmap {
+    val w = 1240
+    val h = 1754
+    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    c.drawColor(android.graphics.Color.WHITE)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.BLACK
+        textAlign = android.graphics.Paint.Align.CENTER
+        isFakeBoldText = true
+        textSize = 90f
+    }
+    c.drawText("نمونه‌سوال معلم", w / 2f, h / 2f - 20f, paint)
+    paint.isFakeBoldText = false
+    paint.textSize = 44f
+    c.drawText("صفحه‌های بعد نمونه آزمون معلم است، نه کتاب", w / 2f, h / 2f + 70f, paint)
+    return bmp
+}
+
 private fun decodeForPdf(file: File, targetWidth: Int): android.graphics.Bitmap? {
     val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
     android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
@@ -177,9 +197,17 @@ suspend fun shareExamFilesRange(
             } else {
                 val doc = PdfDocument()
                 try {
-                    for ((i, p) in (all.subList(from - 1, last) + extra).withIndex()) {
-                        val bmp = (if (p.second) PdfPages.preview(p.first, p.third, 1240) else decodeForPdf(p.first, 1240))
-                            ?: throw IllegalStateException()
+                    val bookPart = all.subList(from - 1, last)
+                    val pageCount = bookPart.size + extra.size
+                    for (i in 0 until pageCount + (if (extra.isNotEmpty()) 1 else 0)) {
+                        // بعد از صفحه‌های کتاب، یک صفحهٔ جداکنندهٔ «نمونه‌سوال معلم» می‌آید تا با کتاب قاطی نشود
+                        val isDivider = extra.isNotEmpty() && i == bookPart.size
+                        val pg = if (isDivider) null else if (i < bookPart.size) bookPart[i] else extra[i - bookPart.size - 1]
+                        val bmp: android.graphics.Bitmap = (
+                            if (pg == null) dividerBitmap()
+                            else if (pg.second) PdfPages.preview(pg.first, pg.third, 1240)
+                            else decodeForPdf(pg.first, 1240)
+                        ) ?: throw IllegalStateException()
                         val info = PdfDocument.PageInfo.Builder(bmp.width, bmp.height, i + 1).create()
                         val page = doc.startPage(info)
                         page.canvas.drawBitmap(bmp, 0f, 0f, null)

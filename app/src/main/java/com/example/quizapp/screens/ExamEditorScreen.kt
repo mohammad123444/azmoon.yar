@@ -89,7 +89,10 @@ fun ExamEditorScreen(
     // خط‌های یادداشتِ پایان پاسخ‌ها («تکمیل‌شده توسط هوش مصنوعی: ...»، «مغایرت: ...») جزو پاسخ‌ها حساب نمی‌شوند
     val answerSplit = com.example.quizapp.AiReply.splitNotes(answersText)
     val aiNotes = answerSplit.second
-    val answerItems = QuestionParser.parseItems(answerSplit.first, compact = true)
+    // «| منبع: صفحهٔ N» آخر هر پاسخ جدا می‌شود (فقط برای معلم؛ جزو پاسخ نیست)
+    val sourceSplit = com.example.quizapp.AiReply.splitSources(answerSplit.first)
+    val sources = sourceSplit.second
+    val answerItems = QuestionParser.parseItems(sourceSplit.first, compact = true)
     // جفت‌کردن بر اساس شماره: پاسخ n فقط به سوال n وصل می‌شود
     val pairing = QuestionParser.pair(questionItems, answerItems)
     val pairs = pairing.pairs
@@ -124,6 +127,9 @@ fun ExamEditorScreen(
     val aiNums = aiNotes.filter { it.kind == "ai" }.flatMap { it.numbers }.toSet()
     val mismatchNums = aiNotes.filter { it.kind == "mismatch" }.flatMap { it.numbers }.toSet()
     fun numOf(i: Int): Int = questionItems.getOrNull(i)?.number ?: (i + 1)
+    // منبع هر سوال: از متن پاسخ‌ها؛ اگر نبود، منبعِ ثبت‌شدهٔ همان سوال در آزمون قبلی
+    fun sourceOf(i: Int, stem: String): String =
+        sources[numOf(i)] ?: original?.questions?.firstOrNull { it.q == stem }?.source.orEmpty()
     val flagged = built.mapIndexedNotNull { i, b ->
         val n = numOf(i)
         val tags = mutableListOf<String>()
@@ -131,6 +137,7 @@ fun ExamEditorScreen(
         if (n in aiNums) tags.add("🤖 پاسخ را هوش مصنوعی نوشته")
         if (n in mismatchNums) tags.add("≠ مغایرت با پاسخ دست‌نویس")
         if (b.unresolved) tags.add("گزینه به پاسخ وصل نشد")
+        if (sources.isNotEmpty() && n !in sources) tags.add("📖 منبع ندارد")
         if (tags.isEmpty()) null else n to tags
     }
 
@@ -142,6 +149,26 @@ fun ExamEditorScreen(
             if (bad) i + 1 else null
         }
     }
+
+    // مقایسه با تعدادِ خواسته‌شده در «شبیه‌سازی آزمون معلم» (تستی، جای‌خالی، درست/نادرست، تشریحی)؛ فقط تا ۴۸ ساعت بعد از ارسال
+    val expectCounts = remember(bookName) {
+        try {
+            val raw = context.getSharedPreferences("library", android.content.Context.MODE_PRIVATE).getString("sim_expect", "").orEmpty()
+            val parts = raw.split("|")
+            val nums = parts.getOrNull(0)?.split(",")?.mapNotNull { it.toIntOrNull() }.orEmpty()
+            val fresh = System.currentTimeMillis() - (parts.getOrNull(2)?.toLongOrNull() ?: 0L) < 48L * 3600 * 1000
+            if (originalKey == null && nums.size == 4 && parts.getOrNull(1) == bookName && fresh) nums else null
+        } catch (e: Exception) { null }
+    }
+    val actualCounts = run {
+        val tf = built.count { !it.isTest && (it.answer.trim() == "درست" || it.answer.trim() == "نادرست") }
+        val blank = built.count { !it.isTest && !(it.answer.trim() == "درست" || it.answer.trim() == "نادرست") && (it.stem.contains("...") || it.stem.contains("…") || it.stem.contains("___")) }
+        listOf(testCount, blank, tf, built.size - testCount - blank - tf)
+    }
+    val countDiffs = expectCounts?.let { ex ->
+        val names = listOf("تستی", "جای‌خالی", "درست/نادرست", "تشریحی")
+        names.indices.filter { ex[it] != actualCounts[it] }.map { "${names[it]}: خواسته‌شده ${ex[it]}، موجود ${actualCounts[it]}" }
+    }.orEmpty()
 
     // هشدار سوال تکراری: با سوال‌های ثبت‌شدهٔ همین فصل و میان سوال‌های تازه مقایسه می‌شود
     val dupHits = remember(built.map { it.stem }, book, chapter, originalKey) {
@@ -238,7 +265,8 @@ fun ExamEditorScreen(
                         savedDate(bq.stem) ?: now,
                         aligned.values.getOrElse(i) { "" },
                         if (bq.isTest) bq.options else emptyList(),
-                        if (bq.isTest) bq.correct else -1
+                        if (bq.isTest) bq.correct else -1,
+                        source = sourceOf(i, bq.stem)
                     )
                 },
                 chapter = chapter
@@ -367,6 +395,18 @@ fun ExamEditorScreen(
                         "${built.size} سوال  •  تستی: $testCount  •  تشریحی: ${built.size - testCount}  •  پاسخ: ${answerItems.size}",
                         fontSize = Ds.fsSmall, color = MaterialTheme.colorScheme.onSurface
                     )
+                    if (countDiffs.isNotEmpty()) {
+                        Text(
+                            "⚠️ تعداد با خواستهٔ شما نمی‌خواند — " + countDiffs.joinToString(" | "),
+                            fontSize = Ds.fsCaption, lineHeight = 18.sp, color = errTone.content
+                        )
+                    }
+                    if (sources.isNotEmpty()) {
+                        Text(
+                            "📖 منبع: ${built.indices.count { sourceOf(it, built[it].stem).isNotBlank() }} از ${built.size} سوال (فقط برای معلم؛ برای دانش‌آموز فرستاده نمی‌شود)",
+                            fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                     if (questionItems.size != answerItems.size) {
                         Text(
                             "⚠️ تعداد سوال‌ها (${questionItems.size}) با تعداد پاسخ‌ها (${answerItems.size}) برابر نیست.",
@@ -389,7 +429,8 @@ fun ExamEditorScreen(
                         built.forEachIndexed { i, b ->
                             val ans = if (b.isTest && b.correct in b.options.indices) b.options[b.correct] else b.answer
                             Text(
-                                "${numOf(i)}. " + b.stem.trim() + "\n← " + ans.trim(),
+                                "${numOf(i)}. " + b.stem.trim() + "\n← " + ans.trim() +
+                                    sourceOf(i, b.stem).let { if (it.isBlank()) "" else "  (📖 $it)" },
                                 fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -543,6 +584,12 @@ fun ExamEditorScreen(
                                         if (note.isNotBlank()) {
                                             Spacer(Modifier.height(4.dp))
                                             RichText("🔍 تحلیل: $note", MaterialTheme.colorScheme.tertiary, 13.sp)
+                                        }
+                                        sourceOf(i, bq.stem).let { src ->
+                                            if (src.isNotBlank()) {
+                                                Spacer(Modifier.height(4.dp))
+                                                Text("📖 منبع: $src", fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.outline)
+                                            }
                                         }
                                         if (date != null) {
                                             Spacer(Modifier.height(4.dp))

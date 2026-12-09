@@ -25,7 +25,9 @@ data class Question(
     /** نمرهٔ این سوال (اختیاری، برای ارسال «بدون پاسخ»)؛ صفر یعنی تعیین نشده */
     val points: Double = 0.0,
     /** شناسهٔ ثابت سوال: با ویرایش عوض نمی‌شود (خالی = هنوز ذخیره نشده؛ هنگام ذخیره ساخته می‌شود) */
-    val id: String = ""
+    val id: String = "",
+    /** منبع سوال برای معلم (مثلاً «صفحهٔ 14»)؛ فقط در ذخیرهٔ داخلی می‌ماند و برای دانش‌آموز فرستاده نمی‌شود */
+    val source: String = ""
 ) {
     /** نوع سوال: تستی یا تشریحی (همه‌جا از همین استفاده شود) */
     val kind: QuestionKind get() = if (isTest) QuestionKind.TEST else QuestionKind.ESSAY
@@ -136,6 +138,7 @@ object ExamStore {
                 .put("a", question.a)
                 .put("t", question.addedAt)
                 .put("x", question.analysis)
+            if (question.source.isNotBlank()) qo.put("src", question.source)
             putTestFields(qo, question)
             qArr.put(qo)
         }

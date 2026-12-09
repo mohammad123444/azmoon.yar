@@ -288,7 +288,7 @@ object InsightsPrint {
                 )
             )
 
-            sectionTitle(w, "توزیع نمره‌ها")
+            sectionTitle(w, "وضعیت نمره‌ها")
             val labels = listOf("۰ تا ۴", "۴ تا ۸", "۸ تا ۱۲", "۱۲ تا ۱۶", "۱۶ تا ۲۰")
             val colors = listOf(RED, RED, AMBER, BLUE, GREEN)
             val maxBin = (rep.histogram.maxOrNull() ?: 1).coerceAtLeast(1)

@@ -98,12 +98,16 @@ fun ClassReportScreen(
     var subjectId by rememberSaveable { mutableStateOf("") }   // خالی = همهٔ درس‌ها
     var examId by rememberSaveable { mutableStateOf("") }      // خالی = همهٔ آزمون‌ها
     var busy by remember { mutableStateOf(false) }
+    var pickerOpen by remember { mutableStateOf(false) }
     val messages = remember { mutableStateMapOf<String, String>() }
 
     val cls = classes.firstOrNull { it.id == classId } ?: classes.first()
     val subject = cls.data.subjects.firstOrNull { it.id == subjectId }
     val exam = subject?.exams?.firstOrNull { it.id == examId }
 
+    val allExamPicks = remember(cls, subject?.id) {
+        (if (subject != null) listOf(subject) else cls.data.subjects).flatMap { sub -> sub.exams.map { ExamPick(sub, it) } }
+    }
     val report = remember(cls, subject?.id, exam?.id) { Insights.report(cls, subject?.id, exam?.id) }
     val risks = remember(cls, subject?.id) { Insights.atRisk(cls, subject?.id) }
     val chapters = remember(cls, subject?.id, exam?.id) {
@@ -150,12 +154,21 @@ fun ClassReportScreen(
                 }
             }
         }
-        if (subject != null && subject.exams.isNotEmpty()) {
+        if (allExamPicks.isNotEmpty()) {
             Spacer(Modifier.height(Ds.spaceSm))
-            FilterRow("آزمون") {
-                ChoicePill("همهٔ آزمون‌ها", exam == null) { examId = "" }
-                subject.exams.sortedByDescending { it.date }.forEach { e ->
-                    ChoicePill(GradeFmt.showDate(e.date) + if (e.title.isNotBlank()) " · " + e.title else "", e.id == exam?.id) { examId = e.id }
+            ExamPickerField(
+                label = if (subject != null) "آزمون ${subject.name}" else "آزمون (از همهٔ درس‌ها)",
+                value = if (exam != null) {
+                    GradeFmt.showDate(exam.date) + (if (exam.title.isNotBlank()) " · " + exam.title else "")
+                } else "همهٔ آزمون‌ها — برای پیدا کردن یک آزمون بزنید (${fa(allExamPicks.size)} آزمون)",
+                onClick = { pickerOpen = true },
+                onClear = if (exam != null) ({ examId = "" }) else null
+            )
+            val latest = allExamPicks.maxWithOrNull(compareBy<ExamPick>({ it.exam.date }, { it.exam.id }))
+            if (latest != null && latest.exam.id != exam?.id) {
+                Spacer(Modifier.height(Ds.spaceSm))
+                Row(horizontalArrangement = Arrangement.spacedBy(Ds.spaceSm)) {
+                    ChoicePill("آخرین آزمون", false) { subjectId = latest.subject.id; examId = latest.exam.id }
                 }
             }
         }
@@ -202,7 +215,7 @@ fun ClassReportScreen(
         }
 
         // ---- توزیع نمره ----
-        SectionLabel("توزیع نمره‌ها")
+        SectionLabel("وضعیت نمره‌ها")
         val labels = listOf("۰ تا ۴", "۴ تا ۸", "۸ تا ۱۲", "۱۲ تا ۱۶", "۱۶ تا ۲۰")
         val maxBin = (report.histogram.maxOrNull() ?: 1).coerceAtLeast(1)
         report.histogram.forEachIndexed { i, cnt ->
@@ -224,26 +237,27 @@ fun ClassReportScreen(
             }
         }
 
-        // ---- رتبه‌ها: سبز، آبی، قرمز ----
-        SectionLabel("رتبه‌بندی دانش‌آموزان")
-        RankCard("🏆 برترین‌ها", Tones.success(), report.top, report.subjectName != null)
-        if (report.mid.isNotEmpty()) {
+        // ---- رتبه‌ها: تاشو؛ ۳ نفر اول سبز، ۳ نفر آخر قرمز، بقیه آبی ----
+        Spacer(Modifier.height(Ds.spaceLg))
+        val rankedAll = remember(report) { report.ranked.sortedBy { it.rank } }
+        FoldCard(icon = "🏆", title = "رتبه‌بندی دانش‌آموزان (${fa(rankedAll.size)} نفر)", stateKey = "rankAll") {
+            Row(horizontalArrangement = Arrangement.spacedBy(Ds.spaceSm), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                Tones.success().let { Pill("۳ نفر اول", it.container, it.content) }
+                Tones.info().let { Pill("میانی", it.container, it.content) }
+                Tones.error().let { Pill("۳ نفر آخر", it.container, it.content) }
+            }
             Spacer(Modifier.height(Ds.spaceSm))
-            RankCard("📘 دانش‌آموزان میانی", Tones.info(), report.mid, report.subjectName != null)
+            RankAllList(rankedAll, report.subjectName != null)
+            Text(
+                "رتبه بر اساس " + when {
+                    exam != null -> "نمرهٔ همین آزمون"
+                    subject != null -> "میانگین آزمون‌های این درس"
+                    else -> "میانگین کل درس‌ها"
+                } + " است. ▲▼ تغییر نسبت به آزمون قبلی را نشان می‌دهد.",
+                fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Ds.spaceSm)
+            )
         }
-        if (report.bottom.isNotEmpty()) {
-            Spacer(Modifier.height(Ds.spaceSm))
-            RankCard("⚠️ نیازمند توجه", Tones.error(), report.bottom, report.subjectName != null)
-        }
-        Text(
-            "رتبه بر اساس " + when {
-                exam != null -> "نمرهٔ همین آزمون"
-                subject != null -> "میانگین آزمون‌های این درس"
-                else -> "میانگین کل درس‌ها"
-            } + " است. ▲▼ تغییر نسبت به آزمون قبلی را نشان می‌دهد.",
-            fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Ds.spaceSm)
-        )
 
         // ---- دانش‌آموز در خطر ----
         SectionLabel("دانش‌آموزان در خطر")
@@ -304,6 +318,19 @@ fun ClassReportScreen(
         }
         Spacer(Modifier.height(Ds.spaceXl))
     }
+
+    if (pickerOpen) {
+        ExamPickerDialog(
+            items = allExamPicks,
+            selectedId = exam?.id.orEmpty(),
+            showSubject = subject == null,
+            onPick = { p ->
+                if (p == null) examId = "" else { subjectId = p.subject.id; examId = p.exam.id }
+                pickerOpen = false
+            },
+            onDismiss = { pickerOpen = false }
+        )
+    }
 }
 
 @Composable
@@ -337,6 +364,36 @@ private fun trendText(t: Double?): String = when {
     t >= 0.5 -> "▲ " + sc(t)
     t <= -0.5 -> "▼ " + sc(-t)
     else -> "▬"
+}
+
+/** همهٔ دانش‌آموزان در یک فهرست: ۳ نفر اول سبز، ۳ نفر آخر قرمز و بقیه آبی */
+@Composable
+private fun RankAllList(rows: List<Insights.Ranked>, showTrend: Boolean) {
+    val n = rows.size
+    PagedForEach(rows, "rankAllList", pageSize = 40) { i, r ->
+        val tone = when {
+            i < 3 -> Tones.success()
+            i >= n - 3 -> Tones.error()
+            else -> Tones.info()
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(MaterialTheme.shapes.small)
+                .background(tone.container).padding(horizontal = Ds.spaceSm, vertical = 7.dp)
+        ) {
+            Box(
+                modifier = Modifier.size(28.dp).clip(CircleShape).background(tone.content.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) { Text(fa(r.rank), fontSize = Ds.fsCaption, fontWeight = FontWeight.Bold, color = tone.content) }
+            Spacer(Modifier.width(Ds.spaceSm))
+            Text(r.name, fontSize = Ds.fsBody, color = tone.content, maxLines = 1, modifier = Modifier.weight(1f))
+            if (showTrend) {
+                val t = trendText(r.trend)
+                if (t.isNotEmpty()) Text(t, fontSize = Ds.fsCaption, color = tone.content.copy(alpha = 0.8f), modifier = Modifier.padding(horizontal = Ds.spaceSm))
+            }
+            Text(sc(r.score), fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold, color = tone.content, modifier = Modifier.width(48.dp), textAlign = TextAlign.End)
+        }
+    }
 }
 
 /** کارتِ رنگیِ یک گروه از دانش‌آموزان (سبز، آبی یا قرمز) */

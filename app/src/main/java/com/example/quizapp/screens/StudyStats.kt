@@ -20,6 +20,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,15 +120,18 @@ object StudyStats {
     }
 }
 
-/** کارت کوچکِ صفحهٔ اصلی: سلام و تاریخ شمسیِ امروز */
+/**
+ * کارت اولِ صفحهٔ «آزمون‌ها»: سلام، زیرش «روز هفته  تاریخ شمسی» در یک خط، و روبه‌رویش کادر ذره‌بین برای جستجوی آزمون.
+ * با زدن ذره‌بین، همین کارت به کادر جستجو تبدیل می‌شود.
+ */
 @Composable
-fun StudyStatsCard() {
-    val context = LocalContext.current
+fun StudyStatsCard(searching: Boolean, query: String, onQueryChange: (String) -> Unit, onOpenSearch: () -> Unit, onCloseSearch: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val darkMode = cs.surface.luminance() < 0.5f
     val heroColors = if (darkMode) listOf(Color(0xFF0B3B2E), Color(0xFF136B4F)) else listOf(GreenDark, GreenPrimary)
     val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
     val date = remember { com.example.quizapp.PersianDate.parts(System.currentTimeMillis()) }
+    val numericDate = remember { com.example.quizapp.PersianDate.format(System.currentTimeMillis()) }
     val greeting = when {
         hour < 5 -> "شب بخیر"
         hour < 12 -> "صبح بخیر"
@@ -135,6 +140,10 @@ fun StudyStatsCard() {
         else -> "شب بخیر"
     }
     val onHero = Color.White
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(searching) {
+        if (searching) { try { focus.requestFocus() } catch (e: Exception) { } }
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -145,19 +154,41 @@ fun StudyStatsCard() {
             modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(heroColors)).padding(Ds.spaceLg),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(greeting, color = onHero, fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.width(Ds.spaceMd))
-            // تاریخ شمسیِ امروز به‌جای حلقهٔ درصد
-            Column(
-                modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(onHero.copy(alpha = 0.18f))
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(date.weekday, color = onHero.copy(alpha = 0.9f), fontSize = Ds.fsCaption)
-                Text(date.day, color = onHero, fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold)
-                Text("${date.month} ${date.year}", color = onHero.copy(alpha = 0.9f), fontSize = Ds.fsCaption)
+            if (!searching) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(greeting, color = onHero, fontSize = Ds.fsTitle, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        date.weekday + "\u00A0\u00A0\u00A0\u00A0\u00A0" + numericDate,
+                        color = onHero.copy(alpha = 0.9f), fontSize = Ds.fsSmall, maxLines = 1
+                    )
+                }
+                Spacer(Modifier.width(Ds.spaceMd))
+                Box(
+                    modifier = Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(onHero.copy(alpha = 0.2f))
+                        .clickable(onClick = onOpenSearch),
+                    contentAlignment = Alignment.Center
+                ) { AliveIcon("🔎", size = 24, color = onHero) }
+            } else {
+                androidx.compose.material3.OutlinedTextField(
+                    value = query,
+                    onValueChange = { onQueryChange(it.take(60)) },
+                    placeholder = { Text("جستجوی کتاب، فصل یا آزمون", fontSize = Ds.fsBody) },
+                    leadingIcon = { AliveIcon("🔎", size = 20) },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = cs.surface,
+                        unfocusedContainerColor = cs.surface
+                    ),
+                    modifier = Modifier.weight(1f).focusRequester(focus)
+                )
+                Spacer(Modifier.width(Ds.spaceSm))
+                Box(
+                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(onHero.copy(alpha = 0.2f))
+                        .clickable { onQueryChange(""); onCloseSearch() },
+                    contentAlignment = Alignment.Center
+                ) { Text("✕", color = onHero, fontSize = Ds.fsLarge) }
             }
         }
     }

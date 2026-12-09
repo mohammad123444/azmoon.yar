@@ -129,19 +129,14 @@ private fun ColumnScope.HomeContent(
 
     Spacer(Modifier.height(10.dp))
 
-    val clearIcon: (@Composable () -> Unit)? = if (hasQuery) {
-        { IconAction("✕", "پاک کردن", { onQueryChange("") }, tone = IconTone.PLAIN, size = 36.dp, iconSize = 15) }
-    } else {
-        null
-    }
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = { Text("🔎 جست‌وجوی کتاب، فصل یا آزمون") },
-        singleLine = true,
-        shape = androidx.compose.material3.MaterialTheme.shapes.medium,
-        trailingIcon = clearIcon,
-        modifier = Modifier.fillMaxWidth()
+    // کارت سلام + ذره‌بین: جای نوار جستجوی قدیمیِ بالای صفحه
+    var searching by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    StudyStatsCard(
+        searching = searching || hasQuery,
+        query = query,
+        onQueryChange = onQueryChange,
+        onOpenSearch = { searching = true },
+        onCloseSearch = { searching = false }
     )
     Spacer(Modifier.height(4.dp))
 
@@ -180,10 +175,7 @@ private fun ColumnScope.HomeContent(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(Ds.spaceSm)
         ) {
-            item {
-                Spacer(Modifier.height(Ds.spaceSm))
-                StudyStatsCard()
-            }
+            item { Spacer(Modifier.height(Ds.spaceSm)) }
             if (resume != null) {
                 item {
                     ResumeCard(session = resume.first, exam = resume.second, onResume = { onResume(resume.first, resume.second) })

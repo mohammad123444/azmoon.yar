@@ -107,7 +107,7 @@ fun ItemAnalysisScreen(
         }
 
         // ---- توزیع نمره ----
-        SectionLabel("توزیع نمره‌ها")
+        SectionLabel("وضعیت نمره‌ها")
         val labels = listOf("۰ تا ۴", "۴ تا ۸", "۸ تا ۱۲", "۱۲ تا ۱۶", "۱۶ تا ۲۰")
         val maxBin = (report.histogram.maxOrNull() ?: 1).coerceAtLeast(1)
         report.histogram.forEachIndexed { i, cnt ->
@@ -328,7 +328,19 @@ fun AnalysisListScreen(
             EmptyHint("📊", "هنوز نتیجه‌ای نرسیده است\nبعد از رسیدن نتیجهٔ دانش‌آموزان، تحلیل هر آزمون اینجا می‌آید.")
             return@Column
         }
-        groups.forEachIndexed { i, g ->
+        val queryState = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+        val query = queryState.value
+        SearchField(query, { queryState.value = it }, "جستجوی آزمون (نام، کتاب، فصل یا تاریخ)")
+        Spacer(Modifier.height(Ds.spaceSm))
+        val tokens = com.example.quizapp.ExamSearch.normalize(query).trim().split(' ').filter { it.isNotBlank() }
+        val shownGroups = groups.filter { g ->
+            val hay = com.example.quizapp.ExamSearch.normalize(g.title + " " + g.info)
+            tokens.all { hay.contains(it) }
+        }
+        if (shownGroups.isEmpty()) {
+            EmptyHint("🔎", "آزمونی پیدا نشد\nعبارت ساده‌تری بنویسید.")
+        }
+        shownGroups.forEachIndexed { i, g ->
             val ready = g.source.exam != null
             StaggerIn(i) {
                 Column {

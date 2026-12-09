@@ -701,7 +701,7 @@ fun AppRoot(
                         onBack = { screen = Screen.Import() }
                     )
                     is Screen.Library -> Column(modifier = Modifier.fillMaxSize()) {
-                        ManageTabs(selected = 0, onSelect = { if (it == 1) screen = Screen.Teacher })
+                        ManageTabs(selected = 1, onSelect = { if (it == 0) screen = Screen.Teacher })
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                             LibraryScreen(
                                 year = libraryYear,
@@ -732,8 +732,8 @@ fun AppRoot(
                         onBack = { screen = onlineParent }
                     )
                     is Screen.Teacher -> Column(modifier = Modifier.fillMaxSize()) {
-                        ManageTabs(selected = 1, onSelect = {
-                            if (it == 0) {
+                        ManageTabs(selected = 0, onSelect = {
+                            if (it == 1) {
                                 libraryYear = null
                                 screen = Screen.Library
                             }
