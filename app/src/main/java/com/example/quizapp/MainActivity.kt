@@ -480,17 +480,18 @@ fun AppRoot(
                         fun isTab(x: Screen) = x is Screen.Home || x is Screen.Teacher || x is Screen.TeacherHub ||
                             x is Screen.Import || x is Screen.Library
                         if (isTab(initialState) && isTab(targetState)) {
-                            return@transitionSpec androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(130)) togetherWith
+                            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(130)) togetherWith
                                 androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90))
+                        } else {
+                            val back = parentOf(initialState) == targetState
+                            val dir = (if (back) -1 else 1) * (if (rtl) -1 else 1)
+                            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200, delayMillis = 40, easing = EmphasizedEasing)) +
+                                androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(280, easing = EmphasizedEasing)) { dir * it / 5 } +
+                                androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(280, easing = EmphasizedEasing), initialScale = 0.94f)) togetherWith
+                                (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) +
+                                    androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(240, easing = EmphasizedEasing)) { -dir * it / 8 } +
+                                    androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(200, easing = EmphasizedEasing), targetScale = 0.96f))
                         }
-                        val back = parentOf(initialState) == targetState
-                        val dir = (if (back) -1 else 1) * (if (rtl) -1 else 1)
-                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200, delayMillis = 40, easing = EmphasizedEasing)) +
-                            androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(280, easing = EmphasizedEasing)) { dir * it / 5 } +
-                            androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(280, easing = EmphasizedEasing), initialScale = 0.94f)) togetherWith
-                            (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) +
-                                androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(240, easing = EmphasizedEasing)) { -dir * it / 8 } +
-                                androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(200, easing = EmphasizedEasing), targetScale = 0.96f))
                     },
                     label = "screen"
                 ) { s ->
