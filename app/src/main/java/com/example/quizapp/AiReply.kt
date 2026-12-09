@@ -209,6 +209,42 @@ object AiReply {
         return kept.joinToString("\n") to sources
     }
 
+    private val tagSeg = Regex("\\s*[|｜]\\s*(بخش|نسبت)\\s*[:：]\\s*([^|｜]*)")
+    private val tagOnlyLine = Regex("^\\s*[|｜\\-•*]?\\s*(بخش|نسبت)\\s*[:：]")
+
+    /**
+     * برچسب‌های «| بخش: ... | نسبت: ...» آخر هر پاسخ را جدا می‌کند تا جزو پاسخ نشود (باید پیش از splitSources صدا زده شود).
+     * خروجی: متن پاسخ‌های تمیز و نقشهٔ «شمارهٔ سوال ← برچسب». سوالِ بی‌برچسب در نقشه نیست.
+     */
+    fun splitTags(answers: String): Pair<String, Map<Int, QuestionTag>> {
+        val tags = LinkedHashMap<Int, QuestionTag>()
+        val kept = ArrayList<String>()
+        var current: Int? = null
+        fun put(kind: String, value: String) {
+            val n = current ?: return
+            val v = value.trim().trim('«', '»', '"', ' ')
+            if (v.isEmpty() || v.contains("؟") || v.contains("?")) return
+            val old = tags[n] ?: QuestionTag()
+            tags[n] = if (kind == "بخش") { if (old.part.isEmpty()) old.copy(part = v) else old }
+            else { if (old.relation.isEmpty()) old.copy(relation = v) else old }
+        }
+        for (line in answers.split("\n")) {
+            val num = answerNumber.find(normalizeDigits(line))?.groupValues?.get(1)?.toIntOrNull()
+            if (num != null) current = num
+            // خطی که فقط برچسب دارد (برای پاسخ چندخطی)
+            if (num == null && tagOnlyLine.containsMatchIn(line)) {
+                for (m in tagSeg.findAll("|" + line.trimStart('|', '｜', '-', '•', '*', ' '))) put(m.groupValues[1], m.groupValues[2])
+                continue
+            }
+            val ms = tagSeg.findAll(line).toList()
+            if (ms.isEmpty()) { kept.add(line); continue }
+            for (m in ms) put(m.groupValues[1], m.groupValues[2])
+            val rest = tagSeg.replace(line, "").trimEnd()
+            if (rest.isNotEmpty()) kept.add(rest)
+        }
+        return kept.joinToString("\n") to tags
+    }
+
     fun label(k: AiKind): String = when (k) {
         AiKind.QUESTIONS -> "سوال‌ها"
         AiKind.ANSWERS -> "پاسخ‌ها"

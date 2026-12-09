@@ -76,6 +76,24 @@ class TeacherSpec(
         return RELATIONS.filter { map.containsKey(it) }.map { it to map.getValue(it) }
     }
 
+    /**
+     * نسخهٔ بدون «بخش‌هایی که سوال نشود»: سطرهای نقشهٔ موضوع‌ها و بخش‌های کتابی که نامشان با یکی از skip بخواند حذف می‌شود
+     * (مثلاً «بیشتر بدانیم») تا توزیع نمونه سوالی از آن‌ها نخواهد. skip خالی یا بی‌تأثیر = همین شیء.
+     */
+    fun without(skip: List<String>): TeacherSpec {
+        val ks = skip.map { SpecCompare.key(it) }.filter { it.length >= 2 }.distinct()
+        if (ks.isEmpty()) return this
+        fun hit(s: String): Boolean {
+            val k = SpecCompare.key(s)
+            if (k.isEmpty()) return false
+            return ks.any { it == k || (it.length >= 3 && k.length >= 3 && (k.contains(it) || it.contains(k))) }
+        }
+        val t = topics.filter { !hit(it.part) && !hit(it.section) }
+        val p = effectiveParts().filter { !hit(it.first) }
+        if (t.size == topics.size && p.size == effectiveParts().size) return this
+        return TeacherSpec(counts, bareme, order, levels, difficulty, phrases, t).also { it.partsEdit = p.takeIf { l -> l.isNotEmpty() } }
+    }
+
     /** ترتیب نوع‌ها در برگه؛ فقط نوع‌هایی که تعدادشان بیشتر از صفر است (نوع‌های ناگفته در انتها به ترتیب رایج) */
     fun effectiveOrder(active: Collection<SpecType>): List<SpecType> {
         val first = order.filter { it in active }

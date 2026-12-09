@@ -90,7 +90,15 @@ object ExamPrompts {
         }
 
         // ---- مشخصات آزمون معلم (اگر مرحلهٔ تحلیل انجام شده) ----
-        if (spec != null) sb.append(specRules(spec, order, total))
+        if (spec != null) {
+            // بخش‌های «سوال نشود» از توزیعِ نمونه بیرون می‌روند تا با قانون ممنوع‌ها نخواند؛ سهمشان بین بقیه پخش می‌شود
+            val eff = if (skip.isEmpty()) spec else spec.without(skip)
+            sb.append(specRules(eff, order, total))
+            if (eff !== spec) {
+                val list = skip.map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("، ") { "«$it»" }
+                sb.append("یادآوری: بخش‌های ممنوع ($list) در توزیع بالا نیامده‌اند، چون معلم گفته از آن‌ها سوال نشود؛ اگر نمونه از آن‌ها سوال داشته، سهمشان را بین بخش‌های دیگر پخش کن و از این بخش‌ها هیچ سوالی نساز.\n\n")
+            }
+        }
 
         // جای گزینهٔ درست از قبل و تصادفی تعیین می‌شود تا هوش مصنوعی همه را «الف» نگذارد
         val letters = if (t > 0) answerLetters(t) else emptyList()
@@ -245,6 +253,31 @@ object ExamPrompts {
         return "\n\nقانون «منبع هر سوال» (فقط برای معلم؛ دانش‌آموز آن را نمی‌بیند):\n" +
             "- در بلاک پاسخ‌ها، آخر هر پاسخ و در همان خط (برای پاسخ چندخطی، در آخرین خط) بنویس « | منبع: صفحهٔ N »؛ مثلاً «3. ب | منبع: صفحهٔ 14». $mapping. اگر مطلب در چند صفحه است «صفحهٔ 14 و 15» بنویس.\n" +
             "- N باید صفحه‌ای باشد که جملهٔ اصلیِ پاسخ در آن است؛ اگر مطمئن نیستی بنویس «منبع: [؟]». منبع را در بلاک سوال‌ها و بلاک تحلیل ننویس.\n"
+    }
+
+    /**
+     * قانون «بخش و نسبت هر سوال» برای شبیه‌سازی (فقط در خروجی متنی و وقتی پاسخ خواسته شده): کنار منبع هر پاسخ نوشته می‌شود
+     * تا برنامه بعد از چسباندن، توزیع بخش‌های کتاب و نسبت «عین کتاب / موقعیت تازه» را با تحلیل نمونه مقایسه کند.
+     * برنامه این برچسب‌ها را از متن پاسخ جدا می‌کند (AiReply.splitTags) و دانش‌آموز آن را نمی‌بیند.
+     */
+    fun tagRule(spec: TeacherSpec): String {
+        val names = spec.effectiveParts().map { it.first }
+        val hasRel = spec.relationCounts().isNotEmpty()
+        if (names.isEmpty() && !hasRel) return ""
+        val sb = StringBuilder("\n\nقانون «بخش و نسبت هر سوال» (فقط برای معلم؛ دانش‌آموز آن را نمی‌بیند):\n")
+        val shape = (if (names.isNotEmpty()) " | بخش: ..." else "") + (if (hasRel) " | نسبت: ..." else "")
+        val sample = (if (names.isNotEmpty()) " | بخش: ${names[0]}" else "") + (if (hasRel) " | نسبت: ${TeacherSpec.REL_VERBATIM}" else "")
+        sb.append("- در بلاک پاسخ‌ها، بعد از منبع و در همان خط بنویس «$shape»؛ مثلاً «3. ب | منبع: صفحهٔ 14$sample». هر بخش با « | » جدا شود.\n")
+        if (names.isNotEmpty()) {
+            sb.append("- بخش: نام بخش کتابی که سوال از آن آمده؛ تا جایی که می‌شود دقیقاً یکی از این نام‌ها: ")
+            sb.append(names.joinToString("، ") { "«$it»" })
+            sb.append(". اگر سوال به هیچ‌کدام نمی‌خورد، نام واقعیِ بخشِ کتاب را بنویس و از نام‌های بالا چیزی نساز.\n")
+        }
+        if (hasRel) {
+            sb.append("- نسبت: دقیقاً یکی از «${TeacherSpec.REL_VERBATIM}»، «${TeacherSpec.REL_NEW_DATA}»، «${TeacherSpec.REL_NEW_SITUATION}»، «${TeacherSpec.REL_MIXED}».\n")
+        }
+        sb.append("- برچسب را راستگو بنویس: هدفش سنجش آزمونِ ساخته‌شده است، نه هم‌شکل‌نشان‌دادنِ آن با نمونه. در بلاک سوال‌ها و بلاک تحلیل برچسب ننویس.\n")
+        return sb.toString()
     }
 
     /**

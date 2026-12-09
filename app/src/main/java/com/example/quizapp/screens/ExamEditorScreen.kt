@@ -90,7 +90,10 @@ fun ExamEditorScreen(
     val answerSplit = com.example.quizapp.AiReply.splitNotes(answersText)
     val aiNotes = answerSplit.second
     // «| منبع: صفحهٔ N» آخر هر پاسخ جدا می‌شود (فقط برای معلم؛ جزو پاسخ نیست)
-    val sourceSplit = com.example.quizapp.AiReply.splitSources(answerSplit.first)
+    // «| بخش: ... | نسبت: ...» (برچسب مقایسه با تحلیل معلم) هم پیش از منبع جدا می‌شود
+    val tagSplit = com.example.quizapp.AiReply.splitTags(answerSplit.first)
+    val tagMap = tagSplit.second
+    val sourceSplit = com.example.quizapp.AiReply.splitSources(tagSplit.first)
     val sources = sourceSplit.second
     val answerItems = QuestionParser.parseItems(sourceSplit.first, compact = true)
     // جفت‌کردن بر اساس شماره: پاسخ n فقط به سوال n وصل می‌شود
@@ -169,6 +172,23 @@ fun ExamEditorScreen(
         val names = listOf("تستی", "جای‌خالی", "درست/نادرست", "تشریحی")
         names.indices.filter { ex[it] != actualCounts[it] }.map { "${names[it]}: خواسته‌شده ${ex[it]}، موجود ${actualCounts[it]}" }
     }.orEmpty()
+
+    // مقایسهٔ توزیع «بخش‌های کتاب» و «نسبت به کتاب» با تحلیل نمونه؛ فقط تا ۴۸ ساعت بعد از ارسال و وقتی برچسب‌ها آمده باشد
+    val distExpect = remember(bookName) {
+        try {
+            val raw = context.getSharedPreferences("library", android.content.Context.MODE_PRIVATE).getString("sim_expect_dist", "").orEmpty()
+            val parts = raw.split("|", limit = 3)
+            val fresh = System.currentTimeMillis() - (parts.getOrNull(1)?.toLongOrNull() ?: 0L) < 48L * 3600 * 1000
+            if (originalKey == null && parts.size == 3 && parts[0] == bookName && fresh) com.example.quizapp.SpecExpect.fromJson(parts[2]) else null
+        } catch (e: Exception) { null }
+    }
+    val partCmp = distExpect?.let { ex ->
+        com.example.quizapp.SpecCompare.compare(ex.parts, built.indices.map { tagMap[numOf(it)]?.part.orEmpty() }, built.size)
+    }
+    val relCmp = distExpect?.let { ex ->
+        com.example.quizapp.SpecCompare.compareRelations(ex.relations, built.indices.map { tagMap[numOf(it)]?.relation.orEmpty() }, built.size)
+    }
+    var distOpen by rememberSaveable { mutableStateOf(false) }
 
     // هشدار سوال تکراری: با سوال‌های ثبت‌شدهٔ همین فصل و میان سوال‌های تازه مقایسه می‌شود
     val dupHits = remember(built.map { it.stem }, book, chapter, originalKey) {
@@ -401,6 +421,13 @@ fun ExamEditorScreen(
                             fontSize = Ds.fsCaption, lineHeight = 18.sp, color = errTone.content
                         )
                     }
+                    SpecDistLines(partCmp, relCmp, distOpen, { distOpen = !distOpen }, warnTone, okTone)
+                    if (distExpect != null && partCmp == null && relCmp == null) {
+                        Text(
+                            "📊 مقایسه با نمونه انجام نشد: برچسب «بخش / نسبت» در پاسخ‌ها نیست یا کمتر از ${com.example.quizapp.SpecCompare.MIN_TAGGED} سوال برچسب دارد.",
+                            fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.outline
+                        )
+                    }
                     if (sources.isNotEmpty()) {
                         Text(
                             "📖 منبع: ${built.indices.count { sourceOf(it, built[it].stem).isNotBlank() }} از ${built.size} سوال (فقط برای معلم؛ برای دانش‌آموز فرستاده نمی‌شود)",
@@ -629,6 +656,52 @@ private fun EditorCard(title: String, content: @Composable ColumnScope.() -> Uni
     }
 }
 
+
+/**
+ * نتیجهٔ مقایسهٔ آزمونِ ساخته‌شده با تحلیل نمونهٔ معلم: یک خط خلاصه برای «بخش‌های کتاب» و یکی برای «نسبت به کتاب».
+ * اگر فاصله زیاد بود (بیش از یک‌چهارم سوال‌ها باید جابه‌جا شوند) هشدار است و با یک لمس سطرهای ناهماهنگ دیده می‌شود.
+ */
+@Composable
+private fun SpecDistLines(
+    part: com.example.quizapp.SpecDistResult?,
+    rel: com.example.quizapp.SpecDistResult?,
+    open: Boolean,
+    toggle: () -> Unit,
+    warnTone: com.example.quizapp.ui.theme.Tone,
+    okTone: com.example.quizapp.ui.theme.Tone
+) {
+    val items = listOfNotNull(
+        part?.let { "بخش‌های کتاب" to it },
+        rel?.let { "نسبت به کتاب" to it }
+    )
+    if (items.isEmpty()) return
+    val anyWarn = items.any { it.second.warn }
+    items.forEach { (title, r) ->
+        val pct = Math.round(r.distance * 100).toInt()
+        val missing = r.total - r.tagged
+        Text(
+            (if (r.warn) "⚠️ " else "✅ ") + title + (if (r.warn) ": با نمونه فرق دارد (حدود ${pct}٪ سوال‌ها جابه‌جا شوند)" else ": نزدیک نمونه") +
+                (if (missing > 0) "  •  $missing سوال بی‌برچسب" else ""),
+            fontSize = Ds.fsCaption, lineHeight = 18.sp,
+            color = if (r.warn) warnTone.content else okTone.content
+        )
+    }
+    TextButton(onClick = toggle, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+        Text(if (open) "▲ بستن مقایسه" else if (anyWarn) "▼ دیدن تفاوت‌ها" else "▼ دیدن مقایسه", fontSize = Ds.fsCaption)
+    }
+    if (open) {
+        items.forEach { (title, r) ->
+            Text(title, fontSize = Ds.fsCaption, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            r.rows.forEach { row ->
+                Text(
+                    (if (row.flagged) "• ⚠️ " else "• ") + com.example.quizapp.SpecCompare.rowText(row),
+                    fontSize = Ds.fsCaption, lineHeight = 18.sp,
+                    color = if (row.flagged) warnTone.content else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
 
 private fun persianDigits(n: Int): String = n.toString().map { '۰' + (it - '0') }.joinToString("")
 

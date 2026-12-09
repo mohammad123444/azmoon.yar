@@ -20,6 +20,9 @@ class JSONArray {
     fun getInt(i: Int): Int = arr[i].asInt
     fun getJSONObject(i: Int): JSONObject { val e = arr[i]; if (!e.isJsonObject) throw JSONException("not obj"); return JSONObject(e.asJsonObject) }
     fun optJSONObject(i: Int): JSONObject? = if (i < arr.size() && arr[i].isJsonObject) JSONObject(arr[i].asJsonObject) else null
+    fun optJSONArray(i: Int): JSONArray? = if (i < arr.size() && arr[i].isJsonArray) JSONArray(arr[i].asJsonArray) else null
+    fun optString(i: Int): String = if (i < arr.size() && arr[i].isJsonPrimitive) arr[i].asString else ""
+    fun optInt(i: Int): Int = try { if (i < arr.size() && arr[i].isJsonPrimitive) arr[i].asInt else 0 } catch (e: Exception) { 0 }
     override fun toString(): String = arr.toString()
 }
 

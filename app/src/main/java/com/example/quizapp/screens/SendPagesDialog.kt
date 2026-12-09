@@ -243,7 +243,11 @@ fun SendPagesDialog(
             val baseMsg = if (withPrompts && promptText.isNotBlank()) promptText.trim() else baseName
             // «منبع هر سوال» فقط در خروجی متنی (برای چسباندن در برنامه) و وقتی پاسخ خواسته شده
             val srcRule = if (!pdf && withPrompts && promptText.isNotBlank() && tickAnswers && !tickSummary) ExamPrompts.sourceRule(f) else ""
-            val msg = if (simReady) (if (pdf) ExamPrompts.pdfOutputRules() else "") + baseMsg + srcRule else baseMsg + srcRule
+            // شبیه‌سازی: کنار منبعِ هر پاسخ، «بخش» و «نسبت» هم نوشته شود تا بعد از چسباندن با تحلیل نمونه مقایسه شود
+            // بخش‌های «سوال نشود» از توزیع و برچسب‌ها و مقایسه کنار گذاشته می‌شوند
+            val effSpec = spec?.without(skipList())
+            val tagRule = if (srcRule.isNotEmpty() && teacherSim && effSpec != null) ExamPrompts.tagRule(effSpec) else ""
+            val msg = if (simReady) (if (pdf) ExamPrompts.pdfOutputRules() else "") + baseMsg + srcRule + tagRule else baseMsg + srcRule
             if (withPrompts && promptText.isNotBlank()) {
                 try {
                     val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -268,10 +272,60 @@ fun SendPagesDialog(
                             "sim_expect",
                             "${n(tickTest, countTest)},${n(tickBlank, countBlank)},${n(tickTf, countTf)},${n(tickEssay, countEssay)}|$targetBook|${System.currentTimeMillis()}"
                         ).apply()
+                        // توزیع بخش‌ها و نسبت‌های تحلیل نمونه (همراه کتاب و زمان) برای مقایسه با آزمونِ ساخته‌شده
+                        val dist = if (tagRule.isNotEmpty()) com.example.quizapp.SpecExpect.fromSpec(effSpec) else null
+                        if (dist != null) {
+                            prefs.edit().putString("sim_expect_dist", "$targetBook|${System.currentTimeMillis()}|${dist.toJson()}").apply()
+                        } else {
+                            prefs.edit().remove("sim_expect_dist").apply()
+                        }
                     }
                 }
                 onDismiss()
             }
+        }
+    }
+
+    // «تنظیمات بیشتر: بخش‌هایی که سوال نشود»؛ در ارسال عادی داخل کارت پیام و در شبیه‌سازی کارتِ جدا زیر تحلیل معلم
+    @Composable
+    fun SkipBlock() {
+        Spacer(Modifier.height(6.dp))
+        TextButton(onClick = { moreOpen = !moreOpen }, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                (if (moreOpen) "▲ " else "▼ ") + (if (tickSummary) "چه چیزهایی در مرور درس نیاید؟" else "تنظیمات بیشتر: بخش‌هایی که سوال نشود") +
+                    (if (skipChosen.isNotEmpty() || skipCustom.isNotBlank()) " ✓" else ""),
+                fontSize = Ds.fsSmall
+            )
+        }
+        if (moreOpen) {
+            SendLabel(if (tickSummary) "این بخش‌ها در مرور درس نیاید" else "بخش‌هایی که سوال و نکته از آن‌ها ساخته نشود")
+            SKIP_SECTIONS.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { name ->
+                        SelectChip(name, name in skipChosen, true, Modifier.weight(1f)) {
+                            skipChosen = if (name in skipChosen) skipChosen - name else skipChosen + name
+                            regen()
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            OutlinedTextField(
+                value = skipCustom,
+                onValueChange = { skipCustom = it; regen() },
+                label = {
+                    Text(
+                        if (tickSummary) "موارد دیگری که در مرور درس نیاید (مثلاً مثال‌ها، شعرها، داستان‌ها؛ هر مورد در یک خط)"
+                        else "عنوان‌های دیگر (هر عنوان در یک خط؛ برای عنوان بعدی اینتر بزنید)",
+                        fontSize = Ds.fsCaption
+                    )
+                },
+                minLines = 2,
+                maxLines = 6,
+                shape = androidx.compose.material3.MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 
@@ -445,6 +499,11 @@ fun SendPagesDialog(
                             }
                         }
 
+                        if (withPrompts && teacherSim) {
+                            // همان «بخش‌هایی که سوال نشود»؛ در شبیه‌سازی هم در پیام و هم در توزیعِ بخش‌های نمونه اثر دارد
+                            SendCard { SkipBlock() }
+                        }
+
                         if (withPrompts) {
                             // پیام همراه فایل
                             SendCard {
@@ -516,44 +575,7 @@ fun SendPagesDialog(
 
                                 }
 
-                                Spacer(Modifier.height(6.dp))
-                                TextButton(onClick = { moreOpen = !moreOpen }, modifier = Modifier.fillMaxWidth()) {
-                                    Text(
-                                        (if (moreOpen) "▲ " else "▼ ") + (if (tickSummary) "چه چیزهایی در مرور درس نیاید؟" else "تنظیمات بیشتر: بخش‌هایی که سوال نشود") +
-                                            (if (skipChosen.isNotEmpty() || skipCustom.isNotBlank()) " ✓" else ""),
-                                        fontSize = Ds.fsSmall
-                                    )
-                                }
-                                if (moreOpen) {
-                                    SendLabel(if (tickSummary) "این بخش‌ها در مرور درس نیاید" else "بخش‌هایی که سوال و نکته از آن‌ها ساخته نشود")
-                                    SKIP_SECTIONS.chunked(2).forEach { pair ->
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            pair.forEach { name ->
-                                                SelectChip(name, name in skipChosen, true, Modifier.weight(1f)) {
-                                                    skipChosen = if (name in skipChosen) skipChosen - name else skipChosen + name
-                                                    regen()
-                                                }
-                                            }
-                                            if (pair.size == 1) Spacer(Modifier.weight(1f))
-                                        }
-                                        Spacer(Modifier.height(8.dp))
-                                    }
-                                    OutlinedTextField(
-                                        value = skipCustom,
-                                        onValueChange = { skipCustom = it; regen() },
-                                        label = {
-                                            Text(
-                                                if (tickSummary) "موارد دیگری که در مرور درس نیاید (مثلاً مثال‌ها، شعرها، داستان‌ها؛ هر مورد در یک خط)"
-                                                else "عنوان‌های دیگر (هر عنوان در یک خط؛ برای عنوان بعدی اینتر بزنید)",
-                                                fontSize = Ds.fsCaption
-                                            )
-                                        },
-                                        minLines = 2,
-                                        maxLines = 6,
-                                        shape = androidx.compose.material3.MaterialTheme.shapes.medium,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
+                                if (!teacherSim) SkipBlock()
                             }
 
                             // مقصد جواب: کتاب و فصلی که آزمون بعداً در آن ساخته می‌شود
