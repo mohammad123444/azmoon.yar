@@ -159,6 +159,14 @@ fun SendPagesDialog(
     fun skipList(): List<String> =
         SKIP_SECTIONS.filter { it in skipChosen } + skipCustom.split(",", "،", "\n").map { it.trim() }.filter { it.isNotEmpty() }
 
+    // شبیه‌سازی: نقشهٔ موضوع‌های نمونه به همان صفحه‌هایی که فرستاده می‌شود محدود می‌شود (بازهٔ نادرست = بدون محدودیت)
+    fun rangeSpec(sp: com.example.quizapp.TeacherSpec?): com.example.quizapp.TeacherSpec? {
+        if (sp == null || !teacherSim) return sp
+        val a = from.toIntOrNull()
+        val b = to.toIntOrNull()
+        return if (a != null && b != null && a >= 1 && a <= b) sp.inPages(a, b) else sp
+    }
+
     fun regen(sp: com.example.quizapp.TeacherSpec? = spec) {
         if (!withPrompts) return
         promptText = ExamPrompts.build(
@@ -170,7 +178,7 @@ fun SendPagesDialog(
             skip = skipList(),
             blank = if (tickBlank) (countBlank.toIntOrNull() ?: 0) else 0,
             tf = if (tickTf) (countTf.toIntOrNull() ?: 0) else 0,
-            spec = if (teacherSim) sp else null
+            spec = if (teacherSim) rangeSpec(sp) else null
         )
         prefs.edit()
             .putString("p_skip@$bookKey", skipChosen.joinToString("|")).putString("p_skip_custom@$bookKey", skipCustom)
@@ -213,6 +221,7 @@ fun SendPagesDialog(
         if (total > 0) {
             from = "1"
             to = total.toString()
+            if (teacherSim) regen()
         }
         loaded = true
     }
@@ -245,7 +254,7 @@ fun SendPagesDialog(
             val srcRule = if (!pdf && withPrompts && promptText.isNotBlank() && tickAnswers && !tickSummary) ExamPrompts.sourceRule(f) else ""
             // شبیه‌سازی: کنار منبعِ هر پاسخ، «بخش» و «نسبت» هم نوشته شود تا بعد از چسباندن با تحلیل نمونه مقایسه شود
             // بخش‌های «سوال نشود» از توزیع و برچسب‌ها و مقایسه کنار گذاشته می‌شوند
-            val effSpec = spec?.without(skipList())
+            val effSpec = rangeSpec(spec)?.without(skipList())
             val tagRule = if (srcRule.isNotEmpty() && teacherSim && effSpec != null) ExamPrompts.tagRule(effSpec) else ""
             val msg = if (simReady) (if (pdf) ExamPrompts.pdfOutputRules() else "") + baseMsg + srcRule + tagRule else baseMsg + srcRule
             if (withPrompts && promptText.isNotBlank()) {
@@ -423,7 +432,7 @@ fun SendPagesDialog(
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OutlinedTextField(
                                     value = from,
-                                    onValueChange = { from = it.filter { c -> c.isDigit() }.take(5) },
+                                    onValueChange = { from = it.filter { c -> c.isDigit() }.take(5); if (teacherSim) regen() },
                                     label = { Text("از صفحه") },
                                     singleLine = true,
                                     shape = androidx.compose.material3.MaterialTheme.shapes.medium,
@@ -432,7 +441,7 @@ fun SendPagesDialog(
                                 )
                                 OutlinedTextField(
                                     value = to,
-                                    onValueChange = { to = it.filter { c -> c.isDigit() }.take(5) },
+                                    onValueChange = { to = it.filter { c -> c.isDigit() }.take(5); if (teacherSim) regen() },
                                     label = { Text("تا صفحه") },
                                     singleLine = true,
                                     shape = androidx.compose.material3.MaterialTheme.shapes.medium,
@@ -486,8 +495,32 @@ fun SendPagesDialog(
                                     }
                                     val sp = spec
                                     if (sp != null) {
-                                        sp.summaryLines().forEach { line ->
+                                        // خلاصه‌ای که نشان داده می‌شود همان است که در پیام می‌رود (محدود به صفحه‌های انتخابی)
+                                        val shown = rangeSpec(sp) ?: sp
+                                        shown.summaryLines().forEach { line ->
                                             Text(line, fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurface)
+                                        }
+                                        if (shown.styleSamples.isEmpty()) {
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                "💡 این تحلیل «نمونهٔ سبک» ندارد (مال نسخه‌های قبل است). برای اینکه سوال‌ها به شیوهٔ نوشتن معلم نزدیک‌تر شوند، در «تحلیل آزمون‌های معلم» دوباره تحلیل بگیرید.",
+                                                fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        val pr = shown.pageRange
+                                        if (pr != null && shown.outsideTopics > 0) {
+                                            Spacer(Modifier.height(4.dp))
+                                            if (shown.topics.isEmpty()) {
+                                                Text(
+                                                    "⚠️ هیچ‌کدام از سوال‌های نمونه از صفحه‌های ${pr.first} تا ${pr.last} نیست؛ توزیع موضوع‌ها در پیام نمی‌آید و سوال‌ها بین بخش‌های همین صفحه‌ها پخش می‌شوند.",
+                                                    fontSize = Ds.fsCaption, lineHeight = 18.sp, color = com.example.quizapp.ui.theme.Danger
+                                                )
+                                            } else {
+                                                Text(
+                                                    "📄 فقط صفحه‌های ${pr.first} تا ${pr.last}: ${shown.outsideTopics} سوالِ نمونه از بیرون این بازه بود و کنار گذاشته شد؛ نسبت‌ها از بقیه حساب شده است.",
+                                                    fontSize = Ds.fsCaption, lineHeight = 18.sp, color = GreenDark
+                                                )
+                                            }
                                         }
                                     }
                                     if (promptText.isBlank()) {

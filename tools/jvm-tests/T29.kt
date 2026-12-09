@@ -167,6 +167,136 @@ fun main(args: Array<String>) {
     check("prompt distribution excludes skipped", p.contains("یادآوری: بخش‌های ممنوع"))
     check("prompt without skip has no reminder", !ExamPrompts.build(10, 0, true, false, false, spec = spec2).contains("یادآوری: بخش‌های ممنوع"))
 
+    // ۱۶) TeacherSpec.inPages: نقشهٔ موضوع‌ها به بازهٔ صفحه‌های فرستاده‌شده محدود می‌شود
+    check("pageSpans single", TeacherSpec.pageSpans("صفحهٔ ۱۴") == listOf(14..14))
+    check("pageSpans list", TeacherSpec.pageSpans("صفحهٔ 14 و 15") == listOf(14..14, 15..15))
+    check("pageSpans range dash", TeacherSpec.pageSpans("ص ۱۴-۱۶") == listOf(14..16))
+    check("pageSpans range word", TeacherSpec.pageSpans("صفحه‌های 14 تا 16") == listOf(14..16))
+    check("pageSpans ignores lesson number before word", TeacherSpec.pageSpans("درس 2 صفحهٔ 30") == listOf(30..30))
+    check("pageSpans ignores parenthesis", TeacherSpec.pageSpans("صفحهٔ 30 (درس 2)") == listOf(30..30))
+    check("pageSpans unknown", TeacherSpec.pageSpans("[؟]") == null && TeacherSpec.pageSpans("") == null)
+    val spec3 = TeacherSpec.parse(
+        """
+        مشخصات آزمون معلم
+        تستی: 10
+        نقشهٔ موضوع‌ها:
+        1. تستی | فصل ۱ درس ۱ | صفحهٔ ۵ | بخش: واژه‌آموزی | نسبت: عین کتاب
+        2. تستی | فصل ۱ درس ۱ | صفحهٔ ۴۰ | بخش: واژه‌آموزی | نسبت: عین کتاب
+        3. تستی | فصل ۲ درس ۲ | صفحهٔ ۴۵ | بخش: پایان درس | نسبت: موقعیت تازه
+        4. تستی | فصل ۳ درس ۳ | صفحهٔ ۷۰ | بخش: بیشتر بدانیم | نسبت: عین کتاب
+        5. تستی | فصل ۳ درس ۳ | [؟] | بخش: کلیدواژه | نسبت: عین کتاب
+        """.trimIndent()
+    )!!
+    val r = spec3.inPages(1, 50)
+    check("inPages drops outside rows", r.topics.size == 4 && r.outsideTopics == 1 && r.pageRange == 1..50)
+    check("inPages keeps unknown page", r.topics.any { it.part.contains("کلیدواژه") })
+    check("inPages recomputes parts", r.effectiveParts().none { it.first.contains("بیشتر") } && r.effectiveParts().size == 3)
+    check("inPages recomputes relations", r.relationCounts().sumOf { it.second } == 4)
+    check("inPages narrower", spec3.inPages(40, 45).topics.size == 3 && spec3.inPages(40, 45).outsideTopics == 2)
+    check("inPages whole book same object", spec3.inPages(1, 100) === spec3)
+    check("inPages bad range same object", spec3.inPages(0, 10) === spec3 && spec3.inPages(50, 10) === spec3)
+    check("inPages keeps original", spec3.topics.size == 5 && spec3.pageRange == null)
+    val none = spec3.inPages(200, 300)
+    check("inPages nothing in range", none.topics.size == 1 && none.outsideTopics == 4)
+    val ed = spec3.withParts(listOf("واژه آموزی" to 4, "پایان درس" to 2, "بیشتر بدانیم" to 2, "املا" to 3)).inPages(1, 50)
+    check("inPages edited parts scaled", ed.effectiveParts().toMap().let { it["واژه آموزی"] == 4 && it["پایان درس"] == 2 && it["املا"] == 3 && !it.containsKey("بیشتر بدانیم") })
+    val ed2 = spec3.withParts(listOf("واژه آموزی" to 4)).inPages(30, 100)
+    check("inPages edited parts proportional", ed2.effectiveParts() == listOf("واژه آموزی" to 2))
+    check("inPages survives withParts and without", r.withParts(null).pageRange == 1..50 && r.without(listOf("کلیدواژه")).outsideTopics == 1)
+    val pp = ExamPrompts.build(10, 0, true, false, false, spec = r)
+    check("prompt has page-range reminder", pp.contains("صفحه‌های 1 تا 50") && pp.contains("1 سوالِ نمونه از صفحه‌های بیرون"))
+    check("prompt without range has no reminder", !ExamPrompts.build(10, 0, true, false, false, spec = spec3).contains("صفحه‌های بیرون این بازه"))
+    val none2 = spec3.withParts(null).let { sp -> TeacherSpec.parse("مشخصات آزمون معلم\nتستی: 10\nنقشهٔ موضوع‌ها:\n1. تستی | فصل ۱ | صفحهٔ ۵ | بخش: واژه‌آموزی | نسبت: عین کتاب")!!.inPages(20, 30) }
+    check("nothing in range leaves no topics", none2.topics.isEmpty() && none2.outsideTopics == 1)
+    check("prompt nothing in range says even spread", ExamPrompts.build(10, 0, true, false, false, spec = none2).contains("هیچ سوالِ نمونه‌ای از این صفحه‌ها نبود"))
+    check("prompt unknown page kept says share", ExamPrompts.build(10, 0, true, false, false, spec = none).contains("سهمشان را بین بخش‌های همین صفحه‌ها"))
+    check("tagRule follows range", !ExamPrompts.tagRule(r).contains("بیشتر بدانیم") && ExamPrompts.tagRule(spec3).contains("بیشتر بدانیم"))
+    check("SpecExpect follows range", SpecExpect.fromSpec(r)!!.parts.size == 3 && SpecExpect.fromSpec(spec3)!!.parts.size == 4)
+
+    // ۱۷) نمونه‌های سبک معلم: خواندن، ادغام چندسال، پیام ساخت و پیام تحلیل
+    val styled = TeacherSpec.parse(
+        """
+        مشخصات آزمون معلم
+        تستی: 10
+        جای‌خالی: 5
+        ترتیب: جای‌خالی، تستی
+        نقشهٔ موضوع‌ها:
+        1. تستی | فصل ۲ درس ۱ | صفحهٔ ۱۴ | بخش: واژه‌آموزی | نسبت: عین کتاب
+        2. جای‌خالی | فصل ۲ درس ۱ | صفحهٔ ۱۵ | بخش: پایان درس | نسبت: موقعیت تازه
+        نمونه‌های سبک:
+        تستی | کدام گزینه دربارهٔ می‌شود درست نیست؟ الف) یک / ب) دو / ج) سه / د) چهار
+        2. تستی | کدام‌یک از موارد زیر نادرست است؟ الف) آ / ب) ب / ج) پ / د) ت
+        جای‌خالی | جاهای خالی را کامل کنید: ........... مرکز سلول است.
+        تستی | سومین سوال نمونه برای تست سقف سه‌تایی؟ الف) ۱ / ب) ۲ / ج) ۳ / د) ۴
+        تستی | چهارمین سوال نمونه که باید کنار گذاشته شود؟ الف) ۱ / ب) ۲ / ج) ۳ / د) ۴
+        تشریحی | کوتاه
+        سختی: متوسط
+        """.trimIndent()
+    )!!
+    check("style parsed per type cap", styled.styleSamples.count { it.type == SpecType.TEST } == 3 && styled.styleSamples.count { it.type == SpecType.BLANK } == 1)
+    check("style short text ignored", styled.styleSamples.none { it.type == SpecType.ESSAY })
+    check("style keeps zwnj and numbering stripped", styled.styleSamples.first().text.startsWith("کدام گزینه دربارهٔ می\u200cشود") && styled.styleSamples[1].text.startsWith("کدام\u200cیک"))
+    check("style keeps options", styled.styleSamples.first().text.contains("الف) یک / ب) دو / ج) سه / د) چهار"))
+    check("style does not become topics", styled.topics.size == 2)
+    check("style ends at key line", styled.difficulty == "متوسط")
+    check("style summary line", styled.summaryLines().any { it.startsWith("نمونهٔ سبک معلم:") && it.contains("تستی 3") })
+    check("old spec has no style", spec3.styleSamples.isEmpty() && spec3.summaryLines().none { it.contains("نمونهٔ سبک") })
+    check("style survives inPages/withParts/without", styled.inPages(1, 14).styleSamples.size == 4 && styled.withParts(null).styleSamples.size == 4 && styled.without(listOf("پایان درس")).styleSamples.size == 4)
+    val sp1 = TeacherSpec.parse("مشخصات آزمون معلم\nتستی: 10\nنمونه‌های سبک:\nتستی | سوال سال اول شماره یک؟ الف) ۱ / ب) ۲\nتستی | سوال سال اول شماره دو؟ الف) ۱ / ب) ۲\nتستی | سوال سال اول شماره سه؟ الف) ۱ / ب) ۲")!!
+    val sp2 = TeacherSpec.parse("مشخصات آزمون معلم\nتستی: 12\nنمونه‌های سبک:\nتستی | سوال سال دوم شماره یک؟ الف) ۱ / ب) ۲\nتستی | سوال سال دوم شماره دو؟ الف) ۱ / ب) ۲")!!
+    val mg = TeacherSpec.merge(listOf(sp1, sp2))!!
+    check("merge interleaves years and caps", mg.styleSamples.size == 3 && mg.styleSamples[0].text.contains("سال اول") && mg.styleSamples[1].text.contains("سال دوم") && mg.styleSamples[2].text.contains("سال اول"))
+    val bp = ExamPrompts.build(10, 0, true, false, false, spec = styled)
+    check("prompt has style block", bp.contains("نمونه‌های سبکِ معلم") && bp.contains("1) کدام گزینه دربارهٔ می\u200cشود") && bp.contains("فقط سبک را بگیر"))
+    check("prompt style only for active types", !ExamPrompts.build(10, 0, true, false, false, spec = styled).contains("........... مرکز سلول"))
+    check("prompt style includes blank when active", ExamPrompts.build(10, 0, true, false, false, blank = 5, spec = styled).contains("........... مرکز سلول"))
+    check("prompt without style has no block", !ExamPrompts.build(10, 0, true, false, false, spec = spec3).contains("نمونه‌های سبکِ معلم"))
+    val ap = ExamPrompts.analyzeSample(10, 3)
+    check("analysis asks style samples", ap.contains("نمونه‌های سبک:") && ap.contains("نوع | متن سوال") && ap.contains("حداکثر 3"))
+    check("analysis example parses", TeacherSpec.parse(ap.substringAfter("```\n").substringBefore("```"))?.styleSamples?.size == 2)
+
+    // ۱۸) توصیف سبک نوشتن هر نوع («سبک تستی: ...»)
+    val noted = TeacherSpec.parse(
+        """
+        مشخصات آزمون معلم
+        تستی: 10
+        جای‌خالی: 5
+        درست‌نادرست: 4
+        ترتیب: جای‌خالی، تستی
+        سبک تستی: صورت سوال بیشتر «کدام گزینه ... ؟»، حدود 20 درصد منفی؛ گزینه‌ها هم‌طول | بدون «همهٔ موارد»
+        سبک جای‌خالی: یک جای خالی روی اصطلاح اصلیِ جملهٔ کتاب
+        سبک تشریحی: کوتاه
+        نقشهٔ موضوع‌ها:
+        1. تستی | فصل ۲ درس ۱ | صفحهٔ ۱۴ | بخش: واژه‌آموزی | نسبت: عین کتاب
+        سبک درست‌نادرست: جملهٔ نادرست با عوض کردن یک واژه ساخته می‌شود؛ نیمی درست نیمی نادرست
+        نمونه‌های سبک:
+        تستی | کدام گزینه دربارهٔ می‌شود درست نیست؟ الف) یک / ب) دو / ج) سه / د) چهار
+        سبک جای‌خالی: این سطر نباید نمونه حساب شود | تستی
+        """.trimIndent()
+    )!!
+    check("notes parsed per type", noted.styleNotes[SpecType.TEST]!!.startsWith("صورت سوال بیشتر") && noted.styleNotes[SpecType.BLANK] != null && noted.styleNotes[SpecType.TF]!!.startsWith("جملهٔ نادرست"))
+    check("notes keep zwnj", noted.styleNotes[SpecType.TEST]!!.contains("هم\u200cطول") && noted.styleNotes[SpecType.TF]!!.contains("می\u200cشود"))
+    check("notes keep pipe in text", noted.styleNotes[SpecType.TEST]!!.contains("| بدون"))
+    check("notes short ignored", !noted.styleNotes.containsKey(SpecType.ESSAY))
+    check("notes after topics not topics", noted.topics.size == 1)
+    check("notes line not a sample", noted.styleSamples.size == 1)
+    check("notes later blank line overrides", noted.styleNotes[SpecType.BLANK]!!.contains("این سطر نباید"))
+    check("notes summary line", noted.summaryLines().any { it.startsWith("سبک نوشتن:") && it.contains("تستی") && it.contains("جای‌خالی") })
+    check("old spec has no notes", spec3.styleNotes.isEmpty() && spec3.summaryLines().none { it.startsWith("سبک نوشتن") })
+    check("notes survive derive", noted.inPages(1, 20).styleNotes.size == noted.styleNotes.size && noted.without(listOf("املا")).styleNotes.size == noted.styleNotes.size && noted.withParts(null).styleNotes.size == noted.styleNotes.size)
+    val n1 = TeacherSpec.parse("مشخصات آزمون معلم\nتستی: 10\nسبک تستی: همیشه منفی نیست و گزینه‌ها بلند")!!
+    val n2 = TeacherSpec.parse("مشخصات آزمون معلم\nتستی: 12\nسبک تستی: گزینه‌ها کوتاه و دو کلمه‌ای")!!
+    val n3 = TeacherSpec.parse("مشخصات آزمون معلم\nتستی: 12\nسبک تستی: همیشه منفی نیست و گزینه‌ها بلند")!!
+    check("merge notes distinct two", TeacherSpec.merge(listOf(n1, n2))!!.styleNotes[SpecType.TEST]!!.contains(" / "))
+    check("merge notes dedupe same", !TeacherSpec.merge(listOf(n1, n3))!!.styleNotes[SpecType.TEST]!!.contains(" / "))
+    val np = ExamPrompts.build(10, 0, true, false, false, blank = 5, spec = noted)
+    check("prompt has style notes for active types", np.contains("سبک نوشتنِ معلم برای هر نوع") && np.contains("جای‌خالی: این سطر نباید") && np.contains("تستی: صورت سوال بیشتر"))
+    check("prompt notes skip inactive types", !np.contains("جملهٔ نادرست با عوض کردن"))
+    check("prompt without notes has no block", !ExamPrompts.build(10, 0, true, false, false, spec = spec3).contains("سبک نوشتنِ معلم برای هر نوع"))
+    val ap2 = ExamPrompts.analyzeSample(10, 3)
+    check("analysis asks style notes", ap2.contains("سبک نوشتن هر نوع") && ap2.contains("سبک تستی:") && ap2.contains("سبک جای‌خالی:"))
+    check("analysis example parses notes", TeacherSpec.parse(ap2.substringAfter("```\n").substringBefore("```"))?.styleNotes?.size == 2)
+
     println("T29: passes=$passes failures=$failures")
     if (failures > 0) System.exit(1)
 }

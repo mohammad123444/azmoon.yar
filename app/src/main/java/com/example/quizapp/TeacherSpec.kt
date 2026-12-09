@@ -17,6 +17,9 @@ data class TopicRef(
     val relation: String = ""
 )
 
+/** یک سوالِ «معرف» از نمونهٔ معلم، عیناً؛ فقط برای یاد گرفتنِ شیوهٔ نوشتن (گزینه‌های تستی با « / » جدا شده‌اند) */
+data class StyleSample(val type: SpecType, val text: String)
+
 /**
  * «مشخصات آزمون معلم»: خروجی مرحلهٔ اول (تحلیل نمونه). هوش مصنوعی آن را در قالب ثابتی می‌نویسد،
  * معلم می‌چسباند و برنامه تعدادها را خودکار پر می‌کند؛ مرحلهٔ دوم (ساخت) بر پایهٔ همین مشخصات انجام می‌شود.
@@ -33,6 +36,9 @@ data class TopicRef(
  *   نقشهٔ موضوع‌ها:
  *   1. تستی | فصل ۲ درس ۱ | صفحهٔ ۱۴ | بخش: واژه‌آموزی | نسبت: عین کتاب
  *   (دو ستون آخر اختیاری‌اند؛ مشخصات قدیمی بدون آن‌ها هم خوانده می‌شود)
+ *   سبک تستی: صورت سوال: «کدام گزینه ...»، منفی حدود 20 درصد؛ گزینه‌ها: هم‌طول   (اختیاری؛ برای هر نوع یک خط)
+ *   نمونه‌های سبک:   (اختیاری؛ حداکثر MAX_STYLE برای هر نوع)
+ *   تستی | کدام گزینه ... ؟ الف) ... / ب) ... / ج) ... / د) ...
  */
 class TeacherSpec(
     val counts: Map<SpecType, Int>,
@@ -48,6 +54,28 @@ class TeacherSpec(
     /** توزیع «بخش‌های کتاب» که معلم دستی اصلاح کرده؛ null یعنی همان توزیع تحلیل نمونه */
     var partsEdit: List<Pair<String, Int>>? = null
 
+    /** سوال‌های معرفِ معلم برای یاد گرفتن سبک نوشتن (اختیاری؛ در تحلیل‌های قدیمی خالی است) */
+    var styleSamples: List<StyleSample> = emptyList()
+
+    /** توصیف سبک نوشتنِ هر نوع (شکل صورت سوال، گزینه‌ها، جای خالی، جملهٔ نادرست، ...)؛ اختیاری و در تحلیل‌های قدیمی خالی */
+    var styleNotes: Map<SpecType, String> = emptyMap()
+
+    /** اگر نقشهٔ موضوع‌ها به بازهٔ صفحه‌های فرستاده‌شده محدود شده باشد (inPages): همان بازه، و تعداد سوال‌های نمونه که بیرونش بود */
+    var pageRange: IntRange? = null
+        private set
+    var outsideTopics: Int = 0
+        private set
+
+    /** نسخهٔ تازه با نقشهٔ موضوع‌ها و توزیع بخش‌های داده‌شده؛ بازهٔ صفحه و شمارندهٔ بیرون‌ازبازه همراه می‌ماند */
+    private fun derive(t: List<TopicRef>, p: List<Pair<String, Int>>?, range: IntRange? = pageRange, outside: Int = outsideTopics): TeacherSpec =
+        TeacherSpec(counts, bareme, order, levels, difficulty, phrases, t).also {
+            it.partsEdit = p?.takeIf { l -> l.isNotEmpty() }
+            it.pageRange = range
+            it.outsideTopics = outside
+            it.styleSamples = styleSamples
+            it.styleNotes = styleNotes
+        }
+
     /** تعداد سوال‌های نمونه از هر «بخش کتاب» (واژه‌آموزی، پایان درس، ...) به ترتیب اولین دیده‌شدن */
     fun partCounts(): List<Pair<String, Int>> {
         val map = LinkedHashMap<String, Int>()
@@ -60,8 +88,7 @@ class TeacherSpec(
     }
 
     /** نسخهٔ تازه با توزیع بخش‌های اصلاح‌شده (null = برگشت به توزیع تحلیل)؛ برای اینکه Compose تغییر را ببیند */
-    fun withParts(p: List<Pair<String, Int>>?): TeacherSpec =
-        TeacherSpec(counts, bareme, order, levels, difficulty, phrases, topics).also { it.partsEdit = p?.takeIf { l -> l.isNotEmpty() } }
+    fun withParts(p: List<Pair<String, Int>>?): TeacherSpec = derive(topics, p)
 
     /** توزیع بخش‌ها با در نظر گرفتن اصلاح معلم */
     fun effectiveParts(): List<Pair<String, Int>> = partsEdit?.takeIf { it.isNotEmpty() } ?: partCounts()
@@ -91,7 +118,43 @@ class TeacherSpec(
         val t = topics.filter { !hit(it.part) && !hit(it.section) }
         val p = effectiveParts().filter { !hit(it.first) }
         if (t.size == topics.size && p.size == effectiveParts().size) return this
-        return TeacherSpec(counts, bareme, order, levels, difficulty, phrases, t).also { it.partsEdit = p.takeIf { l -> l.isNotEmpty() } }
+        return derive(t, p)
+    }
+
+    /**
+     * نسخهٔ محدود به صفحه‌های فرستاده‌شده (from تا to، شمارهٔ صفحهٔ کتاب): سطرهای نقشهٔ موضوع‌ها که همهٔ صفحه‌هایشان بیرون بازه است
+     * حذف می‌شود و توزیع بخش‌ها و نسبت‌ها از سطرهای باقی‌مانده دوباره حساب می‌شود. سطری که شمارهٔ صفحه‌اش خوانده نشود
+     * (مثلاً «[؟]») نگه داشته می‌شود. اگر چیزی بیرون بازه نبود، همین شیء برمی‌گردد.
+     * اگر معلم «بخش‌های کتاب» را دستی اصلاح کرده، هر بخش به نسبت سوال‌های باقی‌ماندهٔ همان بخش در نقشه کم می‌شود
+     * (بخشی که در نقشه نیست و دستی اضافه شده همان‌طور می‌ماند؛ بخشی که هیچ سوالش در بازه نیست حذف می‌شود).
+     */
+    fun inPages(from: Int, to: Int): TeacherSpec {
+        if (from < 1 || to < from || topics.isEmpty()) return this
+        val kept = topics.filter { pageSpans(it.page)?.none { sp -> sp.first <= to && sp.last >= from } != true }
+        if (kept.size == topics.size) return this
+        val edited = partsEdit
+        val newParts: List<Pair<String, Int>>? = if (edited == null) null else {
+            fun count(list: List<TopicRef>): Map<String, Int> {
+                val m = HashMap<String, Int>()
+                for (t in list) {
+                    val k = SpecCompare.key(t.part)
+                    if (k.isNotEmpty() && t.part.trim() != "نامشخص") m[k] = (m[k] ?: 0) + 1
+                }
+                return m
+            }
+            val before = count(topics)
+            val after = count(kept)
+            edited.mapNotNull { (name, c) ->
+                val k = SpecCompare.key(name)
+                val b = before[k] ?: 0
+                when {
+                    b == 0 -> name to c
+                    (after[k] ?: 0) == 0 -> null
+                    else -> name to Math.round(c.toDouble() * (after.getValue(k)) / b).toInt().coerceAtLeast(1)
+                }
+            }
+        }
+        return derive(kept, newParts, from..to, outsideTopics + (topics.size - kept.size))
     }
 
     /** ترتیب نوع‌ها در برگه؛ فقط نوع‌هایی که تعدادشان بیشتر از صفر است (نوع‌های ناگفته در انتها به ترتیب رایج) */
@@ -118,6 +181,14 @@ class TeacherSpec(
         if (bookParts.isNotEmpty()) out.add("بخش‌های کتاب: " + bookParts.joinToString("  •  ") { "${it.first} ${it.second}" })
         val rel = relationCounts()
         if (rel.isNotEmpty()) out.add("نسبت به کتاب: " + rel.joinToString("  •  ") { "${it.first} ${it.second}" })
+        if (styleNotes.isNotEmpty()) {
+            out.add("سبک نوشتن: " + DEFAULT_ORDER.filter { styleNotes.containsKey(it) }.joinToString("  •  ") { it.title })
+        }
+        if (styleSamples.isNotEmpty()) {
+            out.add("نمونهٔ سبک معلم: " + DEFAULT_ORDER.mapNotNull { t ->
+                styleSamples.count { it.type == t }.takeIf { it > 0 }?.let { "${t.title} $it" }
+            }.joinToString("  •  "))
+        }
         return out
     }
 
@@ -135,6 +206,11 @@ class TeacherSpec(
 
     companion object {
         val DEFAULT_ORDER = listOf(SpecType.TEST, SpecType.BLANK, SpecType.TF, SpecType.ESSAY)
+
+        /** حداکثر نمونهٔ سبک برای هر نوع سوال، و حداکثر طول هر نمونه (برای کوتاه ماندن پیام) */
+        const val MAX_STYLE = 3
+        const val MAX_STYLE_LEN = 400
+        const val MAX_NOTE_LEN = 300
 
         /**
          * چند «مشخصات» (مثلاً آزمون‌های چند سال) را یکی می‌کند: تعدادِ هر نوع میانگینِ سال‌هایی است که آن نوع را داشته‌اند،
@@ -159,8 +235,43 @@ class TeacherSpec(
             val topics = list.flatMap { it.topics }
             val parts = LinkedHashMap<String, Int>()
             for (sp in list) for ((k, v) in sp.effectiveParts()) parts[k] = (parts[k] ?: 0) + v
+            // نمونه‌های سبک: از هر سال به نوبت (تا هر سال سهمی داشته باشد) و حداکثر MAX_STYLE برای هر نوع
+            val style = ArrayList<StyleSample>()
+            for (t in DEFAULT_ORDER) {
+                val lists = list.map { sp -> sp.styleSamples.filter { it.type == t } }
+                var i = 0
+                var taken = 0
+                while (taken < MAX_STYLE && lists.any { i < it.size }) {
+                    for (l in lists) if (taken < MAX_STYLE && i < l.size) { style.add(l[i]); taken++ }
+                    i++
+                }
+            }
+            // توصیف سبک: اگر سال‌ها فرق داشت، حداکثر دو توصیفِ متفاوت کنار هم
+            val notes = LinkedHashMap<SpecType, String>()
+            for (t in DEFAULT_ORDER) {
+                val d = list.mapNotNull { it.styleNotes[t]?.takeIf { n -> n.isNotBlank() } }.distinct().take(2)
+                if (d.isNotEmpty()) notes[t] = d.joinToString(" / ").take(MAX_NOTE_LEN * 2)
+            }
             return TeacherSpec(counts, bareme, order, levels, difficulty, phrases, topics)
                 .withParts(parts.map { it.key to it.value })
+                .also { it.styleSamples = style; it.styleNotes = notes }
+        }
+
+        /**
+         * صفحه‌های یک سطر نقشهٔ موضوع‌ها («صفحهٔ ۱۴»، «صفحهٔ 14 و 15»، «ص ۱۴-۱۶»، «14 تا 16») به‌صورت فهرست بازه؛
+         * null = شمارهٔ صفحه‌ای پیدا نشد (نامشخص). عدد داخل پرانتز و عددهای پیش از واژهٔ «صفحه» (مثلاً شمارهٔ درس) حساب نمی‌شود.
+         */
+        fun pageSpans(page: String): List<IntRange>? {
+            var s = norm(page).replace(Regex("[(\\[（][^)\\]）]*[)\\]）]"), " ")
+            val at = s.indexOf("صفحه")
+            if (at >= 0) s = s.substring(at)
+            val out = ArrayList<IntRange>()
+            for (m in Regex("(?<!\\d)(\\d{1,4})(?!\\d)(?:\\s*(?:تا|[-–—~])\\s*(\\d{1,4})(?!\\d))?").findAll(s)) {
+                val a = m.groupValues[1].toIntOrNull() ?: continue
+                val b = m.groupValues[2].toIntOrNull() ?: a
+                out.add(minOf(a, b)..maxOf(a, b))
+            }
+            return out.ifEmpty { null }
         }
 
         /** نسبت یک سوال به کتاب (برچسب‌های ثابت؛ برنامه هر نوشتهٔ هوش مصنوعی را به یکی از این‌ها نگاشت می‌کند) */
@@ -256,6 +367,11 @@ class TeacherSpec(
             return TopicRef(typeOf(head), cols.getOrElse(1) { "" }, page, part, rel)
         }
 
+        /** مثل clean ولی بدون یکدست‌سازی (نیم‌فاصله و ارقام فارسی می‌مانند)؛ سطر به سطر هم‌تراز با clean */
+        private fun cleanKeep(raw: String): List<String> =
+            raw.replace("\r", "").replace("**", "").replace("__", "").replace("`", "")
+                .split("\n").map { it.trim().trimStart('#', '>').trim() }
+
         private fun clean(raw: String): List<String> =
             norm(raw).replace("\r", "").replace("**", "").replace("__", "").replace("`", "")
                 .split("\n").map { it.trim().trimStart('#', '>').trim() }
@@ -270,6 +386,10 @@ class TeacherSpec(
         /** null یعنی هیچ تعداد سوالی پیدا نشد */
         fun parse(raw: String): TeacherSpec? {
             val lines = clean(raw)
+            val keep = cleanKeep(raw)
+            val style = ArrayList<StyleSample>()
+            val notes = LinkedHashMap<SpecType, String>()
+            var inStyle = false
             val counts = LinkedHashMap<SpecType, Int>()
             val bareme = HashMap<SpecType, String>()
             val phrases = HashMap<SpecType, String>()
@@ -278,16 +398,32 @@ class TeacherSpec(
             var levels = ""
             var difficulty = ""
             var inTopics = false
-            for (line in lines) {
+            for ((li, line) in lines.withIndex()) {
                 if (line.isEmpty()) continue
-                if (line.contains("نقشه") && line.contains("موضوع")) { inTopics = true; continue }
+                if (line.contains("نقشه") && line.contains("موضوع")) { inTopics = true; inStyle = false; continue }
+                if (line.contains("نمونه") && line.contains("سبک") && !line.contains("|") && !line.startsWith("سبک") && !line.startsWith("-")) { inStyle = true; inTopics = false; continue }
+                if (inStyle && line.startsWith("سبک")) inStyle = false
+                if (inStyle) {
+                    // «نوع | متن سوال»؛ متن از نسخهٔ بدون یکدست‌سازی گرفته می‌شود تا نیم‌فاصله‌ها بماند
+                    val bar = line.indexOf('|')
+                    val head = if (bar > 0) line.substring(0, bar).replace(Regex("^\\s*(?:[-•*]\\s*)?\\d{1,3}\\s*[.)\\-]\\s*"), "") else ""
+                    val t = if (bar > 0) typeOf(head) else null
+                    if (t != null) {
+                        val orig = keep.getOrNull(li).orEmpty()
+                        val ob = orig.indexOf('|')
+                        val text = (if (ob >= 0) orig.substring(ob + 1) else line.substring(bar + 1)).trim().trim('«', '»', '"').trim()
+                        if (text.length >= 8 && style.count { it.type == t } < MAX_STYLE) style.add(StyleSample(t, text.take(MAX_STYLE_LEN)))
+                        continue
+                    }
+                    if (line.startsWith("دستور") || line.startsWith("ترتیب") || line.startsWith("سطح") || line.startsWith("سختی") || line.startsWith("سبک")) inStyle = false else continue
+                }
                 if (inTopics) {
-                    val tr = parseTopic(line)
+                    val tr = if (line.startsWith("سبک")) null else parseTopic(line)
                     if (tr != null) {
                         topics.add(tr)
                         continue
                     }
-                    if (line.startsWith("دستور") || line.startsWith("ترتیب") || line.startsWith("سطح") || line.startsWith("سختی")) {
+                    if (line.startsWith("دستور") || line.startsWith("ترتیب") || line.startsWith("سطح") || line.startsWith("سختی") || line.startsWith("سبک")) {
                         inTopics = false
                     } else continue
                 }
@@ -301,6 +437,13 @@ class TeacherSpec(
                     }
                     key.startsWith("سطح") || key.startsWith("ترکیب") -> levels = value
                     key.startsWith("سختی") -> difficulty = value
+                    key.startsWith("سبک") -> {
+                        // متن از نسخهٔ بدون یکدست‌سازی می‌آید تا نیم‌فاصله بماند
+                        val orig = keep.getOrNull(li).orEmpty()
+                        val ov = orig.indexOfFirst { it == ':' || it == '：' }.let { k -> if (k >= 0) orig.substring(k + 1).trim() else value }
+                        val t = typeOf(key.removePrefix("سبک"))
+                        if (t != null && ov.length >= 6) notes[t] = ov.take(MAX_NOTE_LEN)
+                    }
                     key.startsWith("دستور") -> {
                         val t = typeOf(key.removePrefix("دستورهای").removePrefix("دستور"))
                         if (t != null && value.isNotBlank()) phrases[t] = value.trim('«', '»', '"', ' ')
@@ -317,7 +460,7 @@ class TeacherSpec(
             }
             val real = counts.filterValues { it > 0 }
             if (real.isEmpty()) return null
-            return TeacherSpec(real, bareme, order, levels, difficulty, phrases, topics)
+            return TeacherSpec(real, bareme, order, levels, difficulty, phrases, topics).also { it.styleSamples = style; it.styleNotes = notes }
         }
     }
 }
