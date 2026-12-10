@@ -69,7 +69,7 @@ class InsightsTest {
     val exam = Exam("آزمون ۱", listOf(
         Question("س۱", "", options = listOf("x","y"), correct = 0), Question("س۲", "", options = listOf("x","y"), correct = 1),
         Question("س۳", "", options = listOf("x","y"), correct = 0)), chapter = "فصل ۴")
-    val sr = listOf(StoredResult(sres("ریاضی","فصل ۴","c", 5L, listOf(0,1,2), listOf(0,0,-1)), 5L, reg = GradeStore.GradeRef("c1","m","e1","c","c",9.0,5L)))
+    val sr = listOf(StoredResult(StudentResult(SessionLogic.fingerprint(exam), "ریاضی", "فصل ۴", "آزمون ۱", "c", listOf(0,1,2), listOf(0,0,-1), 0, 5L, 0, 0), 5L, reg = GradeStore.GradeRef("c1","m","e1","c","c",9.0,5L)))
     val picks = Insights.wrongQuestionsFor("c", sr, { "ریاضی" to exam })
     check("wrong = س۲ و س۳", picks.map { it.question.q } == listOf("س۲","س۳"))
     val rem = Insights.individualRemedial("علی", picks, 1L)!!
