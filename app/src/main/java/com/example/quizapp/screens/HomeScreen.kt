@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -30,6 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -129,16 +132,31 @@ private fun ColumnScope.HomeContent(
 
     Spacer(Modifier.height(10.dp))
 
-    // کارت سلام + ذره‌بین: جای نوار جستجوی قدیمیِ بالای صفحه
-    var searching by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    StudyStatsCard(
-        searching = searching || hasQuery,
-        query = query,
-        onQueryChange = onQueryChange,
-        onOpenSearch = { searching = true },
-        onCloseSearch = { searching = false }
-    )
-    Spacer(Modifier.height(4.dp))
+    // کارت سلام + جملهٔ انگیزشی
+    StudyStatsCard()
+
+    // «آزمون‌های من» (یا «نتیجهٔ جست‌وجو») و روبه‌رویش کادر جستجو. بیرون از LazyColumn است تا با تایپ، کادر و کیبورد نپرد.
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = Ds.spaceLg, bottom = Ds.spaceSm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            if (hasQuery) "نتیجهٔ جست‌وجو" else "آزمون‌های من",
+            fontSize = Ds.fsBody, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1
+        )
+        Spacer(Modifier.width(Ds.spaceSm))
+        Pill(
+            (if (hasQuery) hits.size else visibleBooks.size).toString(),
+            MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer
+        )
+        Spacer(Modifier.width(Ds.spaceMd))
+        CompactSearchField(
+            value = query,
+            onValueChange = onQueryChange,
+            hint = "جستجو…",
+            modifier = Modifier.weight(1f)
+        )
+    }
 
     if (hasQuery) {
         if (hits.isEmpty()) {
@@ -149,7 +167,6 @@ private fun ColumnScope.HomeContent(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) { Text("پاک کردن جست‌وجو") }
         } else {
-            SectionLabel("نتیجهٔ جست‌وجو", hits.size)
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -175,13 +192,11 @@ private fun ColumnScope.HomeContent(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(Ds.spaceSm)
         ) {
-            item { Spacer(Modifier.height(Ds.spaceSm)) }
             if (resume != null) {
                 item {
                     ResumeCard(session = resume.first, exam = resume.second, onResume = { onResume(resume.first, resume.second) })
                 }
             }
-            item { SectionLabel("آزمون‌های من", visibleBooks.size) }
             val bookKeys = uniqueKeys(visibleBooks.map { it.name })
             itemsIndexed(visibleBooks, key = { i, _ -> bookKeys[i] }) { i, book ->
                 StaggerIn(i, Modifier.animateItem()) {
@@ -242,4 +257,41 @@ private fun EmptyHome(onGoImport: () -> Unit, onGoTeacher: () -> Unit) {
             ActionCard("🗂️", "مدیریت", onClick = onGoTeacher, modifier = Modifier.weight(1f))
         }
     }
+}
+
+/** کادر جستجوی فشرده (۴۴dp) برای کنار عنوان بخش؛ ذره‌بین در ابتدا و ✕ برای پاک کردن */
+@Composable
+private fun CompactSearchField(value: String, onValueChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.medium
+    androidx.compose.foundation.text.BasicTextField(
+        value = value,
+        onValueChange = { onValueChange(it.take(60)) },
+        singleLine = true,
+        textStyle = androidx.compose.ui.text.TextStyle(color = cs.onSurface, fontSize = Ds.fsBody),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(cs.primary),
+        modifier = modifier,
+        decorationBox = { inner ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .clip(shape)
+                    .background(cs.surfaceVariant)
+                    .border(Ds.borderThin, cs.outlineVariant, shape)
+                    .padding(start = Ds.spaceMd, end = if (value.isEmpty()) Ds.spaceMd else Ds.spaceXs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AliveIcon("🔎", size = 18)
+                Spacer(Modifier.width(Ds.spaceSm))
+                androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) Text(hint, color = cs.onSurfaceVariant, fontSize = Ds.fsBody, maxLines = 1)
+                    inner()
+                }
+                if (value.isNotEmpty()) {
+                    IconAction("✕", "پاک کردن", { onValueChange("") }, tone = IconTone.PLAIN, size = 32.dp, iconSize = 14)
+                }
+            }
+        }
+    )
 }
