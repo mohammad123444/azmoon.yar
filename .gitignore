@@ -6,3 +6,8 @@ local.properties
 *.jks
 RELEASE_KEYSTORE_B64.txt
 secrets-info.txt
+keystore-*/
+*.keystore
+*.p12
+*.pfx
+RELEASE_*.txt
