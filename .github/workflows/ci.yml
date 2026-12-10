@@ -42,10 +42,13 @@ jobs:
       - name: Compile (app + tests)
         run: gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --stacktrace
       # ۲) تست‌های JUnit
+      # تست‌ها شکست بخورند هم APK ساخته می‌شود؛ آخرِ کار اگر تستی ناموفق بود، اجرا قرمز می‌شود (پایین)
       - name: Unit tests
+        id: tests
+        continue-on-error: true
         run: gradle :app:testDebugUnitTest --console=plain
       - name: Summarize test failures
-        if: failure()
+        if: always()
         run: |
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
@@ -94,3 +97,8 @@ jobs:
           name: AzmoonYar-release
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: ignore
+      - name: Fail if unit tests failed
+        if: steps.tests.outcome == 'failure'
+        run: |
+          echo "تست‌های واحد ناموفق بودند (APK ساخته و آپلود شد). جزئیات: مرحلهٔ Summarize test failures"
+          exit 1
