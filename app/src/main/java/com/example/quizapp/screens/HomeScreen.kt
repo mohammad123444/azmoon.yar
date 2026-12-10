@@ -39,6 +39,9 @@ import androidx.compose.ui.unit.sp
 import com.example.quizapp.Book
 import com.example.quizapp.Exam
 import com.example.quizapp.ExamSearch
+import com.example.quizapp.NoteEntry
+import com.example.quizapp.NoteKind
+import com.example.quizapp.NoteSearch
 import com.example.quizapp.SavedSession
 import com.example.quizapp.SessionLogic
 

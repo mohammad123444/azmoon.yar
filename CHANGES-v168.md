@@ -11,6 +11,8 @@
 - CI حالا در صورت وجود Secretها APK امضاشده (`AzmoonYar-release`) هم می‌سازد؛ راهنما: `SIGNING.md` و workflow یک‌باره `make-keystore.yml`.
 - تست‌های تازه: `ExamClockTest`، `BookDeleteUndoTest`.
 
+- **رفع خطای کامپایل (CI):** در `screens/HomeScreen.kt` سه import جامانده بود (`NoteEntry`، `NoteKind`، `NoteSearch`)؛ بقیهٔ خطاها زنجیره‌ای بودند. این خطا از v166 بود.
+
 ## توجه
 - **اجرا نشده** (کامپایلر نیست). فقط `check-structure` و `check-version`. پیش از هر کاری CI را اجرا کنید و `ExamClockTest` و `BookDeleteUndoTest` را ببینید.
 - ساعت: جلو بردنِ ساعت گوشی همچنان پذیرفته می‌شود (فقط وقتِ خودِ دانش‌آموز را کم می‌کند). اگر برنامه کاملاً بسته و گوشی ریبوت شود و ساعت عقب برود، در آزمون ارسالی (که حالتِ نیمه‌تمامش ذخیره نمی‌شود) از اول شروع می‌شود.
