@@ -37,6 +37,12 @@ object PersianDate {
         return Triple(jy, jm, jd)
     }
 
+    /** سال، ماه و روزِ شمسیِ لحظهٔ داده‌شده (عدد لاتین) */
+    fun jalaliOf(millis: Long): Triple<Int, Int, Int> {
+        val cal = Calendar.getInstance().apply { timeInMillis = millis }
+        return gregorianToJalali(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
+    }
+
     fun format(millis: Long): String {
         if (millis <= 0L) return "—"
         val cal = Calendar.getInstance().apply { timeInMillis = millis }
