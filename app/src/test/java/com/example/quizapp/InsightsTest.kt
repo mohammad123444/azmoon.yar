@@ -44,14 +44,17 @@ class InsightsTest {
     check("empty scope null", Insights.report(cls, "m", "zzz")!!.scored == 8) // نامعتبر ← همهٔ آزمون‌ها
     check("no scores -> null", Insights.report(GClass("x","","","","",GradeData(st, emptyList())), null, null) == null)
     // فصل‌ها + صبح‌نامه + تقویتی
+    // سازندهٔ نتیجه با امضای فعلیِ StudentResult (اثرانگشت، آزمون، نام دانش‌آموز، مدت، زمان پایان، نمرهٔ گزارش‌شده)
+    fun sres(book: String, chap: String, who: String, at: Long, order: List<Int>, chosen: List<Int>) =
+        StudentResult("fp", book, chap, "آزمون", who, order, chosen, 0, at, 0, 0)
     fun res(book: String, chap: String, sid: String, exId: String, at: Long, chosen: List<Int>) =
-        StoredResult(StudentResult(book, chap, listOf(0,1,2), chosen), at, emptyMap(), GradeStore.GradeRef("c1","m",exId,sid,sid,0.0,at))
+        StoredResult(sres(book, chap, sid, at, listOf(0,1,2), chosen), at, reg = GradeStore.GradeRef("c1","m",exId,sid,sid,0.0,at))
     val now = 10_000_000_000L
     val rr = listOf(
         res("ریاضی","فصل ۴","e","e1",now-1000,listOf(0,0,0)), res("ریاضی","فصل ۴","c","e2",now-2000,listOf(0,0,0)),
         res("ریاضی","فصل ۴","a","e2",now-3000,listOf(0,0,0)),
         res("ریاضی","فصل ۵","d","e3",now-4000,listOf(0,0,0)), res("ریاضی","فصل ۵","h","e3",now-5000,listOf(0,0,0)), res("ریاضی","فصل ۵","b","e3",now-6000,listOf(0,0,0)),
-        StoredResult(StudentResult("ریاضی","فصل ۴", listOf(0), listOf(0)), now - 99L*24*3600*1000, emptyMap(), null)
+        StoredResult(sres("ریاضی","فصل ۴","old", now - 99L*24*3600*1000, listOf(0), listOf(0)), now - 99L*24*3600*1000)
     )
     val cs = Insights.chapterStats(rr, listOf(cls))
     println(cs.joinToString { it.label + "=" + it.average + "/" + it.count })
@@ -64,9 +67,9 @@ class InsightsTest {
     check("brief risk 2, severe 1", b.riskStudents == 2 && b.severeStudents == 1)
     // آزمون تقویتی فردی
     val exam = Exam("آزمون ۱", listOf(
-        Question("س۱", options = listOf("x","y"), correct = 0), Question("س۲", options = listOf("x","y"), correct = 1),
-        Question("س۳", options = listOf("x","y"), correct = 0)), chapter = "فصل ۴")
-    val sr = listOf(StoredResult(StudentResult("ریاضی","فصل ۴", listOf(0,1,2), listOf(0,0,-1)), 5L, emptyMap(), GradeStore.GradeRef("c1","m","e1","c","c",9.0,5L)))
+        Question("س۱", "", options = listOf("x","y"), correct = 0), Question("س۲", "", options = listOf("x","y"), correct = 1),
+        Question("س۳", "", options = listOf("x","y"), correct = 0)), chapter = "فصل ۴")
+    val sr = listOf(StoredResult(sres("ریاضی","فصل ۴","c", 5L, listOf(0,1,2), listOf(0,0,-1)), 5L, reg = GradeStore.GradeRef("c1","m","e1","c","c",9.0,5L)))
     val picks = Insights.wrongQuestionsFor("c", sr, { "ریاضی" to exam })
     check("wrong = س۲ و س۳", picks.map { it.question.q } == listOf("س۲","س۳"))
     val rem = Insights.individualRemedial("علی", picks, 1L)!!
