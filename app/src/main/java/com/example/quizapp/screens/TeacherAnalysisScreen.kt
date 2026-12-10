@@ -3,6 +3,7 @@ package com.example.quizapp.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,6 +48,7 @@ import com.example.quizapp.GradeFmt
 import com.example.quizapp.LibraryStore
 import com.example.quizapp.PersianDate
 import com.example.quizapp.TeacherAnalysis
+import com.example.quizapp.TeacherAnalysisExchange
 import com.example.quizapp.TeacherAnalysisStore
 import com.example.quizapp.TeacherSpec
 import com.example.quizapp.ui.theme.Danger
@@ -54,6 +56,9 @@ import com.example.quizapp.ui.theme.GreenDark
 import com.example.quizapp.ui.theme.GreenPrimary
 import kotlinx.coroutines.launch
 import java.io.File
+
+/** سقف اندازهٔ متن یا فایلِ ورودی تحلیل‌ها (نویسه / بایت) */
+private const val MAX_IMPORT_CHARS = 4_000_000
 
 /**
  * «تحلیل آزمون‌های معلم»: برای هر کتاب و هر سال، نمونه‌آزمون‌های معلم را بارگذاری و تحلیل می‌کنیم.
@@ -75,6 +80,25 @@ fun TeacherAnalysisScreen(
     var pickBookId by remember { mutableStateOf("") }
     var yearText by remember { mutableStateOf("") }
     var noteText by remember { mutableStateOf("") }
+    // خروجی/ورودی متنی: انتقال تحلیل‌ها بین گوشی‌ها و همکارها
+    var exportOpen by remember { mutableStateOf(false) }
+    var exportBook by remember { mutableStateOf<String?>(null) }
+    var importOpen by remember { mutableStateOf(false) }
+    var importText by remember { mutableStateOf("") }
+    val textPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? ->
+        if (u != null) {
+            try {
+                val bytes = context.contentResolver.openInputStream(u)?.use { it.readBytes() }
+                if (bytes == null || bytes.size > MAX_IMPORT_CHARS) {
+                    Toast.makeText(context, "فایل خالی یا خیلی بزرگ است", Toast.LENGTH_LONG).show()
+                } else {
+                    importText = String(bytes, Charsets.UTF_8)
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "خواندن فایل ناموفق بود", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)
@@ -104,6 +128,29 @@ fun TeacherAnalysisScreen(
                 fontSize = Ds.fsCaption, color = Danger
             )
         }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = {
+                    if (all.none { it.analyzed }) {
+                        Toast.makeText(context, "هنوز تحلیلِ آماده‌ای برای خروجی نیست", Toast.LENGTH_LONG).show()
+                    } else {
+                        exportBook = null
+                        exportOpen = true
+                    }
+                },
+                modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+            ) { Text("📤 خروجی متنی", fontSize = Ds.fsSmall) }
+            OutlinedButton(
+                onClick = { importText = ""; importOpen = true },
+                modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+            ) { Text("📥 ورودی متنی", fontSize = Ds.fsSmall) }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "تحلیل‌ها در فایل پشتیبان هم می‌روند. با «خروجی متنی» می‌توانید آن‌ها را به گوشی دیگر یا همکار بفرستید (فایل‌های نمونهٔ PDF همراهش نمی‌رود).",
+            fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Spacer(Modifier.height(12.dp))
 
         if (all.isEmpty()) {
@@ -145,6 +192,153 @@ fun TeacherAnalysisScreen(
             Spacer(Modifier.height(Ds.spaceSm))
         }
         Spacer(Modifier.height(16.dp))
+    }
+
+    if (exportOpen) {
+        val readyBooks = all.filter { it.analyzed }.map { it.bookTitle }.distinct()
+        val shown = all.count { it.analyzed && (exportBook == null || it.bookTitle == exportBook) }
+        fun text() = TeacherAnalysisStore.exportText(context, exportBook)
+        AlertDialog(
+            onDismissRequest = { exportOpen = false },
+            title = { Text("خروجی متنی تحلیل‌ها", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "فایل متنی تحلیل‌ها را برای گوشی دیگر یا همکار بفرستید؛ آن‌جا با «ورودی متنی» اضافه می‌شود. فقط تحلیل‌های آماده می‌آیند.",
+                        fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    val allLabel = "همهٔ کتاب‌ها (${GradeFmt.fa(all.count { it.analyzed }.toString())} تحلیل)"
+                    if (exportBook == null) {
+                        Button(
+                            onClick = { exportBook = null }, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                        ) { Text("✓ $allLabel", maxLines = 1) }
+                    } else {
+                        OutlinedButton(onClick = { exportBook = null }, modifier = Modifier.fillMaxWidth()) { Text(allLabel, maxLines = 1) }
+                    }
+                    readyBooks.forEach { t ->
+                        if (exportBook == t) {
+                            Button(
+                                onClick = { exportBook = t }, modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                            ) { Text("✓ $t", maxLines = 1) }
+                        } else {
+                            OutlinedButton(onClick = { exportBook = t }, modifier = Modifier.fillMaxWidth()) { Text(t, maxLines = 1) }
+                        }
+                    }
+                    Text("${GradeFmt.fa(shown.toString())} تحلیل در خروجی می‌آید", fontSize = Ds.fsCaption, color = GreenDark)
+                }
+            },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = {
+                        copyToClipboard(context, text())
+                        Toast.makeText(context, "متن کپی شد", Toast.LENGTH_SHORT).show()
+                    }) { Text("📋 کپی") }
+                    TextButton(onClick = {
+                        try {
+                            val dir = File(context.cacheDir, "shared").also { it.mkdirs() }
+                            val f = File(dir, "azmoonyar-analyses.txt")
+                            f.writeText(text(), Charsets.UTF_8)
+                            shareFile(context, f, "text/plain", "ارسال تحلیل‌ها", "تحلیل آزمون‌های معلم (آزمون‌یار)")
+                            exportOpen = false
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "ساخت فایل ناموفق بود", Toast.LENGTH_LONG).show()
+                        }
+                    }) { Text("📤 ارسال فایل") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { exportOpen = false }) { Text("✕") } }
+        )
+    }
+
+    if (importOpen) {
+        val parsed = remember(importText) { if (importText.isBlank()) null else TeacherAnalysisExchange.parseText(importText) }
+        val preview = remember(parsed, tick) {
+            parsed?.let { p -> TeacherAnalysisStore.previewImport(context, p.items) { t -> libBooks.firstOrNull { b -> b.title == t }?.id } }
+        }
+        val missing = parsed?.items?.map { it.bookTitle }?.distinct()?.filter { t -> libBooks.none { it.title == t } }.orEmpty()
+        AlertDialog(
+            onDismissRequest = { importOpen = false },
+            title = { Text("ورودی متنی تحلیل‌ها", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "متنی را که از «خروجی متنی» گرفته‌اید بچسبانید یا فایلش را انتخاب کنید. چیزی از تحلیل‌های فعلی پاک یا عوض نمی‌شود؛ فقط تحلیل تازه اضافه می‌شود.",
+                        fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = importText,
+                        onValueChange = { importText = it.take(MAX_IMPORT_CHARS) },
+                        label = { Text("متن تحلیل‌ها", fontSize = Ds.fsCaption) },
+                        minLines = 3, maxLines = 6,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            try {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                val t = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                                if (t.isBlank()) Toast.makeText(context, "کلیپ‌بورد خالی است", Toast.LENGTH_SHORT).show()
+                                else importText = t.take(MAX_IMPORT_CHARS)
+                            } catch (e: Exception) { }
+                        }) { Text("📋 چسباندن", fontSize = Ds.fsSmall) }
+                        TextButton(onClick = { textPicker.launch(arrayOf("text/plain", "application/octet-stream", "*/*")) }) {
+                            Text("📁 انتخاب فایل", fontSize = Ds.fsSmall)
+                        }
+                    }
+                    if (importText.isNotBlank()) {
+                        if (parsed == null || preview == null) {
+                            Text(
+                                "⚠️ این متن، خروجی تحلیل آزمون‌یار نیست یا ناقص کپی شده است (باید با «AZMOONYAR-ANALYSES» شروع شود و تا آخر کپی شده باشد).",
+                                fontSize = Ds.fsCaption, lineHeight = 18.sp, color = Danger
+                            )
+                        } else {
+                            val books = parsed.items.map { it.bookTitle }.distinct().size
+                            Text(
+                                "✓ ${GradeFmt.fa(parsed.items.size.toString())} تحلیل از ${GradeFmt.fa(books.toString())} کتاب: " +
+                                    "${GradeFmt.fa(preview.added.toString())} جدید، ${GradeFmt.fa(preview.filled.toString())} تکمیل، " +
+                                    "${GradeFmt.fa(preview.same.toString())} از قبل بود" +
+                                    (if (parsed.skipped > 0) "؛ ${GradeFmt.fa(parsed.skipped.toString())} مورد نامعتبر نادیده شد" else ""),
+                                fontSize = Ds.fsCaption, lineHeight = 18.sp, color = GreenDark
+                            )
+                            if (missing.isNotEmpty()) {
+                                Text(
+                                    "ℹ️ کتاب " + missing.joinToString("، ") { "«$it»" } +
+                                        " در کتابخانهٔ این گوشی نیست؛ تحلیل ذخیره می‌شود و بعد از اضافه شدن کتابی با همان نام، در شبیه‌سازی دیده می‌شود.",
+                                    fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = preview != null && (preview.added + preview.filled) > 0,
+                    onClick = {
+                        if (preview != null) {
+                            TeacherAnalysisStore.commitImport(context, preview)
+                            Toast.makeText(
+                                context,
+                                "${GradeFmt.fa(preview.added.toString())} تحلیل اضافه و ${GradeFmt.fa(preview.filled.toString())} تکمیل شد",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            importOpen = false
+                            importText = ""
+                            tick++
+                        }
+                    }
+                ) { Text("افزودن") }
+            },
+            dismissButton = { TextButton(onClick = { importOpen = false }) { Text("✕") } }
+        )
     }
 
     if (newOpen) {
@@ -243,6 +437,7 @@ fun TeacherAnalysisEditScreen(
     var partsOpen by remember { mutableStateOf(false) }
     var partsText by remember { mutableStateOf("") }
     var deleteAsk by remember { mutableStateOf(false) }
+    var viewOpen by remember { mutableStateOf(false) }
 
     suspend fun reloadSamples(fs: List<File>) {
         sampleFiles = fs
@@ -454,6 +649,12 @@ fun TeacherAnalysisEditScreen(
                         if (rangeOk) "✓ ${t!! - f!! + 1} صفحه از کتاب (کل: $total)" else "بازهٔ صفحه‌ها درست نیست (۱ تا $total)",
                         fontSize = Ds.fsCaption, color = if (rangeOk) GreenDark else Danger
                     )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = { viewOpen = true },
+                        enabled = total > 0,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
+                    ) { Text("📖 دیدن صفحه‌های کتاب و انتخاب بازه", fontSize = Ds.fsSmall) }
                     Spacer(Modifier.height(8.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -496,6 +697,14 @@ fun TeacherAnalysisEditScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
         ) { Text("🗑 حذف این تحلیل", color = Danger) }
         Spacer(Modifier.height(16.dp))
+    }
+
+    if (viewOpen && book != null) {
+        BookPageViewerDialog(
+            fileNames = bookFiles, dir = bookDir, total = total, from = from, to = to,
+            onApply = { a1, b1 -> from = a1; to = b1 },
+            onClose = { viewOpen = false }
+        )
     }
 
     if (partsOpen) {

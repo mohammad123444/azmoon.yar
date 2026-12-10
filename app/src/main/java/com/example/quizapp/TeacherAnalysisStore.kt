@@ -2,7 +2,6 @@ package com.example.quizapp
 
 import android.content.Context
 import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 
 /**
@@ -40,36 +39,51 @@ object TeacherAnalysisStore {
         val raw = prefs(context).getString(KEY, "") ?: ""
         if (raw.isBlank()) return emptyList()
         return try {
-            val arr = JSONArray(raw)
-            (0 until arr.length()).mapNotNull { i ->
-                val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                val id = o.optString("id")
-                if (id.isEmpty()) null else TeacherAnalysis(
-                    id = id,
-                    bookId = o.optString("bookId"),
-                    bookTitle = o.optString("bookTitle"),
-                    year = o.optString("year"),
-                    note = o.optString("note"),
-                    raw = o.optString("raw"),
-                    parts = o.optString("parts"),
-                    createdAt = o.optLong("createdAt")
-                )
-            }
+            TeacherAnalysisExchange.fromJsonArray(JSONArray(raw), sanitize = false)
         } catch (e: Exception) {
             emptyList()
         }
     }
 
     private fun saveAll(context: Context, list: List<TeacherAnalysis>) {
-        val arr = JSONArray()
-        list.forEach {
-            arr.put(
-                JSONObject().put("id", it.id).put("bookId", it.bookId).put("bookTitle", it.bookTitle)
-                    .put("year", it.year).put("note", it.note).put("raw", it.raw).put("parts", it.parts)
-                    .put("createdAt", it.createdAt)
-            )
-        }
-        prefs(context).edit().putString(KEY, arr.toString()).apply()
+        prefs(context).edit().putString(KEY, TeacherAnalysisExchange.toJsonArray(list).toString()).apply()
+    }
+
+    /**
+     * تغییر نام کتاب در کتابخانه: تحلیل‌های همان کتاب (با شناسهٔ کتاب؛ تحلیل‌های بدون شناسه با عنوان قبلی) عنوان تازه را می‌گیرند،
+     * وگرنه «شبیه‌سازی آزمون معلم» که با عنوان پیدایشان می‌کند دیگر آن‌ها را نمی‌دید.
+     */
+    fun renameBook(context: Context, bookId: String, oldTitle: String, newTitle: String) {
+        if (oldTitle == newTitle) return
+        val all = loadAll(context)
+        val next = all.map { if (it.bookId == bookId || (it.bookId.isBlank() && it.bookTitle == oldTitle)) it.copy(bookTitle = newTitle) else it }
+        if (next != all) saveAll(context, next)
+    }
+
+    // ---- پشتیبان (BackupSections) ----
+
+    /** همهٔ تحلیل‌ها (حتی بدون مشخصات) به‌صورت آرایهٔ JSON برای فایل پشتیبان. فایل‌های نمونه (PDF) در پشتیبان نمی‌روند. */
+    fun exportRaw(context: Context): String = TeacherAnalysisExchange.toJsonArray(loadAll(context)).toString()
+
+    /** ادغام در پشتیبان‌گیری: چیزی از تحلیل‌های فعلی پاک یا عوض نمی‌شود (فقط تحلیل تازه یا جای خالی پر می‌شود) */
+    fun importRaw(context: Context, raw: String) {
+        val incoming = TeacherAnalysisExchange.fromJsonArray(JSONArray(raw), sanitize = true)
+        val r = TeacherAnalysisExchange.merge(loadAll(context), incoming)
+        if (r.added > 0 || r.filled > 0) saveAll(context, r.list)
+    }
+
+    // ---- خروجی/ورودی متنی ----
+
+    /** متن خروجی تحلیل‌های آماده (همه یا فقط یک کتاب) */
+    fun exportText(context: Context, bookTitle: String? = null): String =
+        TeacherAnalysisExchange.exportText(loadAll(context).filter { bookTitle == null || it.bookTitle == bookTitle })
+
+    /** پیش‌نمایش ادغام بدون ذخیره: bookIdOf = شناسهٔ کتابِ هم‌نام در کتابخانهٔ این گوشی */
+    fun previewImport(context: Context, items: List<TeacherAnalysis>, bookIdOf: (String) -> String?): TeacherAnalysisExchange.MergeResult =
+        TeacherAnalysisExchange.merge(loadAll(context), items, bookIdOf)
+
+    fun commitImport(context: Context, r: TeacherAnalysisExchange.MergeResult) {
+        if (r.added > 0 || r.filled > 0) saveAll(context, r.list)
     }
 
     fun get(context: Context, id: String): TeacherAnalysis? = loadAll(context).firstOrNull { it.id == id }

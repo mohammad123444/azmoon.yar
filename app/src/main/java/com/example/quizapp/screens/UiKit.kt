@@ -322,11 +322,14 @@ fun examKindName(e: Exam): String = when (e.kind) {
 }
 
 /** برچسب‌های کارت آزمون: نوع، تعداد سوال یا فایل، زمان */
-fun examChips(e: Exam): List<String> {
+fun examChips(e: Exam, withSim: Boolean = false): List<String> {
     val out = ArrayList<String>()
     out.add(examKindName(e))
     if (e.isFileExam) out.add("${e.questionFiles.size} فایل") else out.add("${e.questions.size} سوال")
     if (e.timeLimitMin > 0) out.add("⏱ ${e.timeLimitMin} دقیقه")
+    // آزمونِ «شبیه‌سازی آزمون معلم»: نتیجهٔ مقایسه با نمونه (از خواسته‌شدهٔ ذخیره‌شدهٔ همراه آزمون)
+    val rep = if (!withSim) null else try { com.example.quizapp.SpecCompare.savedReport(e) } catch (ex: Exception) { null }
+    if (rep != null && rep.hasAny) out.add(if (rep.hasWarn) "📊 فرق با نمونه" else "📊 نزدیک نمونه")
     return out
 }
 

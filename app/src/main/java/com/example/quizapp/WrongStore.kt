@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 /**
  * سوال‌هایی که دانش‌آموز غلط جواب داده («اشتباهات من»)؛ فقط روی همین گوشی، جدا از آزمون‌ها.
- * هر سوال با کتاب + فصل + متن سوال شناخته می‌شود. وقتی بعداً درست جواب داده شود از فهرست برمی‌افتد.
+ * هر سوال با کتاب + فصل + متن سوال شناخته می‌شود؛ «کتاب» شناسهٔ کتاب است (BookIds)، نه نامش، پس با تغییر نام می‌ماند. وقتی بعداً درست جواب داده شود از فهرست برمی‌افتد.
  * خود سوال (با گزینه‌ها و پاسخ) نگه داشته می‌شود تا حتی اگر آزمون اصلی تغییر کند، آزمونِ اشتباهات ساخته شود.
  */
 object WrongStore {
@@ -66,16 +66,17 @@ object WrongStore {
      */
     fun record(context: Context, book: String, chapter: String, questions: List<Question>, marks: Map<Int, Boolean>) {
         if (book.isBlank() || questions.isEmpty()) return
+        val bk = BookIds.scope(context, book)
         val list = load(context)
         var changed = false
         for (i in questions.indices) {
             val q = questions[i]
             if (q.q.isBlank()) continue
-            val key = id(book, chapter, q)
+            val key = id(bk, chapter, q)
             val idx = list.indexOfFirst { id(it.book, it.chapter, it.q) == key }
             when (marks[i]) {
                 false -> {
-                    if (idx >= 0) list[idx] = Item(book, chapter, q) else list.add(Item(book, chapter, q))
+                    if (idx >= 0) list[idx] = Item(bk, chapter, q) else list.add(Item(bk, chapter, q))
                     changed = true
                 }
                 true -> if (idx >= 0) { list.removeAt(idx); changed = true }
@@ -94,7 +95,9 @@ object WrongStore {
         val incoming = parse(raw)
         if (incoming.isEmpty()) return
         val list = load(context)
-        incoming.forEach { n ->
+        incoming.forEach { inc ->
+            // بخشِ کتاب به کتابِ فعلی ترجمه می‌شود (شناسهٔ پشتیبان یا نامِ قدیمی)
+            val n = Item(BookIds.resolveIncoming(context, inc.book), inc.chapter, inc.q)
             val key = id(n.book, n.chapter, n.q)
             val idx = list.indexOfFirst { id(it.book, it.chapter, it.q) == key }
             if (idx >= 0) list[idx] = n else list.add(n)
@@ -104,9 +107,48 @@ object WrongStore {
 
     /** سوال‌های اشتباهِ یک فصل (فصل خالی = آزمون‌های بدون فصل) */
     fun forChapter(context: Context, book: String, chapter: String): List<Question> =
-        load(context).filter { it.book == book && it.chapter == chapter }.map { it.q }
+        BookIds.scope(context, book).let { bk -> load(context).filter { it.book == bk && it.chapter == chapter }.map { it.q } }
+
+    /**
+     * تغییر نام کتاب. کتابِ دارای شناسه نیازی به جابه‌جایی ندارد؛ فقط کتابِ بی‌شناسه (نام‌کلیدیِ قدیمی)
+     * «اشتباهات من»ش با نام تازه ادامه پیدا می‌کند (تکراری‌های هم‌کلید یکی می‌شوند).
+     */
+    fun renameBook(context: Context, oldBook: String, newBook: String) {
+        if (oldBook == newBook) return
+        if (BookIds.idOf(context, oldBook) != null) return
+        val to = BookIds.scope(context, newBook)
+        val list = load(context)
+        if (list.none { it.book == oldBook }) return
+        save(context, list.map { if (it.book == oldBook) Item(to, it.chapter, it.q) else it }.distinctBy { id(it.book, it.chapter, it.q) })
+    }
+
+    /** یک‌بار بعد از آمدن شناسه‌ها: ردیف‌های نام‌کلیدی (نام ← شناسه) به شناسهٔ همان کتاب می‌روند */
+    fun adoptIds(context: Context, idByName: Map<String, String>) {
+        val list = load(context)
+        if (list.none { it.book in idByName }) return
+        save(context, list.map { val id = idByName[it.book]; if (id == null) it else Item(BookIds.SCOPE + id, it.chapter, it.q) }
+            .distinctBy { id(it.book, it.chapter, it.q) })
+    }
+
+    /** با حذف کتاب: «اشتباهات من»ِ همهٔ فصل‌هایش پاک می‌شود */
+    fun purgeBook(context: Context, book: String) {
+        val bk = BookIds.scope(context, book)
+        val list = load(context)
+        if (list.none { it.book == bk }) return
+        save(context, list.filterNot { it.book == bk })
+    }
+
+    /** تغییر نام فصل: «اشتباهات من» آن فصل با نام تازه ادامه پیدا می‌کند */
+    fun renameChapter(context: Context, book: String, oldChapter: String, newChapter: String) {
+        if (oldChapter == newChapter) return
+        val list = load(context)
+        val bk = BookIds.scope(context, book)
+        if (list.none { it.book == bk && it.chapter == oldChapter }) return
+        save(context, list.map { if (it.book == bk && it.chapter == oldChapter) Item(it.book, newChapter, it.q) else it }.distinctBy { id(it.book, it.chapter, it.q) })
+    }
 
     fun clearChapter(context: Context, book: String, chapter: String) {
-        save(context, load(context).filterNot { it.book == book && it.chapter == chapter })
+        val bk = BookIds.scope(context, book)
+        save(context, load(context).filterNot { it.book == bk && it.chapter == chapter })
     }
 }

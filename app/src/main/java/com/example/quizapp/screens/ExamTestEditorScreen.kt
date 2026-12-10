@@ -201,6 +201,8 @@ fun ExamTestEditorScreen(
                         } else if (newCorrect < 0) {
                             problem = "سوال $n: گزینهٔ درست را انتخاب کنید (گزینهٔ درست نباید خالی باشد)."
                         } else {
+                            // منبع و برچسبِ مقایسه با نمونهٔ معلم که قبلاً ذخیره شده، با ویرایش گم نشود
+                            val prevQ = original?.questions?.firstOrNull { it.q == d.q.trim() }
                             questions.add(
                                 Question(
                                     d.q.trim(),
@@ -208,7 +210,9 @@ fun ExamTestEditorScreen(
                                     if (d.addedAt > 0L) d.addedAt else now,
                                     "",
                                     kept.map { it.second },
-                                    newCorrect
+                                    newCorrect,
+                                    source = prevQ?.source.orEmpty(),
+                                    tag = prevQ?.tag ?: com.example.quizapp.QuestionTag()
                                 )
                             )
                         }
@@ -221,7 +225,7 @@ fun ExamTestEditorScreen(
                 }
                 error = problem
                 if (problem == null && minutes != null) {
-                    val exam = Exam(newTitle, questions, chapter = chapter, timeLimitMin = minutes)
+                    val exam = Exam(newTitle, questions, chapter = chapter, timeLimitMin = minutes, sim = original?.sim)
                     onBooksChange(ExamStore.saveExam(books, bookName, originalKey, exam))
                     Toast.makeText(context, "ذخیره شد. برای ارسال، «📤 ارسال به دانش‌آموز» را بزنید.", Toast.LENGTH_LONG).show()
                     onDone()

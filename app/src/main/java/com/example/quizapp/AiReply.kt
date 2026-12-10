@@ -209,7 +209,7 @@ object AiReply {
         return kept.joinToString("\n") to sources
     }
 
-    private val tagSeg = Regex("\\s*[|｜]\\s*(بخش|نسبت)\\s*[:：]\\s*([^|｜]*)")
+    private val tagSeg = Regex("\\s*[|｜]\\s*(بخش|نسبت)\\s*[:：]\\s*([^|｜]*?)(?=\\s*(?:[|｜]|$))")
     private val tagOnlyLine = Regex("^\\s*[|｜\\-•*]?\\s*(بخش|نسبت)\\s*[:：]")
 
     /**

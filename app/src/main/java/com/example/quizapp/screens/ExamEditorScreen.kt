@@ -133,6 +133,13 @@ fun ExamEditorScreen(
     // منبع هر سوال: از متن پاسخ‌ها؛ اگر نبود، منبعِ ثبت‌شدهٔ همان سوال در آزمون قبلی
     fun sourceOf(i: Int, stem: String): String =
         sources[numOf(i)] ?: original?.questions?.firstOrNull { it.q == stem }?.source.orEmpty()
+    // اعتبارسنجی «منبع» و قالب برچسب‌ها (AiValidate.kt): خرابیِ بی‌صدا به هشدار تبدیل می‌شود
+    val sentPages = remember(bookName, originalKey) {
+        if (originalKey == null) com.example.quizapp.PendingAi.pages(context, bookName) else null
+    }
+    val sourceIssues = com.example.quizapp.SourceCheck.issues(sources, sentPages)
+    val sourceUnparsed = com.example.quizapp.SourceCheck.looksUnparsed(sourceSplit.first)
+    val tagReport = com.example.quizapp.TagCheck.analyze(answerSplit.first)
     val flagged = built.mapIndexedNotNull { i, b ->
         val n = numOf(i)
         val tags = mutableListOf<String>()
@@ -141,6 +148,12 @@ fun ExamEditorScreen(
         if (n in mismatchNums) tags.add("≠ مغایرت با پاسخ دست‌نویس")
         if (b.unresolved) tags.add("گزینه به پاسخ وصل نشد")
         if (sources.isNotEmpty() && n !in sources) tags.add("📖 منبع ندارد")
+        when (sourceIssues[n]) {
+            com.example.quizapp.SourceIssue.NO_PAGE -> tags.add("📖 در منبع شمارهٔ صفحه نیست")
+            com.example.quizapp.SourceIssue.INVALID -> tags.add("📖 شمارهٔ صفحهٔ منبع نامعتبر است")
+            com.example.quizapp.SourceIssue.OUT_OF_RANGE -> tags.add("📖 منبع بیرون از صفحه‌های ارسال‌شده است (${sentPages?.first}–${sentPages?.last})")
+            null -> {}
+        }
         if (tags.isEmpty()) null else n to tags
     }
 
@@ -153,16 +166,15 @@ fun ExamEditorScreen(
         }
     }
 
-    // مقایسه با تعدادِ خواسته‌شده در «شبیه‌سازی آزمون معلم» (تستی، جای‌خالی، درست/نادرست، تشریحی)؛ فقط تا ۴۸ ساعت بعد از ارسال
-    val expectCounts = remember(bookName) {
-        try {
-            val raw = context.getSharedPreferences("library", android.content.Context.MODE_PRIVATE).getString("sim_expect", "").orEmpty()
-            val parts = raw.split("|")
-            val nums = parts.getOrNull(0)?.split(",")?.mapNotNull { it.toIntOrNull() }.orEmpty()
-            val fresh = System.currentTimeMillis() - (parts.getOrNull(2)?.toLongOrNull() ?: 0L) < 48L * 3600 * 1000
-            if (originalKey == null && nums.size == 4 && parts.getOrNull(1) == bookName && fresh) nums else null
-        } catch (e: Exception) { null }
+    // خواسته‌شدهٔ «شبیه‌سازی آزمون معلم»: برای آزمونِ تازه، آنچه هنگام ارسال نوشته شده (تا ۴۸ ساعت)؛ برای آزمونِ ذخیره‌شده،
+    // آنچه همراه خودِ آزمون ذخیره شده است. هنگام ذخیره به آزمون چسبانده می‌شود و در پشتیبان هم می‌آید.
+    val simRecord = remember(bookName, originalKey) {
+        if (originalKey == null) com.example.quizapp.PendingAi.simRecord(context, bookName) else original?.sim
     }
+    val expectCounts = simRecord?.counts
+    // برچسب هر سوال: از پاسخ‌های چسبانده‌شده؛ اگر نبود، برچسبِ ذخیره‌شدهٔ همان سوال در آزمون قبلی
+    fun tagOf(i: Int, stem: String): com.example.quizapp.QuestionTag =
+        tagMap[numOf(i)] ?: original?.questions?.firstOrNull { it.q == stem }?.tag ?: com.example.quizapp.QuestionTag()
     val actualCounts = run {
         val tf = built.count { !it.isTest && (it.answer.trim() == "درست" || it.answer.trim() == "نادرست") }
         val blank = built.count { !it.isTest && !(it.answer.trim() == "درست" || it.answer.trim() == "نادرست") && (it.stem.contains("...") || it.stem.contains("…") || it.stem.contains("___")) }
@@ -173,21 +185,20 @@ fun ExamEditorScreen(
         names.indices.filter { ex[it] != actualCounts[it] }.map { "${names[it]}: خواسته‌شده ${ex[it]}، موجود ${actualCounts[it]}" }
     }.orEmpty()
 
-    // مقایسهٔ توزیع «بخش‌های کتاب» و «نسبت به کتاب» با تحلیل نمونه؛ فقط تا ۴۸ ساعت بعد از ارسال و وقتی برچسب‌ها آمده باشد
-    val distExpect = remember(bookName) {
-        try {
-            val raw = context.getSharedPreferences("library", android.content.Context.MODE_PRIVATE).getString("sim_expect_dist", "").orEmpty()
-            val parts = raw.split("|", limit = 3)
-            val fresh = System.currentTimeMillis() - (parts.getOrNull(1)?.toLongOrNull() ?: 0L) < 48L * 3600 * 1000
-            if (originalKey == null && parts.size == 3 && parts[0] == bookName && fresh) com.example.quizapp.SpecExpect.fromJson(parts[2]) else null
-        } catch (e: Exception) { null }
-    }
+    // مقایسهٔ توزیع «بخش‌های کتاب» و «نسبت به کتاب» با تحلیل نمونه؛ وقتی برچسب‌ها آمده باشند
+    val distExpect = simRecord?.expect
     val partCmp = distExpect?.let { ex ->
-        com.example.quizapp.SpecCompare.compare(ex.parts, built.indices.map { tagMap[numOf(it)]?.part.orEmpty() }, built.size)
+        com.example.quizapp.SpecCompare.compare(ex.parts, built.indices.map { tagOf(it, built[it].stem).part }, built.size)
     }
     val relCmp = distExpect?.let { ex ->
-        com.example.quizapp.SpecCompare.compareRelations(ex.relations, built.indices.map { tagMap[numOf(it)]?.relation.orEmpty() }, built.size)
+        com.example.quizapp.SpecCompare.compareRelations(ex.relations, built.indices.map { tagOf(it, built[it].stem).relation }, built.size)
     }
+    // سبک تستی‌ها (سوال منفی، «همهٔ موارد/هیچ‌کدام»، بلندترین بودنِ گزینهٔ درست)؛ از خودِ متن سوال‌ها حساب می‌شود
+    val styleFind = distExpect?.let { ex ->
+        com.example.quizapp.SpecCompare.styleFindings(
+            com.example.quizapp.SpecCompare.styleStats(built.filter { it.isTest }.map { Triple(it.stem, it.options, it.correct) }), ex
+        )
+    }.orEmpty()
     var distOpen by rememberSaveable { mutableStateOf(false) }
 
     // هشدار سوال تکراری: با سوال‌های ثبت‌شدهٔ همین فصل و میان سوال‌های تازه مقایسه می‌شود
@@ -286,12 +297,15 @@ fun ExamEditorScreen(
                         aligned.values.getOrElse(i) { "" },
                         if (bq.isTest) bq.options else emptyList(),
                         if (bq.isTest) bq.correct else -1,
-                        source = sourceOf(i, bq.stem)
+                        source = sourceOf(i, bq.stem),
+                        tag = tagOf(i, bq.stem)
                     )
                 },
-                chapter = chapter
+                chapter = chapter,
+                sim = simRecord
             )
             onBooksChange(ExamStore.saveExam(books, bookName, originalKey, exam))
+            if (originalKey == null && simRecord != null) com.example.quizapp.PendingAi.clearSim(context)
             Toast.makeText(context, "ذخیره شد", Toast.LENGTH_SHORT).show()
             onDone()
         }
@@ -422,7 +436,21 @@ fun ExamEditorScreen(
                         )
                     }
                     SpecDistLines(partCmp, relCmp, distOpen, { distOpen = !distOpen }, warnTone, okTone)
-                    if (distExpect != null && partCmp == null && relCmp == null) {
+                    if (styleFind.isNotEmpty()) {
+                        val anyW = styleFind.any { it.warn }
+                        Text(
+                            (if (anyW) "⚠️ " else "✅ ") + "سبک تستی‌ها: " + (if (anyW) "با نمونه فرق دارد" else "نزدیک نمونه"),
+                            fontSize = Ds.fsCaption, lineHeight = 18.sp, color = if (anyW) warnTone.content else okTone.content
+                        )
+                        styleFind.forEach { f ->
+                            Text(
+                                (if (f.warn) "• ⚠️ " else "• ") + f.text,
+                                fontSize = Ds.fsCaption, lineHeight = 18.sp,
+                                color = if (f.warn) warnTone.content else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    if (distExpect != null && (distExpect.parts.isNotEmpty() || distExpect.relations.isNotEmpty()) && partCmp == null && relCmp == null) {
                         Text(
                             "📊 مقایسه با نمونه انجام نشد: برچسب «بخش / نسبت» در پاسخ‌ها نیست یا کمتر از ${com.example.quizapp.SpecCompare.MIN_TAGGED} سوال برچسب دارد.",
                             fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.outline
@@ -432,6 +460,23 @@ fun ExamEditorScreen(
                         Text(
                             "📖 منبع: ${built.indices.count { sourceOf(it, built[it].stem).isNotBlank() }} از ${built.size} سوال (فقط برای معلم؛ برای دانش‌آموز فرستاده نمی‌شود)",
                             fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    if (tagReport.status == com.example.quizapp.TagStatus.BROKEN_FORMAT) {
+                        Text(
+                            "⚠️ در ${tagReport.leftoverLines.size} خط از پاسخ‌ها نشانهٔ «| بخش / نسبت» هست ولی خوانده نشد؛ احتمالاً هوش مصنوعی قالب را عوض کرده. برچسب‌ها را بررسی کنید.",
+                            fontSize = Ds.fsCaption, lineHeight = 18.sp, color = warnTone.content
+                        )
+                    } else if (tagReport.status == com.example.quizapp.TagStatus.PARTIAL && distExpect != null) {
+                        Text(
+                            "⚠️ فقط ${tagReport.tagged} از ${tagReport.answers} پاسخ برچسب «بخش / نسبت» دارد؛ مقایسه با نمونه ناقص است.",
+                            fontSize = Ds.fsCaption, lineHeight = 18.sp, color = warnTone.content
+                        )
+                    }
+                    if (sourceUnparsed.isNotEmpty()) {
+                        Text(
+                            "⚠️ در ${sourceUnparsed.size} خط از پاسخ‌ها نشانهٔ «منبع» مانده ولی خوانده نشد؛ قالب منبع را بررسی کنید.",
+                            fontSize = Ds.fsCaption, lineHeight = 18.sp, color = warnTone.content
                         )
                     }
                     if (questionItems.size != answerItems.size) {

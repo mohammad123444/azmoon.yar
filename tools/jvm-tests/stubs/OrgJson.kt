@@ -39,8 +39,11 @@ class JSONObject {
     fun has(k: String) = obj.has(k)
     private fun el(k: String): JsonElement = obj.get(k)?.takeIf { !it.isJsonNull } ?: throw JSONException("missing $k")
     fun getString(k: String): String { val e = el(k); if (!e.isJsonPrimitive) throw JSONException("not string"); return e.asString }
+    fun optString(k: String): String = optString(k, "")
     fun optString(k: String, d: String): String = obj.get(k)?.takeIf { it.isJsonPrimitive }?.asString ?: d
     fun getInt(k: String): Int = el(k).asInt
+    fun optInt(k: String, d: Int): Int = try { obj.get(k)?.takeIf { it.isJsonPrimitive }?.asInt ?: d } catch (e: Exception) { d }
+    fun optInt(k: String): Int = try { obj.get(k)?.takeIf { it.isJsonPrimitive }?.asInt ?: 0 } catch (e: Exception) { 0 }
     fun optLong(k: String, d: Long): Long = try { obj.get(k)?.takeIf { it.isJsonPrimitive }?.asLong ?: d } catch (e: Exception) { d }
     fun getBoolean(k: String): Boolean = el(k).asBoolean
     fun optBoolean(k: String, d: Boolean): Boolean = obj.get(k)?.takeIf { it.isJsonPrimitive }?.asBoolean ?: d

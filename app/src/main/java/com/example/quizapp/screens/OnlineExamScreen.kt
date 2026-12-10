@@ -310,7 +310,7 @@ fun OnlineExamScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            val chapters = books.firstOrNull { it.name == bookName.trim() }?.allChapters.orEmpty()
+            val chapters = books.firstOrNull { it.name == bookName.trim() }?.pickerChapters.orEmpty()
             if (chapters.isNotEmpty()) {
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),

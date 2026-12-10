@@ -30,6 +30,7 @@ object BackupSections {
         Section("sent", "sent", { SentStore.exportRaw(it) }, { c, r -> SentStore.importRaw(c, r) }),
         Section("results", "results", { ResultStore.exportRaw(it) }, { c, r -> ResultStore.importRaw(c, r) }),
         Section("streak", null, { com.example.quizapp.screens.StudyStats.exportRaw(it) }, { c, r -> com.example.quizapp.screens.StudyStats.importRaw(c, r) }),
+        Section("teacher_analysis", null, { TeacherAnalysisStore.exportRaw(it) }, { c, r -> TeacherAnalysisStore.importRaw(c, r) }),
         Section("settings", null, { AppSettings.exportRaw(it) }, { c, r -> AppSettings.importRaw(c, r) })
     )
 
@@ -45,7 +46,8 @@ object BackupSections {
     val excludedPrefs: Map<String, String> = mapOf(
         "pending_ai" to "درخواست‌های نیمه‌کارهٔ هوش مصنوعی؛ موقتی‌اند",
         "online_account" to "حساب و کدهای آنلاین معلم؛ محرمانه‌اند و روی گوشی تازه باید دوباره وارد شوند",
-        "search_history" to "تاریخچهٔ جست‌وجو؛ ارزش پشتیبان‌گیری ندارد"
+        "search_history" to "تاریخچهٔ جست‌وجو؛ ارزش پشتیبان‌گیری ندارد",
+        "book_ids" to "دفتر نام ← شناسهٔ کتاب؛ با هر ذخیرهٔ کتاب‌ها از روی خودِ کتاب‌ها (که شناسه‌شان در پشتیبان است) دوباره ساخته می‌شود"
     )
 
     /** همهٔ بخش‌ها را در یک شیء JSON می‌نویسد */

@@ -1,0 +1,61 @@
+name: CI
+
+# روی هر push و هر pull request اجرا می‌شود. اگر قرمز شد، آن تغییر نباید ادغام شود.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quick-checks:
+    name: بررسی‌های سریع
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/check-version.sh
+      - run: python3 tools/check-structure.py
+
+  build-and-test:
+    name: کامپایل و تست
+    runs-on: ubuntu-latest
+    needs: quick-checks
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.5
+      # ۱) فقط کامپایل: خطای کامپایل زودتر و با پیام روشن دیده شود
+      - name: Compile (app + tests)
+        run: gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --stacktrace
+      # ۲) تست‌های JUnit
+      - name: Unit tests
+        run: gradle :app:testDebugUnitTest --stacktrace
+      # ۳) ساخت APK (همان چیزی که کاربر نصب می‌کند)
+      - name: Assemble APK
+        run: gradle :app:assembleDebug --stacktrace
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AzmoonYar
+          path: app/build/outputs/apk/debug/AzmoonYar-debug.apk

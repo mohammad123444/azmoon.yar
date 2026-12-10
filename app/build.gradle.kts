@@ -22,7 +22,7 @@ android {
         targetSdk = 34
         // در GitHub Actions با هر بیلد خودکار بالا می‌رود تا نسخهٔ جدید روی قبلی نصب شود
         versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1) + 1000
-        versionName = "149" // باید با README و آخرین CHANGES-vN.md یکی باشد (tools/check-version.sh)
+        versionName = "161" // باید با README و آخرین CHANGES-vN.md یکی باشد (tools/check-version.sh)
     }
 
     // امضای ثابت: بدون آن، هر بیلد با کلید متفاوت امضا می‌شود و به‌روزرسانی ممکن نیست
@@ -61,6 +61,14 @@ android {
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.14"
     }
+    testOptions {
+        unitTests {
+            // فراخوانی‌های اندرویدیِ شبیه‌سازی‌نشده به‌جای خطا مقدار پیش‌فرض بدهند
+            isReturnDefaultValues = true
+            // Robolectric به منابع و مانیفست نیاز دارد
+            isIncludeAndroidResources = true
+        }
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -77,6 +85,13 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.8.2")
     implementation("androidx.core:core-ktx:1.12.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    // تست‌های JVM (app/src/test): جزو بیلد؛ org.json واقعی چون نسخهٔ android.jar در تست کار نمی‌کند
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20231013")
+    // Robolectric: Context، SharedPreferences و SQLite واقعی روی JVM (تست DocDb و مهاجرت‌ها)
+    testImplementation("org.robolectric:robolectric:4.12.2")
+    testImplementation("androidx.test:core:1.5.0")
 }
 
 // ---------------------------------------------------------------------------

@@ -208,7 +208,7 @@ fun main(args: Array<String>) {
     check("prompt without range has no reminder", !ExamPrompts.build(10, 0, true, false, false, spec = spec3).contains("صفحه‌های بیرون این بازه"))
     val none2 = spec3.withParts(null).let { sp -> TeacherSpec.parse("مشخصات آزمون معلم\nتستی: 10\nنقشهٔ موضوع‌ها:\n1. تستی | فصل ۱ | صفحهٔ ۵ | بخش: واژه‌آموزی | نسبت: عین کتاب")!!.inPages(20, 30) }
     check("nothing in range leaves no topics", none2.topics.isEmpty() && none2.outsideTopics == 1)
-    check("prompt nothing in range says even spread", ExamPrompts.build(10, 0, true, false, false, spec = none2).contains("هیچ سوالِ نمونه‌ای از این صفحه‌ها نبود"))
+    check("prompt nothing in range now says style only", ExamPrompts.build(10, 0, true, false, false, spec = none2).let { it.contains("فقط «طرز فکر و شیوهٔ طراحیِ» معلم") && !it.contains("هیچ سوالِ نمونه‌ای از این صفحه‌ها نبود") })
     check("prompt unknown page kept says share", ExamPrompts.build(10, 0, true, false, false, spec = none).contains("سهمشان را بین بخش‌های همین صفحه‌ها"))
     check("tagRule follows range", !ExamPrompts.tagRule(r).contains("بیشتر بدانیم") && ExamPrompts.tagRule(spec3).contains("بیشتر بدانیم"))
     check("SpecExpect follows range", SpecExpect.fromSpec(r)!!.parts.size == 3 && SpecExpect.fromSpec(spec3)!!.parts.size == 4)
@@ -296,6 +296,103 @@ fun main(args: Array<String>) {
     val ap2 = ExamPrompts.analyzeSample(10, 3)
     check("analysis asks style notes", ap2.contains("سبک نوشتن هر نوع") && ap2.contains("سبک تستی:") && ap2.contains("سبک جای‌خالی:"))
     check("analysis example parses notes", TeacherSpec.parse(ap2.substringAfter("```\n").substringBefore("```"))?.styleNotes?.size == 2)
+
+    // ۱۹) آمار تستی‌ها (سوال منفی و «همهٔ موارد/هیچ‌کدام») و سنجش سبک تستیِ آزمونِ ساخته‌شده
+    val num = TeacherSpec.parse(
+        """
+        مشخصات آزمون معلم
+        تستی: 10
+        سوال منفی تستی: 20 درصد
+        همهٔ موارد یا هیچ‌کدام: 10 درصد
+        نقشهٔ موضوع‌ها:
+        1. تستی | فصل ۱ اعداد منفی | صفحهٔ ۵ | بخش: متن درس | نسبت: عین کتاب
+        2. تستی | فصل ۱ | صفحهٔ ۶ | بخش: متن درس | نسبت: عین کتاب
+        سوال منفی تستی: 30 درصد
+        """.trimIndent()
+    )!!
+    check("pct parsed (last wins)", num.negativePct == 30 && num.allNonePct == 10 && num.counts[SpecType.TEST] == 10)
+    check("pct line not a count", num.counts.size == 1)
+    check("math topic row with negative word still a topic", num.topics.size == 2)
+    check("pct in summary", num.summaryLines().any { it.contains("منفی 30٪") && it.contains("همهٔ موارد/هیچ‌کدام 10٪") })
+    check("old spec has no pct", spec3.negativePct == null && spec3.allNonePct == null)
+    check("pct survives derive", num.inPages(1, 5).negativePct == 30 && num.withParts(null).allNonePct == 10 && num.without(listOf("املا")).negativePct == 30)
+    val pa = TeacherSpec.parse("مشخصات آزمون معلم\nتستی: 10\nسوال منفی تستی: 20 درصد")!!
+    val pb = TeacherSpec.parse("مشخصات آزمون معلم\nتستی: 10\nسوال منفی تستی: 40 درصد\nهمهٔ موارد یا هیچ‌کدام: 10 درصد")!!
+    val pm = TeacherSpec.merge(listOf(pa, pb))!!
+    check("merge pct averages", pm.negativePct == 30 && pm.allNonePct == 10)
+    val exp19 = SpecExpect.fromSpec(pb)!!
+    check("SpecExpect pct only", exp19.parts.isEmpty() && exp19.negPct == 40 && exp19.allNonePct == 10)
+    val rt = SpecExpect.fromJson(exp19.toJson())!!
+    check("SpecExpect pct json roundtrip", rt.negPct == 40 && rt.allNonePct == 10)
+    check("SpecExpect old json no pct", SpecExpect.fromJson("{\"parts\":[[\"الف\",2]],\"rels\":[]}")!!.negPct == null)
+    check("isNegativeStem", SpecCompare.isNegativeStem("کدام گزینه نادرست است؟") && SpecCompare.isNegativeStem("همهٔ موارد به‌جز ... درست‌اند") && SpecCompare.isNegativeStem("کدام مورد جزو ... نیست؟") && !SpecCompare.isNegativeStem("کدام گزینه درست است؟"))
+    check("hasAllNone", SpecCompare.hasAllNone(listOf("الف", "همهٔ موارد")) && SpecCompare.hasAllNone(listOf("هیچ‌کدام", "x")) && !SpecCompare.hasAllNone(listOf("الف", "ب")))
+    fun q(stem: String, c: Int, vararg o: String) = Triple(stem, o.toList(), c)
+    val pos = (1..8).map { q("کدام گزینه درست است؟", 0, "x", "yy", "zz", "ww") }
+    check("styleStats needs 5 tests", SpecCompare.styleStats(pos.take(4)) == null && SpecCompare.styleStats(pos.take(5)) != null)
+    val st = SpecCompare.styleStats(
+        (1..5).map { q("کدام گزینه نادرست است؟", 1, "ab", "cd", "ef", "همهٔ موارد") } + (1..5).map { q("کدام درست است؟", 2, "abcd", "cd", "abcdefgh", "xy") }
+    )!!
+    check("styleStats counts", st.tests == 10 && st.negative == 5 && st.allNone == 5 && st.longestCorrect == 5)
+    val f1 = SpecCompare.styleFindings(st, SpecExpect(emptyList(), emptyList(), 50, 50))
+    check("styleFindings ok when close", f1.size == 2 && f1.none { it.warn })
+    val f2 = SpecCompare.styleFindings(st, SpecExpect(emptyList(), emptyList(), 10, 50))
+    check("styleFindings warns on negative gap", f2.first().warn && f2.first().text.contains("نمونه ≈ 10٪") && f2.first().text.contains("موجود 50٪") && !f2[1].warn)
+    val longAll = SpecCompare.styleStats((1..8).map { q("کدام درست است؟", 0, "abcdefgh", "cd", "ef", "xy") })!!
+    val f3 = SpecCompare.styleFindings(longAll, null)
+    check("styleFindings warns when correct always longest", f3.size == 1 && f3[0].warn && f3[0].text.contains("بلندترین"))
+    check("styleFindings quiet without data", SpecCompare.styleFindings(null, exp19).isEmpty() && SpecCompare.styleFindings(SpecCompare.styleStats(pos), null).isEmpty())
+    check("styleFindings small gap tolerated", SpecCompare.styleFindings(SpecCompare.styleStats((1..5).map { q("کدام نادرست است؟", 1, "ab", "cd", "ef", "gh") } + (1..5).map { q("کدام درست است؟", 1, "ab", "cd", "ef", "gh") }), SpecExpect(emptyList(), emptyList(), 30, null)).none { it.warn })
+    val bp2 = ExamPrompts.build(10, 0, true, false, false, spec = num)
+    check("prompt has test stats", bp2.contains("آمار سبکِ تستی‌های نمونه") && bp2.contains("حدود 30 درصدِ تستی‌ها") && bp2.contains("بلندترین گزینه نکن"))
+    check("prompt stats skipped without tests", !ExamPrompts.build(0, 0, true, false, false, blank = 5, spec = num.let { TeacherSpec.parse("مشخصات آزمون معلم\nجای‌خالی: 5\nسوال منفی تستی: 20 درصد")!! }).contains("آمار سبکِ تستی‌های نمونه"))
+    check("prompt without pct has no stats", !ExamPrompts.build(10, 0, true, false, false, spec = spec3).contains("آمار سبکِ تستی‌های نمونه"))
+    val ap3 = ExamPrompts.analyzeSample(10, 3)
+    check("analysis asks pct lines", ap3.contains("سوال منفی تستی") && ap3.contains("همهٔ موارد یا هیچ‌کدام"))
+    check("analysis example parses pct", TeacherSpec.parse(ap3.substringAfter("```\n").substringBefore("```")).let { it?.negativePct == 20 && it.allNonePct == 0 })
+
+    // ۲۰) نمونه از فصل‌های دیگر: فقط شیوه می‌ماند (toStyleOnly / forRange / inPages بدون سطرِ باقی‌مانده)
+    val ch12 = TeacherSpec.parse(
+        """
+        مشخصات آزمون معلم
+        تستی: 10
+        جای‌خالی: 5
+        نقشهٔ موضوع‌ها:
+        1. تستی | فصل ۱ درس ۱ | صفحهٔ ۱۰ | بخش: واژه‌آموزی | نسبت: عین کتاب
+        2. تستی | فصل ۱ درس ۲ | صفحهٔ ۲۰ | بخش: پایان درس | نسبت: موقعیت تازه
+        3. جای‌خالی | فصل ۲ درس ۳ | صفحهٔ ۳۰ | بخش: واژه‌آموزی | نسبت: عین کتاب
+        4. تستی | فصل ۲ درس ۳ | صفحهٔ ۴۰ | بخش: پایان درس | نسبت: عدد یا داده تازه
+        سوال منفی تستی: 20 درصد
+        نمونه‌های سبک:
+        تستی | کدام گزینه درست است؟ الف) ۱ / ب) ۲ / ج) ۳ / د) ۴
+        """.trimIndent()
+    )!!
+    check("sampleCoverage", ch12.sampleCoverage() == 10..40 && spec3.sampleCoverage() == 5..70)
+    val far = ch12.inPages(100, 150)
+    check("inPages nothing left is styleOnly", far.styleOnly && far.topics.isEmpty() && far.outsideTopics == 4 && far.pageRange == 100..150)
+    check("styleOnly keeps parts", far.effectiveParts().toMap().let { it["واژه‌آموزی"] == 2 && it["پایان درس"] == 2 })
+    check("styleOnly keeps relations", far.relationCounts().sumOf { it.second } == 4 && far.relationCounts().any { it.first == TeacherSpec.REL_NEW_DATA })
+    check("styleOnly keeps style and pct", far.styleSamples.size == 1 && far.negativePct == 20 && far.counts == ch12.counts)
+    check("styleOnly no topic map line", far.summaryLines().none { it.startsWith("نقشهٔ موضوع‌ها") } && far.summaryLines().any { it.startsWith("بخش‌های کتاب") })
+    check("styleOnly survives without and withParts(null)", far.without(listOf("پایان درس")).effectiveParts().none { it.first == "پایان درس" } && far.withParts(null).effectiveParts().size == 2 && far.without(listOf("پایان درس")).relationCounts().size == far.relationCounts().size)
+    check("styleOnly keeps edited parts", ch12.withParts(listOf("واژه‌آموزی" to 5, "املا" to 1)).inPages(100, 150).effectiveParts() == listOf("واژه‌آموزی" to 5, "املا" to 1))
+    check("toStyleOnly idempotent", far.toStyleOnly(1, 5) === far && far.inPages(1, 5) === far)
+    check("SpecExpect from styleOnly", SpecExpect.fromSpec(far)!!.let { it.parts.size == 2 && it.relations.sumOf { r -> r.second } == 4 })
+    // forRange: خودکار بر پایهٔ پوشش نمونه
+    check("forRange auto whole book is styleOnly", ch12.forRange(1, 150).styleOnly)
+    check("forRange auto same chapters keeps map", ch12.forRange(1, 45).let { !it.styleOnly && it.topics.size == 4 })
+    check("forRange auto narrower range uses inPages", ch12.forRange(15, 35).let { !it.styleOnly && it.topics.size == 2 && it.outsideTopics == 2 })
+    check("forRange auto far range styleOnly", ch12.forRange(100, 150).styleOnly)
+    check("forRange override true", ch12.forRange(1, 45, true).styleOnly)
+    check("forRange override false keeps whole-book map", ch12.forRange(1, 150, false) === ch12)
+    check("forRange bad range same object", ch12.forRange(0, 10) === ch12 && ch12.forRange(50, 10) === ch12)
+    // پیام ساخت
+    val fp = ExamPrompts.build(10, 0, true, false, false, blank = 5, spec = ch12.forRange(100, 150))
+    check("prompt styleOnly reminder", fp.contains("یادآوری مهم") && fp.contains("صفحه‌های 100 تا 150") && fp.contains("از فصل‌ها یا صفحه‌های دیگرِ کتاب") && fp.contains("خودت از مطلبِ همین فایل انتخاب کن"))
+    check("prompt styleOnly has no topic distribution", !fp.contains("توزیع موضوعیِ نمونه") && !fp.contains("طبق «نقشهٔ موضوع‌ها» باشد"))
+    check("prompt styleOnly keeps parts and relations", fp.contains("بخش‌های کتابِ نمونه") && fp.contains("نسبت سوال‌های نمونه با کتاب"))
+    check("prompt styleOnly tag rule keeps part names", ExamPrompts.tagRule(ch12.forRange(100, 150)).contains("واژه‌آموزی"))
+    check("prompt same chapters has topic distribution", ExamPrompts.build(10, 0, true, false, false, spec = ch12.forRange(1, 45)).contains("توزیع موضوعیِ نمونه"))
 
     println("T29: passes=$passes failures=$failures")
     if (failures > 0) System.exit(1)

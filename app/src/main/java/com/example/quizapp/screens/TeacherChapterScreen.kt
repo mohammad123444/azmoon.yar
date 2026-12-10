@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +62,7 @@ fun TeacherChapterScreen(
     var deleteTarget by remember { mutableStateOf<Exam?>(null) }
     var moveTarget by remember { mutableStateOf<Exam?>(null) }
     var printTarget by remember { mutableStateOf<Exam?>(null) }
+    var simTarget by remember { mutableStateOf<Exam?>(null) }
     var renameBookOpen by remember { mutableStateOf(false) }
     var renameChapterOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -98,7 +100,7 @@ fun TeacherChapterScreen(
                 ItemCard(
                     icon = examKindIcon(exam),
                     title = exam.title,
-                    chips = examChips(exam),
+                    chips = examChips(exam, withSim = true),
                     onClick = { edit() },
                     trailing = {
                         IconRow {
@@ -112,6 +114,7 @@ fun TeacherChapterScreen(
                                         onBooksChange(ExamStore.moveExam(books, bookName, exam.key, 1))
                                     },
                                     MenuAction("انتقال به فصل دیگر", "📁") { moveTarget = exam },
+                                    MenuAction("مقایسه با نمونهٔ معلم", "📊", enabled = exam.sim != null && !exam.isFileExam) { simTarget = exam },
                                     MenuAction("خروجی سریع (JSON)", "📎") { scope.launch { quickSendExam(context, bookName, exam) } },
                                     MenuAction("خروجی چاپی (PDF)", "🖨", enabled = !exam.isFileExam) { printTarget = exam },
                                     MenuAction("حذف آزمون", "🗑", danger = true) { deleteTarget = exam }
@@ -123,6 +126,11 @@ fun TeacherChapterScreen(
                 Spacer(Modifier.height(10.dp))
             }
         }
+    }
+
+    val simming = simTarget
+    if (simming != null) {
+        SimReportDialog(exam = simming, onDismiss = { simTarget = null })
     }
 
     val printing = printTarget
@@ -140,7 +148,7 @@ fun TeacherChapterScreen(
                 } else {
                     renameBookOpen = false
                     if (name != bookName) {
-                        onBooksChange(ExamStore.renameBook(books, bookName, name))
+                        onBooksChange(ExamStore.renameBook(context, books, bookName, name))
                         onBookRenamed(name)
                     }
                 }
@@ -160,7 +168,7 @@ fun TeacherChapterScreen(
                 } else {
                     renameChapterOpen = false
                     if (name != chapter) {
-                        onBooksChange(ExamStore.renameChapter(books, bookName, chapter, name))
+                        onBooksChange(ExamStore.renameChapter(context, books, bookName, chapter, name))
                         onChapterRenamed(name)
                     }
                 }
@@ -272,4 +280,67 @@ private fun PrintExamDialog(bookName: String, exam: Exam, onDismiss: () -> Unit)
             onDismiss = onDismiss
         )
     }
+}
+
+
+/** نتیجهٔ مقایسهٔ آزمونِ ذخیره‌شده با نمونهٔ معلم (از خواسته‌شده و برچسب‌هایی که همراه آزمون ذخیره شده‌اند) */
+@Composable
+private fun SimReportDialog(exam: Exam, onDismiss: () -> Unit) {
+    val rep = remember(exam) { com.example.quizapp.SpecCompare.savedReport(exam) }
+    val warnTone = com.example.quizapp.ui.theme.Tones.warn()
+    val okTone = com.example.quizapp.ui.theme.Tones.success()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("مقایسه با نمونهٔ معلم") },
+        text = {
+            Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Text("آزمون: ${exam.title}", fontSize = Ds.fsSmall, color = MaterialTheme.colorScheme.outline)
+                Spacer(Modifier.height(8.dp))
+                if (rep == null || !rep.hasAny) {
+                    Text("برای این آزمون چیزی برای مقایسه ثبت نشده است.", fontSize = Ds.fsSmall)
+                } else {
+                    if (rep.countDiffs.isNotEmpty()) {
+                        Text("⚠️ تعداد با خواسته نمی‌خواند", fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold, color = warnTone.content)
+                        rep.countDiffs.forEach { Text("• $it", fontSize = Ds.fsCaption, color = warnTone.content) }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    listOf("بخش‌های کتاب" to rep.part, "نسبت به کتاب" to rep.relation).forEach { (title, r) ->
+                        if (r != null) {
+                            val pct = Math.round(r.distance * 100).toInt()
+                            Text(
+                                (if (r.warn) "⚠️ " else "✅ ") + title + (if (r.warn) ": با نمونه فرق دارد (حدود ${pct}٪ سوال‌ها جابه‌جا شوند)" else ": نزدیک نمونه"),
+                                fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold, color = if (r.warn) warnTone.content else okTone.content
+                            )
+                            r.rows.forEach { row ->
+                                Text(
+                                    (if (row.flagged) "• ⚠️ " else "• ") + com.example.quizapp.SpecCompare.rowText(row),
+                                    fontSize = Ds.fsCaption, color = if (row.flagged) warnTone.content else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (r.total > r.tagged) Text("${r.total - r.tagged} سوال بی‌برچسب", fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.outline)
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
+                    if (rep.part == null && rep.relation == null && exam.sim?.expect != null) {
+                        Text(
+                            "مقایسهٔ بخش‌ها و نسبت‌ها انجام نشد: کمتر از ${com.example.quizapp.SpecCompare.MIN_TAGGED} سوال برچسب «بخش / نسبت» دارد.",
+                            fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.outline
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (rep.style.isNotEmpty()) {
+                        val anyW = rep.style.any { it.warn }
+                        Text(
+                            (if (anyW) "⚠️ " else "✅ ") + "سبک تستی‌ها: " + (if (anyW) "با نمونه فرق دارد" else "نزدیک نمونه"),
+                            fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold, color = if (anyW) warnTone.content else okTone.content
+                        )
+                        rep.style.forEach {
+                            Text("• " + it.text, fontSize = Ds.fsCaption, color = if (it.warn) warnTone.content else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("بستن") } }
+    )
 }

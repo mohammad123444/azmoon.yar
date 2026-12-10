@@ -78,10 +78,13 @@ object DocDb {
         override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { }
     }
 
-    @Volatile private var helper: Helper? = null
+    // کلید = مسیر فایل دیتابیس. در برنامه فقط یک مسیر هست؛ تست‌ها چند Context جدا با دیتابیس جدا می‌سازند.
+    private val helpers = HashMap<String, Helper>()
+
+    private fun dbKey(context: Context): String = context.applicationContext.getDatabasePath(DB_NAME).path
 
     private fun db(context: Context): SQLiteDatabase =
-        (helper ?: synchronized(lock) { helper ?: Helper(context).also { helper = it } }).writableDatabase
+        synchronized(lock) { helpers.getOrPut(dbKey(context)) { Helper(context) } }.writableDatabase
 
     private fun hash(body: String): String {
         val c = CRC32()
@@ -158,9 +161,10 @@ object DocDb {
 
     /** آرایهٔ JSON مجموعه به‌صورت رشته؛ null = هیچ دادهٔ ذخیره‌شده‌ای نیست */
     fun read(context: Context, c: Coll): String? = synchronized(lock) {
-        if (readCache.containsKey(c.name)) return@synchronized readCache[c.name]
+        val ck = dbKey(context) + "|" + c.name
+        if (readCache.containsKey(ck)) return@synchronized readCache[ck]
         val v = readFromDb(context, c)
-        if (v.fromDb) readCache[c.name] = v.text
+        if (v.fromDb) readCache[ck] = v.text
         v.text
     }
 
@@ -198,7 +202,7 @@ object DocDb {
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
-            readCache.remove(c.name) // چه موفق چه ناموفق، دفعهٔ بعد از دیتابیس خوانده شود
+            readCache.remove(dbKey(context) + "|" + c.name) // چه موفق چه ناموفق، دفعهٔ بعد از دیتابیس خوانده شود
         }
     }
 }

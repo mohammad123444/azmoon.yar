@@ -27,7 +27,9 @@ data class Question(
     /** شناسهٔ ثابت سوال: با ویرایش عوض نمی‌شود (خالی = هنوز ذخیره نشده؛ هنگام ذخیره ساخته می‌شود) */
     val id: String = "",
     /** منبع سوال برای معلم (مثلاً «صفحهٔ 14»)؛ فقط در ذخیرهٔ داخلی می‌ماند و برای دانش‌آموز فرستاده نمی‌شود */
-    val source: String = ""
+    val source: String = "",
+    /** برچسب «بخش کتاب» و «نسبت به کتاب» که هوش مصنوعی برای مقایسه با تحلیل معلم نوشته؛ فقط ذخیرهٔ داخلی و پشتیبان (برای دانش‌آموز فرستاده نمی‌شود) */
+    val tag: QuestionTag = QuestionTag()
 ) {
     /** نوع سوال: تستی یا تشریحی (همه‌جا از همین استفاده شود) */
     val kind: QuestionKind get() = if (isTest) QuestionKind.TEST else QuestionKind.ESSAY
@@ -77,7 +79,9 @@ data class Exam(
     /** زمان آزمون به دقیقه؛ صفر یعنی بدون محدودیت */
     val timeLimitMin: Int = 0,
     /** شناسهٔ ثابت آزمون: با ویرایش و تغییر نام عوض نمی‌شود (خالی = هنوز ذخیره نشده) */
-    val id: String = ""
+    val id: String = "",
+    /** خواسته‌شدهٔ «شبیه‌سازی آزمون معلم» که هنگام ارسال به هوش مصنوعی ثبت شد؛ فقط ذخیرهٔ داخلی و پشتیبان (null = آزمون شبیه‌سازی نبوده) */
+    val sim: SimRecord? = null
 ) {
     val kind: ExamKind
         get() = when {
@@ -101,7 +105,24 @@ data class Exam(
 }
 
 /** کتاب ← فصل‌ها ← آزمون‌ها. chapters فصل‌هایی است که ساخته شده‌اند (حتی اگر هنوز آزمونی ندارند) */
-data class Book(val name: String, val exams: List<Exam>, val chapters: List<String> = emptyList()) {
+data class Book(
+    val name: String,
+    val exams: List<Exam>,
+    val chapters: List<String> = emptyList(),
+    /**
+     * شناسهٔ کتابِ کتابخانه (LibSaved.id) که این پوشهٔ آزمون‌ها برای آن است. اتصال با «شناسه» است نه نام، پس با تغییر نامِ هر
+     * طرف می‌ماند. خالی = وصل نیست (و برنامه می‌تواند با نامِ دقیقاً یکسان خودش وصل کند)؛ NO_LINK = خودتان جدا کرده‌اید و دوباره خودکار وصل نمی‌شود.
+     */
+    val libId: String = "",
+    /**
+     * شناسهٔ ثابت کتاب: با تغییر نام عوض نمی‌شود. مرور درس‌ها و «اشتباهات من» با همین شناسه به کتاب وصل‌اند (BookIds).
+     * کتابِ تازه خودش شناسه می‌گیرد؛ در ذخیره و پشتیبان با کلید «bid» می‌آید.
+     */
+    val id: String = newEntityId()
+) {
+    /** شناسهٔ کتابِ کتابخانهٔ وصل‌شده؛ خالی اگر وصل نیست */
+    val linkedId: String get() = libId.takeIf { it.isNotBlank() && it != NO_LINK }.orEmpty()
+
     /** همهٔ فصل‌ها به ترتیب: فصل‌های ساخته‌شده + فصل‌هایی که آزمون دارند */
     val allChapters: List<String>
         get() = (chapters + exams.map { it.chapter }.filter { it.isNotBlank() }).distinct()
@@ -110,6 +131,47 @@ data class Book(val name: String, val exams: List<Exam>, val chapters: List<Stri
     val unsortedExams: List<Exam> get() = exams.filter { it.chapter.isBlank() }
 
     fun examsIn(chapter: String): List<Exam> = exams.filter { it.chapter == chapter }
+
+    /**
+     * فهرست فصل‌ها برای انتخاب هنگام ساختن آزمون (آزمون‌ساز، مقصد جواب هوش مصنوعی، آزمون آنلاین): فصل‌های موجود + «فصل ۱» تا
+     * «فصل ۳۰» که هر کتابی از همان اول دارد. این فصل‌های آماده ذخیره نمی‌شوند و در «مدیریت» دیده نمی‌شوند؛ فقط وقتی آزمونی
+     * (یا مرور درسی) در آن‌ها ذخیره شود، فصل واقعی می‌شود و در مدیریت نشان داده می‌شود (allChapters از آزمون‌ها خوانده می‌شود).
+     * فصل‌های غیرشماره‌ای (مثلاً «مقدمه») اول می‌آیند و بعد فصل ۱ تا ۳۰ به ترتیب؛ «فصل 3»، «فصل ۰۳» و «فصل۳» همان «فصل ۳» حساب می‌شوند.
+     */
+    val pickerChapters: List<String>
+        get() {
+            val byNum = HashMap<Int, String>()
+            val custom = ArrayList<String>()
+            for (c in allChapters) {
+                val n = presetNumber(c)
+                if (n != null && !byNum.containsKey(n)) byNum[n] = c else custom.add(c)
+            }
+            return custom + (1..PRESET_CHAPTERS).map { byNum[it] ?: presetName(it) }
+        }
+
+    companion object {
+        /** تعداد فصل‌های آمادهٔ هر کتاب در فهرست انتخاب */
+        const val PRESET_CHAPTERS = 30
+
+        /** نشانهٔ «خودم جدا کردم»؛ «~» در شناسهٔ کتابخانه مجاز نیست پس هیچ‌وقت با شناسهٔ واقعی یکی نمی‌شود */
+        const val NO_LINK = "~"
+
+        fun presetName(n: Int): String = "فصل " + n.toString().map { '۰' + (it - '0') }.joinToString("")
+
+        /** شمارهٔ فصل اگر نام از شکل «فصل N» (رقم فارسی، عربی یا لاتین؛ N از ۱ تا ۳۰) باشد، وگرنه null */
+        fun presetNumber(name: String): Int? {
+            val t = name.map {
+                when (it) {
+                    in '۰'..'۹' -> '0' + (it - '۰')
+                    in '٠'..'٩' -> '0' + (it - '٠')
+                    '\u200c', '\u00a0' -> ' '
+                    else -> it
+                }
+            }.joinToString("").trim()
+            val m = Regex("^فصل\\s*(\\d{1,3})$").find(t) ?: return null
+            return m.groupValues[1].toIntOrNull()?.takeIf { it in 1..PRESET_CHAPTERS }
+        }
+    }
 }
 
 /** ذخیره و بازیابی کتاب‌ها و آزمون‌ها روی خود گوشی (آفلاین) + پشتیبان‌گیری */
@@ -139,6 +201,7 @@ object ExamStore {
                 .put("t", question.addedAt)
                 .put("x", question.analysis)
             if (question.source.isNotBlank()) qo.put("src", question.source)
+            if (!question.tag.isEmpty) qo.put("tg", JSONArray().put(question.tag.part).put(question.tag.relation))
             putTestFields(qo, question)
             qArr.put(qo)
         }
@@ -150,6 +213,7 @@ object ExamStore {
             .put("ch", exam.chapter)
         if (exam.timeLimitMin > 0) eo.put("tl", exam.timeLimitMin)
         if (exam.id.isNotBlank()) eo.put("eid", exam.id)
+        exam.sim?.takeIf { !it.isEmpty() }?.let { eo.put("sim", it.toJson()) }
         return eo
     }
 
@@ -163,6 +227,8 @@ object ExamStore {
                     .put("name", book.name)
                     .put("exams", examsArr)
                     .put("chapters", JSONArray(book.chapters))
+                    .apply { if (book.libId.isNotBlank()) put("lib", book.libId) }
+                    .put("bid", book.id)
             )
         }
         return booksArr
@@ -187,7 +253,8 @@ object ExamStore {
             readStrings(eObj.optJSONArray("af")),
             eObj.optString("ch", ""),
             eObj.optLong("tl", 0L).toInt(),
-            eObj.optString("eid", "").also { if (it.isBlank()) state.missingId = true }
+            eObj.optString("eid", "").also { if (it.isBlank()) state.missingId = true },
+            SimRecord.fromJson(eObj.optJSONObject("sim"))
         )
     }
 
@@ -198,7 +265,9 @@ object ExamStore {
             val examsArr = bObj.getJSONArray("exams")
             val exams = mutableListOf<Exam>()
             for (j in 0 until examsArr.length()) exams.add(examFromJson(examsArr.getJSONObject(j), now, state))
-            books.add(Book(bObj.getString("name"), exams.map { stampIds(it, null) }, readStrings(bObj.optJSONArray("chapters"))))
+            val bid = bObj.optString("bid", "")
+            if (bid.isBlank()) state.missingId = true // کتابِ قدیمیِ بدون شناسه: یک‌بار شناسه می‌گیرد و ذخیره می‌شود
+            books.add(Book(bObj.getString("name"), exams.map { stampIds(it, null) }, readStrings(bObj.optJSONArray("chapters")), bObj.optString("lib", ""), bid.ifBlank { newEntityId() }))
         }
         return books
     }
@@ -225,6 +294,7 @@ object ExamStore {
 
     fun save(context: Context, books: List<Book>) {
         DocDb.write(context, COLL, booksToArray(books).toString())
+        BookIds.sync(context, books) // دفتر «نام ← شناسه» برای مرور درس‌ها و «اشتباهات من»
     }
 
     // ---- پشتیبان‌گیری ----
@@ -250,7 +320,13 @@ object ExamStore {
     fun merge(current: List<Book>, incoming: List<Book>): List<Book> {
         var result = current
         for (b in incoming) {
-            result = addBook(result, b.name)
+            // کتابِ تازه شناسهٔ پشتیبان را نگه می‌دارد (اگر آزاد باشد) تا دادهٔ وابسته‌اش مستقیم وصل شود
+            result = if (result.any { it.name == b.name }) result
+            else result + Book(b.name, emptyList(), id = if (b.id.isNotBlank() && result.none { it.id == b.id }) b.id else newEntityId())
+            // اتصال به کتابِ کتابخانه: فقط اگر پوشهٔ فعلی وصل نیست و آن کتاب به پوشهٔ دیگری وصل نشده
+            if (b.linkedId.isNotBlank() && result.none { it.linkedId == b.linkedId }) {
+                result = result.map { if (it.name == b.name && it.libId.isBlank()) it.copy(libId = b.libId) else it }
+            }
             for (c in b.chapters) result = addChapter(result, b.name, c)
             for (e in b.exams) result = saveExam(result, b.name, null, e)
         }
@@ -262,11 +338,81 @@ object ExamStore {
     fun addBook(books: List<Book>, name: String): List<Book> =
         if (books.any { it.name == name }) books else books + Book(name, emptyList())
 
+    /** تغییر نام کتابِ آزمون‌ها همراه با چیزهایی که با نام نگه داشته شده‌اند: مرور درس‌ها و «اشتباهات من» */
+    fun renameBook(context: Context, books: List<Book>, oldName: String, newName: String): List<Book> {
+        // کتابِ دارای شناسه چیزی جابه‌جا نمی‌کند؛ فقط دفتر نام ← شناسه عوض می‌شود. (ذخیرهٔ بعدی دفتر را دوباره می‌نویسد.)
+        NotesStore.renameBook(context, oldName, newName)
+        WrongStore.renameBook(context, oldName, newName)
+        BookIds.rename(context, oldName, newName)
+        return renameBook(books, oldName, newName)
+    }
+
+    /** تغییر نام فصل همراه با مرور درس‌ها و «اشتباهات من» همان فصل */
+    fun renameChapter(context: Context, books: List<Book>, bookName: String, oldName: String, newName: String): List<Book> {
+        NotesStore.renameChapter(context, bookName, oldName, newName)
+        WrongStore.renameChapter(context, bookName, oldName, newName)
+        return renameChapter(books, bookName, oldName, newName)
+    }
+
     fun renameBook(books: List<Book>, oldName: String, newName: String): List<Book> =
         books.map { if (it.name == oldName) it.copy(name = newName) else it }
 
+    // ---- اتصال پوشهٔ آزمون‌ها به کتاب کتابخانه ----
+
+    /** پوشهٔ آزمونِ وصل به این کتابِ کتابخانه (یا null) */
+    fun bookForLibrary(books: List<Book>, libId: String): Book? =
+        if (libId.isBlank()) null else books.firstOrNull { it.linkedId == libId }
+
+    /** پوشه را به کتابِ کتابخانه وصل می‌کند (هر کتاب فقط به یک پوشه؛ اتصال قبلیِ آن کتاب برداشته می‌شود) */
+    fun linkLibrary(books: List<Book>, bookName: String, libId: String): List<Book> =
+        books.map {
+            when {
+                it.name == bookName -> it.copy(libId = libId)
+                it.linkedId == libId -> it.copy(libId = Book.NO_LINK)
+                else -> it
+            }
+        }
+
+    /** اتصال را برمی‌دارد و ثبت می‌کند که خودکار دوباره وصل نشود */
+    fun unlinkLibrary(books: List<Book>, bookName: String): List<Book> =
+        books.map { if (it.name == bookName) it.copy(libId = Book.NO_LINK) else it }
+
+    /**
+     * پوشه‌ای که هنوز وصل نیست و نامش (بعد از یکدست‌کردن ارقام، فاصله و نیم‌فاصله) دقیقاً با عنوانِ یک کتابِ کتابخانه یکی است
+     * به همان وصل می‌شود؛ فقط وقتی هر دو طرف بی‌ابهام باشند. اتصالی که کتابش دیگر در کتابخانه نیست آزاد حساب می‌شود.
+     * اگر چیزی عوض نشود همان فهرست برمی‌گردد.
+     */
+    fun autoLink(books: List<Book>, library: List<LibSaved>): List<Book> {
+        if (library.isEmpty()) return books
+        val ids = library.map { it.id }.toSet()
+        val taken = HashSet<String>()
+        books.forEach { if (it.linkedId in ids) taken.add(it.linkedId) }
+        var changed = false
+        val out = books.map { b ->
+            if (b.libId == Book.NO_LINK || b.linkedId in ids) return@map b
+            val k = SpecCompare.key(b.name)
+            if (k.isEmpty()) return@map b
+            val hits = library.filter { SpecCompare.key(it.title) == k }
+            val sameName = books.count { SpecCompare.key(it.name) == k }
+            if (hits.size == 1 && sameName == 1 && hits[0].id !in taken) {
+                taken.add(hits[0].id)
+                changed = true
+                b.copy(libId = hits[0].id)
+            } else b
+        }
+        return if (changed) out else books
+    }
+
     fun deleteBook(books: List<Book>, name: String): List<Book> =
         books.filter { it.name != name }
+
+    /** حذف کتاب همراه با مرور درس‌ها و «اشتباهات من»ِ آن (تا به کتابِ تازه‌ای با همین نام وصل نشوند) */
+    fun deleteBook(context: Context, books: List<Book>, name: String): List<Book> {
+        NotesStore.purgeBook(context, name)
+        WrongStore.purgeBook(context, name)
+        BookIds.forget(context, name)
+        return deleteBook(books, name)
+    }
 
     // ---- فصل‌ها ----
 

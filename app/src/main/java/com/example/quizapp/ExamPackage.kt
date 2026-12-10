@@ -23,11 +23,19 @@ object ExamPackage {
 
     /** مرور درس‌ها و اشتباهاتِ آخرین فایل پشتیبانِ خوانده‌شده؛ فقط بعد از تأیید بازیابی اعمال می‌شود */
     @Volatile private var pendingExtras: String? = null
+    /** شناسه ← نام کتاب‌های همان پشتیبان؛ برای وصل‌کردن مرور درس‌ها و اشتباهاتِ پشتیبان به کتابِ هم‌نامِ فعلی */
+    @Volatile private var pendingBookNames: Map<String, String> = emptyMap()
 
     fun applyPendingExtras(context: Context) {
         val raw = pendingExtras ?: return
         pendingExtras = null
-        BackupSections.importAll(context, raw)
+        BookIds.incomingNames = pendingBookNames
+        try {
+            BackupSections.importAll(context, raw)
+        } finally {
+            BookIds.incomingNames = emptyMap()
+            pendingBookNames = emptyMap()
+        }
     }
     private const val FILES = "files/"
     private val allowedExt = setOf("pdf", "png", "jpg", "jpeg", "webp")
@@ -224,6 +232,7 @@ object ExamPackage {
         val content = readZip(context, buffered, BACKUP_ENTRY) ?: return null
         val books = ExamStore.fromBackupJson(content.json)
         pendingExtras = content.extras
+        pendingBookNames = books?.associate { it.id to it.name }.orEmpty()
         if (books == null) {
             deleteExtracted(context, content.nameMap.values)
             return null

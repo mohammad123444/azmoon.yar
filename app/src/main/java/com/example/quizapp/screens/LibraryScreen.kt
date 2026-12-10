@@ -591,7 +591,8 @@ fun LibraryBookScreen(
             dir = dir,
             withPrompts = true,
             teacherSim = teacherSim,
-            onOpenAnalysis = { sendDialog = false; onOpenAnalysis() }
+            onOpenAnalysis = { sendDialog = false; onOpenAnalysis() },
+            libId = id
         )
     }
 }

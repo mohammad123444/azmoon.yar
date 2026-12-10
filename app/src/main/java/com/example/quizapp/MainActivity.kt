@@ -346,6 +346,15 @@ fun AppRoot(
         sessionVersion++
     }
 
+    // پوشهٔ آزمون‌هایی که نامشان دقیقاً با عنوان یک کتابِ کتابخانه یکی است خودکار به آن کتاب وصل می‌شوند (فقط اتصال؛ آزمون‌ها دست نمی‌خورند)
+    androidx.compose.runtime.LaunchedEffect(resumeTick) {
+        val linked = ExamStore.autoLink(books, LibraryStore.saved(context))
+        if (linked !== books) {
+            ExamStore.save(context, linked)
+            books = linked
+        }
+    }
+
     fun finishImport(shared: SharedExam) {
         updateBooks(ExamStore.saveExam(books, shared.book, null, shared.exam))
         Toast.makeText(context, "آزمون «${shared.exam.title}» ذخیره شد", Toast.LENGTH_LONG).show()

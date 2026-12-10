@@ -63,6 +63,11 @@ fun TeacherBookScreen(
 
     var addOpen by remember { mutableStateOf(false) }
 
+    // کتابِ کتابخانه‌ای که این پوشه به آن وصل است (اتصال با شناسه است؛ با تغییر نام هر طرف می‌ماند)
+    var linkPick by remember { mutableStateOf(false) }
+    val libraryBooks = remember(books, linkPick) { com.example.quizapp.LibraryStore.saved(context) }
+    val linkedLib = libraryBooks.firstOrNull { it.id == book?.linkedId }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -92,6 +97,34 @@ fun TeacherBookScreen(
                     }
                 },
                 onClose = { addOpen = false }
+            )
+        }
+
+        if (linkedLib != null) {
+            Spacer(Modifier.height(8.dp))
+            ItemCard(
+                icon = "🔗",
+                title = "کتاب کتابخانه: ${linkedLib.title}",
+                subtitle = "جواب هوش مصنوعی و تحلیل‌های معلمِ این کتاب با همین پوشه می‌آید",
+                showSubtitle = true,
+                onClick = { linkPick = true },
+                trailing = {
+                    RowMenu(
+                        listOf(
+                            MenuAction("تغییر کتاب", "🔄") { linkPick = true },
+                            MenuAction("جدا کردن", "✂️") { onBooksChange(ExamStore.unlinkLibrary(books, bookName)) }
+                        )
+                    )
+                }
+            )
+        } else if (libraryBooks.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            ItemCard(
+                icon = "🔗",
+                title = "اتصال به کتاب کتابخانه",
+                subtitle = "تا جواب هوش مصنوعی همان کتاب خودکار به این پوشه بیاید",
+                showSubtitle = true,
+                onClick = { linkPick = true }
             )
         }
 
@@ -137,6 +170,30 @@ fun TeacherBookScreen(
         }
     }
 
+    if (linkPick) {
+        AlertDialog(
+            onDismissRequest = { linkPick = false },
+            title = { Text("این پوشه برای کدام کتاب است؟") },
+            text = {
+                Column(modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    libraryBooks.forEach { lb ->
+                        val other = books.firstOrNull { it.linkedId == lb.id && it.name != bookName }
+                        OutlinedButton(
+                            onClick = {
+                                onBooksChange(ExamStore.linkLibrary(books, bookName, lb.id))
+                                linkPick = false
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) { Text(lb.title + if (other != null) "  (الان: ${other.name})" else "", maxLines = 2) }
+                        Spacer(Modifier.height(6.dp))
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { linkPick = false }) { AliveIcon("✕", size = 18) } }
+        )
+    }
+
     if (renameBookOpen) {
         RenameDialog(
             title = "ویرایش نام کتاب",
@@ -147,7 +204,7 @@ fun TeacherBookScreen(
                 } else {
                     renameBookOpen = false
                     if (name != bookName) {
-                        onBooksChange(ExamStore.renameBook(books, bookName, name))
+                        onBooksChange(ExamStore.renameBook(context, books, bookName, name))
                         onBookRenamed(name)
                     }
                 }
@@ -168,7 +225,7 @@ fun TeacherBookScreen(
                     if (name.isEmpty() || (name != renaming && name in chapters)) {
                         Toast.makeText(context, "نام معتبر نیست یا تکراری است", Toast.LENGTH_SHORT).show()
                     } else {
-                        onBooksChange(ExamStore.renameChapter(books, bookName, renaming, name))
+                        onBooksChange(ExamStore.renameChapter(context, books, bookName, renaming, name))
                         renameTarget = null
                     }
                 }) { AliveIcon("💾", size = 22) }

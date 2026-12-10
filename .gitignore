@@ -1,8 +1,5 @@
 build/
 .gradle/
-.idea/
 local.properties
 *.iml
-
-# KaTeX هنگام بیلد خودکار دانلود می‌شود
-app/src/main/assets/katex/
+.idea/

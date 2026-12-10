@@ -91,7 +91,22 @@ object LibraryStore {
 
     /** تغییر نام (و پایهٔ) کتاب ذخیره‌شده */
     fun rename(context: Context, id: String, title: String, year: String) {
+        val old = saved(context).firstOrNull { it.id == id }?.title
         writeSaved(context, saved(context).map { if (it.id == id) it.copy(title = title, year = year) else it })
+        if (old != null && old != title) {
+            // چیزهایی که با عنوان کتاب پیدا می‌شوند همراه آن می‌روند: تحلیل‌های معلم و انتخاب‌های هر کتاب در پنجرهٔ ارسال
+            TeacherAnalysisStore.renameBook(context, id, old, title)
+            val sp = context.getSharedPreferences("library", Context.MODE_PRIVATE)
+            val from = TeacherAnalysisStore.bookKey(old)
+            val to = TeacherAnalysisStore.bookKey(title)
+            val e = sp.edit()
+            for (k in listOf("p_skip", "p_skip_v2", "p_skip_custom", "sim_sel", "sim_sel_v2")) {
+                val v = sp.getString("$k@$from", null) ?: continue
+                if (sp.getString("$k@$to", null) == null) e.putString("$k@$to", v)
+                e.remove("$k@$from")
+            }
+            e.apply()
+        }
     }
 
     /**

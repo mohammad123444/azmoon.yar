@@ -130,7 +130,7 @@ fun TeacherScreen(
                     if (name.isEmpty() || (name != renaming.name && books.any { it.name == name })) {
                         Toast.makeText(context, "نام معتبر نیست یا تکراری است", Toast.LENGTH_SHORT).show()
                     } else {
-                        onBooksChange(ExamStore.renameBook(books, renaming.name, name))
+                        onBooksChange(ExamStore.renameBook(context, books, renaming.name, name))
                         renameTarget = null
                     }
                 }) { AliveIcon("💾", size = 22) }
@@ -150,7 +150,7 @@ fun TeacherScreen(
             onConfirm = {
                 val before = books
                 undo.offer("کتاب «${deleting.name}» حذف شد", before) { onBooksChange(before) }
-                onBooksChange(ExamStore.deleteBook(books, deleting.name))
+                onBooksChange(ExamStore.deleteBook(context, books, deleting.name))
                 deleteTarget = null
             },
             onDismiss = { deleteTarget = null }

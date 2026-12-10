@@ -36,6 +36,8 @@ data class StyleSample(val type: SpecType, val text: String)
  *   نقشهٔ موضوع‌ها:
  *   1. تستی | فصل ۲ درس ۱ | صفحهٔ ۱۴ | بخش: واژه‌آموزی | نسبت: عین کتاب
  *   (دو ستون آخر اختیاری‌اند؛ مشخصات قدیمی بدون آن‌ها هم خوانده می‌شود)
+ *   سوال منفی تستی: 20 درصد   (اختیاری؛ سهم تستی‌های منفی)
+ *   همهٔ موارد یا هیچ‌کدام: 0 درصد   (اختیاری؛ سهم تستی‌هایی که چنین گزینه‌ای دارند)
  *   سبک تستی: صورت سوال: «کدام گزینه ...»، منفی حدود 20 درصد؛ گزینه‌ها: هم‌طول   (اختیاری؛ برای هر نوع یک خط)
  *   نمونه‌های سبک:   (اختیاری؛ حداکثر MAX_STYLE برای هر نوع)
  *   تستی | کدام گزینه ... ؟ الف) ... / ب) ... / ج) ... / د) ...
@@ -60,20 +62,42 @@ class TeacherSpec(
     /** توصیف سبک نوشتنِ هر نوع (شکل صورت سوال، گزینه‌ها، جای خالی، جملهٔ نادرست، ...)؛ اختیاری و در تحلیل‌های قدیمی خالی */
     var styleNotes: Map<SpecType, String> = emptyMap()
 
+    /** سهم (درصد) تستی‌های «منفی» (کدام نادرست است و مانند آن) و تستی‌های دارای گزینهٔ «همهٔ موارد/هیچ‌کدام» در نمونه؛ null = گفته نشده */
+    var negativePct: Int? = null
+    var allNonePct: Int? = null
+
     /** اگر نقشهٔ موضوع‌ها به بازهٔ صفحه‌های فرستاده‌شده محدود شده باشد (inPages): همان بازه، و تعداد سوال‌های نمونه که بیرونش بود */
     var pageRange: IntRange? = null
         private set
     var outsideTopics: Int = 0
         private set
 
+    /**
+     * «فقط شیوه»: نمونهٔ معلم از فصل‌ها یا صفحه‌های دیگرِ کتاب است، پس نقشهٔ موضوع‌ها (فصل و صفحهٔ خاصِ نمونه) کنار رفته
+     * و فقط چیزهایی مانده که در هر فصل تکرار می‌شوند: تعداد و ترتیب نوع‌ها، سطح، سختی، سبک نوشتن، توزیع «بخش‌های کتاب»
+     * و نسبت «عین کتاب / موقعیت تازه». موضوع‌ها را هوش مصنوعی از خودِ فایلِ فرستاده‌شده انتخاب می‌کند.
+     */
+    var styleOnly: Boolean = false
+        private set
+
+    /** نسبت‌های «نسبت به کتاب» که هنگام styleOnly از نقشهٔ کاملِ نمونه ثابت شده‌اند (null = از سطرهای نقشه حساب شود) */
+    private var relFrozen: List<Pair<String, Int>>? = null
+
     /** نسخهٔ تازه با نقشهٔ موضوع‌ها و توزیع بخش‌های داده‌شده؛ بازهٔ صفحه و شمارندهٔ بیرون‌ازبازه همراه می‌ماند */
-    private fun derive(t: List<TopicRef>, p: List<Pair<String, Int>>?, range: IntRange? = pageRange, outside: Int = outsideTopics): TeacherSpec =
+    private fun derive(
+        t: List<TopicRef>, p: List<Pair<String, Int>>?, range: IntRange? = pageRange, outside: Int = outsideTopics,
+        rels: List<Pair<String, Int>>? = relFrozen, only: Boolean = styleOnly
+    ): TeacherSpec =
         TeacherSpec(counts, bareme, order, levels, difficulty, phrases, t).also {
             it.partsEdit = p?.takeIf { l -> l.isNotEmpty() }
             it.pageRange = range
             it.outsideTopics = outside
+            it.relFrozen = rels
+            it.styleOnly = only
             it.styleSamples = styleSamples
             it.styleNotes = styleNotes
+            it.negativePct = negativePct
+            it.allNonePct = allNonePct
         }
 
     /** تعداد سوال‌های نمونه از هر «بخش کتاب» (واژه‌آموزی، پایان درس، ...) به ترتیب اولین دیده‌شدن */
@@ -88,13 +112,16 @@ class TeacherSpec(
     }
 
     /** نسخهٔ تازه با توزیع بخش‌های اصلاح‌شده (null = برگشت به توزیع تحلیل)؛ برای اینکه Compose تغییر را ببیند */
-    fun withParts(p: List<Pair<String, Int>>?): TeacherSpec = derive(topics, p)
+    fun withParts(p: List<Pair<String, Int>>?): TeacherSpec =
+        // در حالت «فقط شیوه» نقشه خالی است و توزیعِ بخش‌ها همان partsEdit است؛ برگشت به «توزیع تحلیل» آن را پاک نمی‌کند
+        derive(topics, if (p == null && styleOnly) partsEdit else p)
 
     /** توزیع بخش‌ها با در نظر گرفتن اصلاح معلم */
     fun effectiveParts(): List<Pair<String, Int>> = partsEdit?.takeIf { it.isNotEmpty() } ?: partCounts()
 
     /** تعداد سوال‌های نمونه به تفکیک «نسبت به کتاب» (به ترتیب ثابت RELATIONS) */
     fun relationCounts(): List<Pair<String, Int>> {
+        relFrozen?.let { return it }
         val map = LinkedHashMap<String, Int>()
         for (t in topics) {
             if (t.relation.isBlank()) continue
@@ -132,6 +159,8 @@ class TeacherSpec(
         if (from < 1 || to < from || topics.isEmpty()) return this
         val kept = topics.filter { pageSpans(it.page)?.none { sp -> sp.first <= to && sp.last >= from } != true }
         if (kept.size == topics.size) return this
+        // هیچ سوالِ نمونه‌ای از این صفحه‌ها نیست (نمونه از فصل‌های دیگر است): موضوع‌ها کنار می‌روند ولی شیوه و نسبت‌ها می‌مانند
+        if (kept.isEmpty()) return toStyleOnly(from, to)
         val edited = partsEdit
         val newParts: List<Pair<String, Int>>? = if (edited == null) null else {
             fun count(list: List<TopicRef>): Map<String, Int> {
@@ -155,6 +184,44 @@ class TeacherSpec(
             }
         }
         return derive(kept, newParts, from..to, outsideTopics + (topics.size - kept.size))
+    }
+
+    /**
+     * نسخهٔ «فقط شیوه» برای فایلی که صفحه‌های from تا to را دارد: نقشهٔ موضوع‌ها (فصل و صفحهٔ خاصِ نمونه) خالی می‌شود،
+     * ولی توزیع «بخش‌های کتاب» (با اصلاح معلم) و نسبت‌های «نسبت به کتاب» از کلِ نمونه ثابت می‌ماند، چون در هر فصل تکرار می‌شوند.
+     */
+    fun toStyleOnly(from: Int, to: Int): TeacherSpec {
+        if (styleOnly) return this
+        return derive(emptyList(), effectiveParts(), from..to, outsideTopics + topics.size, relationCounts(), true)
+    }
+
+    /** بازهٔ صفحه‌هایی که سطرهای نقشهٔ موضوع‌ها از آن‌ها آمده‌اند (کوچک‌ترین تا بزرگ‌ترین شمارهٔ خوانده‌شده)؛ null = صفحه‌ای خوانده نشد */
+    fun sampleCoverage(): IntRange? {
+        var lo = Int.MAX_VALUE
+        var hi = 0
+        for (t in topics) {
+            val spans = pageSpans(t.page) ?: continue
+            for (r in spans) { lo = minOf(lo, r.first); hi = maxOf(hi, r.last) }
+        }
+        return if (hi in 1 until Int.MAX_VALUE && lo <= hi) lo..hi else null
+    }
+
+    /**
+     * نمونه برای فایلِ صفحه‌های from تا to: اگر نمونه کمتر از نیمی از این صفحه‌ها را پوشش بدهد (مثلاً نمونه فقط از فصل ۱ و ۲ است
+     * و فایل فصل‌های دیگر هم دارد) نقشهٔ موضوع‌ها کنار می‌رود و فقط شیوه می‌ماند، وگرنه همه سوال‌ها به همان فصل‌های نمونه می‌چسبند.
+     * styleOnlyOverride: true = همیشه «فقط شیوه»؛ false = همیشه نقشهٔ موضوع‌ها (فقط بازه را محدود می‌کند)؛ null = خودکار.
+     */
+    fun forRange(from: Int, to: Int, styleOnlyOverride: Boolean? = null): TeacherSpec {
+        if (from < 1 || to < from || topics.isEmpty()) return this
+        if (styleOnlyOverride == true) return toStyleOnly(from, to)
+        if (styleOnlyOverride == null) {
+            val c = sampleCoverage()
+            if (c != null) {
+                val overlap = maxOf(0, minOf(c.last, to) - maxOf(c.first, from) + 1)
+                if (overlap * 2 < (to - from + 1)) return toStyleOnly(from, to)
+            }
+        }
+        return inPages(from, to)
     }
 
     /** ترتیب نوع‌ها در برگه؛ فقط نوع‌هایی که تعدادشان بیشتر از صفر است (نوع‌های ناگفته در انتها به ترتیب رایج) */
@@ -181,6 +248,11 @@ class TeacherSpec(
         if (bookParts.isNotEmpty()) out.add("بخش‌های کتاب: " + bookParts.joinToString("  •  ") { "${it.first} ${it.second}" })
         val rel = relationCounts()
         if (rel.isNotEmpty()) out.add("نسبت به کتاب: " + rel.joinToString("  •  ") { "${it.first} ${it.second}" })
+        if (negativePct != null || allNonePct != null) {
+            out.add("تستی: " + listOfNotNull(
+                negativePct?.let { "منفی $it٪" }, allNonePct?.let { "همهٔ موارد/هیچ‌کدام $it٪" }
+            ).joinToString("  •  "))
+        }
         if (styleNotes.isNotEmpty()) {
             out.add("سبک نوشتن: " + DEFAULT_ORDER.filter { styleNotes.containsKey(it) }.joinToString("  •  ") { it.title })
         }
@@ -254,7 +326,11 @@ class TeacherSpec(
             }
             return TeacherSpec(counts, bareme, order, levels, difficulty, phrases, topics)
                 .withParts(parts.map { it.key to it.value })
-                .also { it.styleSamples = style; it.styleNotes = notes }
+                .also {
+                    it.styleSamples = style; it.styleNotes = notes
+                    it.negativePct = list.mapNotNull { sp -> sp.negativePct }.takeIf { l -> l.isNotEmpty() }?.let { l -> Math.round(l.sum().toDouble() / l.size).toInt() }
+                    it.allNonePct = list.mapNotNull { sp -> sp.allNonePct }.takeIf { l -> l.isNotEmpty() }?.let { l -> Math.round(l.sum().toDouble() / l.size).toInt() }
+                }
         }
 
         /**
@@ -367,6 +443,22 @@ class TeacherSpec(
             return TopicRef(typeOf(head), cols.getOrElse(1) { "" }, page, part, rel)
         }
 
+        /** خطی که «کلید: مقدار» مشخصاتِ اصلی است (پایان‌دهندهٔ نقشهٔ موضوع‌ها و نمونه‌های سبک) */
+        private fun isKeyLine(line: String): Boolean {
+            if (line.startsWith("دستور") || line.startsWith("ترتیب") || line.startsWith("سطح") || line.startsWith("سختی") || line.startsWith("سبک")) return true
+            // کلیدِ درصدی فقط وقتی «کلید: مقدار» است و پیش از دونقطه «|» نیست (وگرنه سطرِ نقشه‌ای مثل «اعداد منفی» را اشتباه می‌گیرد)
+            val c = line.indexOfFirst { it == ':' || it == '：' }
+            return c > 0 && !line.substring(0, c).contains('|') && isPctKey(line.substring(0, c))
+        }
+
+        private fun isPctKey(key: String): Boolean {
+            val k = key.trim().trimStart('-', '•', '*', ' ')
+            return k.length <= 40 && (k.contains("منفی") || (k.contains("همه") && k.contains("هیچ")))
+        }
+
+        private fun pctOf(value: String): Int? =
+            Regex("\\d{1,3}(?:\\.\\d+)?").find(value)?.value?.toDoubleOrNull()?.let { Math.round(it).toInt().coerceIn(0, 100) }
+
         /** مثل clean ولی بدون یکدست‌سازی (نیم‌فاصله و ارقام فارسی می‌مانند)؛ سطر به سطر هم‌تراز با clean */
         private fun cleanKeep(raw: String): List<String> =
             raw.replace("\r", "").replace("**", "").replace("__", "").replace("`", "")
@@ -389,6 +481,8 @@ class TeacherSpec(
             val keep = cleanKeep(raw)
             val style = ArrayList<StyleSample>()
             val notes = LinkedHashMap<SpecType, String>()
+            var negPct: Int? = null
+            var allNone: Int? = null
             var inStyle = false
             val counts = LinkedHashMap<SpecType, Int>()
             val bareme = HashMap<SpecType, String>()
@@ -402,7 +496,7 @@ class TeacherSpec(
                 if (line.isEmpty()) continue
                 if (line.contains("نقشه") && line.contains("موضوع")) { inTopics = true; inStyle = false; continue }
                 if (line.contains("نمونه") && line.contains("سبک") && !line.contains("|") && !line.startsWith("سبک") && !line.startsWith("-")) { inStyle = true; inTopics = false; continue }
-                if (inStyle && line.startsWith("سبک")) inStyle = false
+                if (inStyle && isKeyLine(line)) inStyle = false
                 if (inStyle) {
                     // «نوع | متن سوال»؛ متن از نسخهٔ بدون یکدست‌سازی گرفته می‌شود تا نیم‌فاصله‌ها بماند
                     val bar = line.indexOf('|')
@@ -415,15 +509,15 @@ class TeacherSpec(
                         if (text.length >= 8 && style.count { it.type == t } < MAX_STYLE) style.add(StyleSample(t, text.take(MAX_STYLE_LEN)))
                         continue
                     }
-                    if (line.startsWith("دستور") || line.startsWith("ترتیب") || line.startsWith("سطح") || line.startsWith("سختی") || line.startsWith("سبک")) inStyle = false else continue
+                    if (isKeyLine(line)) inStyle = false else continue
                 }
                 if (inTopics) {
-                    val tr = if (line.startsWith("سبک")) null else parseTopic(line)
+                    val tr = if (isKeyLine(line)) null else parseTopic(line)
                     if (tr != null) {
                         topics.add(tr)
                         continue
                     }
-                    if (line.startsWith("دستور") || line.startsWith("ترتیب") || line.startsWith("سطح") || line.startsWith("سختی") || line.startsWith("سبک")) {
+                    if (isKeyLine(line)) {
                         inTopics = false
                     } else continue
                 }
@@ -437,6 +531,10 @@ class TeacherSpec(
                     }
                     key.startsWith("سطح") || key.startsWith("ترکیب") -> levels = value
                     key.startsWith("سختی") -> difficulty = value
+                    isPctKey(key) && !key.startsWith("سبک") -> {
+                        val v = pctOf(value)
+                        if (v != null) { if (key.contains("منفی")) negPct = v else allNone = v }
+                    }
                     key.startsWith("سبک") -> {
                         // متن از نسخهٔ بدون یکدست‌سازی می‌آید تا نیم‌فاصله بماند
                         val orig = keep.getOrNull(li).orEmpty()
@@ -460,7 +558,7 @@ class TeacherSpec(
             }
             val real = counts.filterValues { it > 0 }
             if (real.isEmpty()) return null
-            return TeacherSpec(real, bareme, order, levels, difficulty, phrases, topics).also { it.styleSamples = style; it.styleNotes = notes }
+            return TeacherSpec(real, bareme, order, levels, difficulty, phrases, topics).also { it.styleSamples = style; it.styleNotes = notes; it.negativePct = negPct; it.allNonePct = allNone }
         }
     }
 }

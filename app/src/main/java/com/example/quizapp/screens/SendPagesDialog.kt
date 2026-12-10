@@ -72,7 +72,9 @@ fun SendPagesDialog(
     files: List<String>, currentPage: Int, baseName: String, onDismiss: () -> Unit, dir: java.io.File? = null,
     withPrompts: Boolean = false,
     teacherSim: Boolean = false,
-    onOpenAnalysis: () -> Unit = {}
+    onOpenAnalysis: () -> Unit = {},
+    /** شناسهٔ کتابِ کتابخانه (برای پیدا کردن پوشهٔ آزمونِ وصل‌شده به آن)؛ خالی = ناشناخته */
+    libId: String = ""
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -97,13 +99,15 @@ fun SendPagesDialog(
     var countBlank by remember { mutableStateOf(prefs.getString("p_nblank", "10") ?: "10") }
     var countTf by remember { mutableStateOf(prefs.getString("p_ntf", "10") ?: "10") }
     var promptText by remember { mutableStateOf("") }
+    // شبیه‌سازی: null = خودکار (اگر نمونه از فصل‌های دیگر است فقط شیوه‌اش به کار می‌رود)، true = همیشه فقط شیوه، false = موضوع‌های نمونه هم رعایت شود
+    var styleOnlyPick by remember { mutableStateOf<Boolean?>(null) }
     // بخش‌هایی که نباید از آن‌ها سوال یا نکته ساخته شود (مثل «بیشتر بدانیم»)؛ آخرین انتخاب یادآوری می‌شود
     // انتخاب‌های «بخش ممنوع» و نمونهٔ معلم برای هر کتاب جدا نگه داشته می‌شود
     val bookKey = remember(baseName) { baseName.hashCode().toString().replace("-", "m") }
     var skipChosen by remember {
         mutableStateOf(
-            if (withPrompts) (prefs.getString("p_skip@$bookKey", prefs.getString("p_skip", "")) ?: "")
-                .split("|").filter { it.isNotBlank() }.toSet()
+            if (withPrompts) com.example.quizapp.PrefLists.read(prefs, "p_skip_v2@$bookKey", "p_skip@$bookKey", "p_skip")
+                .orEmpty().filter { it.isNotBlank() }.toSet()
             else emptySet()
         )
     }
@@ -126,8 +130,8 @@ fun SendPagesDialog(
         mutableStateOf<Set<String>>(
             run {
                 val all = analyses.map { it.id }
-                val saved = prefs.getString("sim_sel@$bookKey", null)
-                val chosen = saved?.split("|")?.filter { it in all }?.toSet().orEmpty()
+                val saved = com.example.quizapp.PrefLists.read(prefs, "sim_sel_v2@$bookKey", "sim_sel@$bookKey")
+                val chosen = saved?.filter { it in all }?.toSet().orEmpty()
                 if (saved == null || chosen.isEmpty()) all.toSet() else chosen
             }
         )
@@ -142,17 +146,20 @@ fun SendPagesDialog(
 
     // مقصد جواب هوش مصنوعی (کتاب و فصلِ آزمونی که بعداً ساخته می‌شود)؛ آخرین انتخاب یادآوری می‌شود
     val allBooks = remember { if (withPrompts) com.example.quizapp.ExamStore.load(context) else emptyList() }
+    // پوشهٔ وصل‌شده به همین کتابِ کتابخانه پیش‌فرض است؛ وگرنه آخرین انتخاب
+    val linkedBook = remember(libId) { com.example.quizapp.ExamStore.bookForLibrary(allBooks, libId) }
     var targetBook by remember {
         mutableStateOf(
-            prefs.getString("t_book", "").orEmpty().takeIf { b -> allBooks.any { it.name == b } }
+            linkedBook?.name
+                ?: prefs.getString("t_book", "").orEmpty().takeIf { b -> allBooks.any { it.name == b } }
                 ?: allBooks.firstOrNull()?.name.orEmpty()
         )
     }
     var targetChapter by remember {
         mutableStateOf(
-            allBooks.firstOrNull { it.name == targetBook }?.allChapters.orEmpty().let { chs ->
-                prefs.getString("t_chapter", "").orEmpty().takeIf { it in chs } ?: chs.firstOrNull().orEmpty()
-            }
+            allBooks.firstOrNull { it.name == targetBook }?.let { bk ->
+                prefs.getString("t_chapter", "").orEmpty().takeIf { it in bk.pickerChapters } ?: bk.allChapters.firstOrNull().orEmpty()
+            }.orEmpty()
         )
     }
 
@@ -164,7 +171,7 @@ fun SendPagesDialog(
         if (sp == null || !teacherSim) return sp
         val a = from.toIntOrNull()
         val b = to.toIntOrNull()
-        return if (a != null && b != null && a >= 1 && a <= b) sp.inPages(a, b) else sp
+        return if (a != null && b != null && a >= 1 && a <= b) sp.forRange(a, b, styleOnlyPick) else sp
     }
 
     fun regen(sp: com.example.quizapp.TeacherSpec? = spec) {
@@ -181,7 +188,7 @@ fun SendPagesDialog(
             spec = if (teacherSim) rangeSpec(sp) else null
         )
         prefs.edit()
-            .putString("p_skip@$bookKey", skipChosen.joinToString("|")).putString("p_skip_custom@$bookKey", skipCustom)
+            .putString("p_skip_v2@$bookKey", com.example.quizapp.PrefLists.json(skipChosen)).putString("p_skip_custom@$bookKey", skipCustom)
             .putBoolean("p_test", tickTest).putBoolean("p_essay", tickEssay)
             .putBoolean("p_answers", tickAnswers).putBoolean("p_analysis", tickAnalysis)
             .putBoolean("p_summary", tickSummary)
@@ -208,7 +215,7 @@ fun SendPagesDialog(
     }
     fun select(ids: Set<String>) {
         selectedIds = ids
-        prefs.edit().putString("sim_sel@$bookKey", ids.joinToString("|")).apply()
+        prefs.edit().putString("sim_sel_v2@$bookKey", com.example.quizapp.PrefLists.json(ids)).apply()
         applySpec(com.example.quizapp.TeacherAnalysisStore.merged(analyses.filter { it.id in ids }))
     }
     LaunchedEffect(Unit) {
@@ -274,20 +281,20 @@ fun SendPagesDialog(
                 if (!pdf && withPrompts && promptText.isNotBlank() && targetBook.isNotBlank()) {
                     prefs.edit().putString("t_book", targetBook).putString("t_chapter", targetChapter).apply()
                     com.example.quizapp.PendingAi.set(context, targetBook, targetChapter)
+                    com.example.quizapp.PendingAi.setPages(context, f, t)
                     // تعدادِ خواسته‌شده (تستی، جای‌خالی، درست/نادرست، تشریحی) برای مقایسه در ویرایشگر بعد از چسباندن
                     if (teacherSim && !tickSummary) {
                         fun n(on: Boolean, v: String) = if (on) (v.toIntOrNull() ?: 0) else 0
-                        prefs.edit().putString(
-                            "sim_expect",
-                            "${n(tickTest, countTest)},${n(tickBlank, countBlank)},${n(tickTf, countTf)},${n(tickEssay, countEssay)}|$targetBook|${System.currentTimeMillis()}"
-                        ).apply()
-                        // توزیع بخش‌ها و نسبت‌های تحلیل نمونه (همراه کتاب و زمان) برای مقایسه با آزمونِ ساخته‌شده
-                        val dist = if (tagRule.isNotEmpty()) com.example.quizapp.SpecExpect.fromSpec(effSpec) else null
-                        if (dist != null) {
-                            prefs.edit().putString("sim_expect_dist", "$targetBook|${System.currentTimeMillis()}|${dist.toJson()}").apply()
-                        } else {
-                            prefs.edit().remove("sim_expect_dist").apply()
-                        }
+                        // توزیع بخش‌ها و نسبت‌های تحلیل نمونه برای مقایسه با آزمونِ ساخته‌شده
+                        val dist = if (srcRule.isNotEmpty() && effSpec != null) com.example.quizapp.SpecExpect.fromSpec(effSpec) else null
+                        com.example.quizapp.PendingAi.saveSim(
+                            context, targetBook,
+                            listOf(n(tickTest, countTest), n(tickBlank, countBlank), n(tickTf, countTf), n(tickEssay, countEssay)),
+                            dist
+                        )
+                    } else {
+                        // ارسالِ بدون شبیه‌سازی: خواسته‌شدهٔ ارسال قبلی نباید به این جواب بچسبد
+                        com.example.quizapp.PendingAi.clearSim(context)
                     }
                 }
                 onDismiss()
@@ -510,7 +517,12 @@ fun SendPagesDialog(
                                         val pr = shown.pageRange
                                         if (pr != null && shown.outsideTopics > 0) {
                                             Spacer(Modifier.height(4.dp))
-                                            if (shown.topics.isEmpty()) {
+                                            if (shown.styleOnly) {
+                                                Text(
+                                                    "✅ نمونهٔ معلم از فصل‌های دیگر است؛ فقط شیوهٔ او (نوع و تعداد سوال‌ها، سبک، بخش‌های کتاب، نسبت‌ها) برای صفحه‌های ${pr.first} تا ${pr.last} به کار می‌رود و موضوع‌ها را هوش مصنوعی از خودِ فایل انتخاب می‌کند.",
+                                                    fontSize = Ds.fsCaption, lineHeight = 18.sp, color = GreenDark
+                                                )
+                                            } else if (shown.topics.isEmpty()) {
                                                 Text(
                                                     "⚠️ هیچ‌کدام از سوال‌های نمونه از صفحه‌های ${pr.first} تا ${pr.last} نیست؛ توزیع موضوع‌ها در پیام نمی‌آید و سوال‌ها بین بخش‌های همین صفحه‌ها پخش می‌شوند.",
                                                     fontSize = Ds.fsCaption, lineHeight = 18.sp, color = com.example.quizapp.ui.theme.Danger
@@ -519,6 +531,14 @@ fun SendPagesDialog(
                                                 Text(
                                                     "📄 فقط صفحه‌های ${pr.first} تا ${pr.last}: ${shown.outsideTopics} سوالِ نمونه از بیرون این بازه بود و کنار گذاشته شد؛ نسبت‌ها از بقیه حساب شده است.",
                                                     fontSize = Ds.fsCaption, lineHeight = 18.sp, color = GreenDark
+                                                )
+                                            }
+                                        }
+                                        if (sp.topics.isNotEmpty()) {
+                                            TextButton(onClick = { styleOnlyPick = !shown.styleOnly; regen() }) {
+                                                Text(
+                                                    if (shown.styleOnly) "موضوع‌های نمونه هم رعایت شود" else "فقط شیوهٔ معلم؛ موضوع‌ها را از فایل انتخاب کن",
+                                                    fontSize = Ds.fsSmall
                                                 )
                                             }
                                         }
@@ -616,15 +636,26 @@ fun SendPagesDialog(
                                 SendCard {
                                     SendTitle("📍 جواب را در این فصل بسازم")
                                     Spacer(Modifier.height(8.dp))
-                                    val chapters = allBooks.firstOrNull { it.name == targetBook }?.allChapters.orEmpty()
+                                    val targetBk = allBooks.firstOrNull { it.name == targetBook }
+                                    // فصل‌های آماده (۱ تا ۳۰) هم هست؛ کتابِ بدون فصل گزینهٔ «بدون فصل» را هم نگه می‌دارد
+                                    val chapters = targetBk?.pickerChapters.orEmpty().let { if (targetBk?.allChapters.isNullOrEmpty()) listOf("") + it else it }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                         PickButton(targetBook, allBooks.map { it.name }, Modifier.weight(1f)) { b ->
                                             targetBook = b
                                             targetChapter = allBooks.firstOrNull { it.name == b }?.allChapters.orEmpty().firstOrNull().orEmpty()
                                         }
-                                        PickButton(targetChapter.ifBlank { "بدون فصل" }, chapters.ifEmpty { listOf("") }, Modifier.weight(1f)) {
+                                        PickButton(targetChapter.ifBlank { "بدون فصل" }, chapters, Modifier.weight(1f)) {
                                             targetChapter = it
                                         }
+                                    }
+                                    if (linkedBook != null && linkedBook.name != targetBook) {
+                                        TextButton(
+                                            onClick = {
+                                                targetBook = linkedBook.name
+                                                targetChapter = linkedBook.allChapters.firstOrNull().orEmpty()
+                                            },
+                                            contentPadding = PaddingValues(0.dp)
+                                        ) { Text("🔗 پوشهٔ وصل‌شده به این کتاب: ${linkedBook.name}", fontSize = Ds.fsCaption) }
                                     }
                                 }
                             }

@@ -443,7 +443,7 @@ private fun CreateExamCard(
 
     // کتاب یا فصلِ انتخاب‌شده اگر پاک شده باشد، انتخاب خالی حساب می‌شود
     val book = books.firstOrNull { it.name == selBook }
-    val chapters = book?.allChapters.orEmpty()
+    val chapters = book?.pickerChapters.orEmpty()
     val curBook = book?.name.orEmpty()
     val curChapter = selChapter.takeIf { it in chapters }.orEmpty()
     var reviewOpen by rememberSaveable { mutableStateOf(false) }
@@ -532,6 +532,10 @@ private fun CreateExamCard(
                         saveLabel = "ذخیرهٔ مرور درس",
                         onSave = { t, x ->
                             NotesStore.addReview(context, curBook, curChapter, t, x)
+                            // فصلِ آماده با ذخیرهٔ مرور درس فصل واقعی می‌شود تا در مدیریت دیده شود
+                            if (curChapter.isNotBlank() && book != null && curChapter !in book.allChapters) {
+                                onBooksChange(ExamStore.addChapter(books, curBook, curChapter))
+                            }
                             reviewCount = NotesStore.reviews(context, curBook, curChapter).size
                             reviewOpen = false
                             Toast.makeText(context, "ذخیره شد", Toast.LENGTH_LONG).show()
