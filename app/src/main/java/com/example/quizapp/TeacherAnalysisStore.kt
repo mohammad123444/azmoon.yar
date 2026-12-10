@@ -91,7 +91,7 @@ object TeacherAnalysisStore {
     /** تحلیل تازه (هنوز بدون مشخصات) می‌سازد و برمی‌گرداند */
     fun create(context: Context, bookId: String, bookTitle: String, year: String, note: String = ""): TeacherAnalysis {
         val a = TeacherAnalysis(
-            id = "a" + System.currentTimeMillis(), bookId = bookId, bookTitle = bookTitle,
+            id = "a" + System.currentTimeMillis() + "-" + java.util.UUID.randomUUID().toString().take(6), bookId = bookId, bookTitle = bookTitle,
             year = year.trim(), note = note.trim(), createdAt = System.currentTimeMillis()
         )
         saveAll(context, loadAll(context) + a)

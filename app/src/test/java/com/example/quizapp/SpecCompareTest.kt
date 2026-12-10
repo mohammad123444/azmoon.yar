@@ -379,7 +379,7 @@ class SpecCompareTest {
     check("sampleCoverage", ch12.sampleCoverage() == 10..40 && spec3.sampleCoverage() == 5..70)
     val far = ch12.inPages(100, 150)
     check("inPages nothing left is styleOnly", far.styleOnly && far.topics.isEmpty() && far.outsideTopics == 4 && far.pageRange == 100..150)
-    check("styleOnly keeps parts", far.effectiveParts().toMap().let { it["واژه‌آموزی"] == 2 && it["پایان درس"] == 2 })
+    check("styleOnly keeps parts", far.effectiveParts().associate { SpecCompare.key(it.first) to it.second }.let { it[SpecCompare.key("واژه‌آموزی")] == 2 && it[SpecCompare.key("پایان درس")] == 2 })
     check("styleOnly keeps relations", far.relationCounts().sumOf { it.second } == 4 && far.relationCounts().any { it.first == TeacherSpec.REL_NEW_DATA })
     check("styleOnly keeps style and pct", far.styleSamples.size == 1 && far.negativePct == 20 && far.counts == ch12.counts)
     check("styleOnly no topic map line", far.summaryLines().none { it.startsWith("نقشهٔ موضوع‌ها") } && far.summaryLines().any { it.startsWith("بخش‌های کتاب") })
@@ -400,7 +400,7 @@ class SpecCompareTest {
     check("prompt styleOnly reminder", fp.contains("یادآوری مهم") && fp.contains("صفحه‌های 100 تا 150") && fp.contains("از فصل‌ها یا صفحه‌های دیگرِ کتاب") && fp.contains("خودت از مطلبِ همین فایل انتخاب کن"))
     check("prompt styleOnly has no topic distribution", !fp.contains("توزیع موضوعیِ نمونه") && !fp.contains("طبق «نقشهٔ موضوع‌ها» باشد"))
     check("prompt styleOnly keeps parts and relations", fp.contains("بخش‌های کتابِ نمونه") && fp.contains("نسبت سوال‌های نمونه با کتاب"))
-    check("prompt styleOnly tag rule keeps part names", ExamPrompts.tagRule(ch12.forRange(100, 150)).contains("واژه‌آموزی"))
+    check("prompt styleOnly tag rule keeps part names", SpecCompare.key(ExamPrompts.tagRule(ch12.forRange(100, 150))).contains(SpecCompare.key("واژه‌آموزی")))
     check("prompt same chapters has topic distribution", ExamPrompts.build(10, 0, true, false, false, spec = ch12.forRange(1, 45)).contains("توزیع موضوعیِ نمونه"))
         assertTrue("بررسی‌های ناموفق: $failed", failed.isEmpty())
     }

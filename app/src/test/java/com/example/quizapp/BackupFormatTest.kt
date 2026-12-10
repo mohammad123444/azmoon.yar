@@ -77,7 +77,10 @@ class BackupFormatTest {
     val legacy = rewrite(good) { n, b -> if (n == "manifest.json") null else b }
     check("legacy (no manifest) accepted", ExamPackage.readBackup(dst, ByteArrayInputStream(legacy))?.get(0)?.exams?.size == 1)
 
-    val truncated = good.copyOf(good.size - 20)
+    // فهرست مرکزی zip بعد از همهٔ ورودی‌هاست و خواندن جریانی آن را نمی‌خواند؛ پس باید تا داخل دادهٔ برگهٔ مشخصات (آخرین ورودی) کوتاه شود
+    val eocd = good.size - 22
+    val cdOff = (good[eocd + 16].toInt() and 0xff) or ((good[eocd + 17].toInt() and 0xff) shl 8) or ((good[eocd + 18].toInt() and 0xff) shl 16) or ((good[eocd + 19].toInt() and 0xff) shl 24)
+    val truncated = good.copyOf(cdOff - 40)
     val tr = try { ExamPackage.readBackup(dst, ByteArrayInputStream(truncated)); "ok" } catch (e: Exception) { "error" }
     check("truncated zip does not read as ok", tr == "error")
 
