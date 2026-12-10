@@ -88,6 +88,8 @@ import com.example.quizapp.screens.LocalUndo
 import com.example.quizapp.screens.UndoHost
 import com.example.quizapp.screens.UndoState
 import com.example.quizapp.screens.ManageTabs
+import com.example.quizapp.screens.Onboarding
+import com.example.quizapp.screens.OnboardingDialog
 import com.example.quizapp.screens.OnlineExamScreen
 import com.example.quizapp.screens.PdfSearchScreen
 import com.example.quizapp.screens.PdfSearchState
@@ -456,6 +458,19 @@ fun AppRoot(
         if (screen is Screen.Home) SessionLogic.latestValid(SessionStore.loadAll(context), books) else null
     }
 
+    // کارت‌های معرفی: بار اول (و تا وقتی «دیگر نمایش داده نشود» تیک نخورده) هنگام باز کردن برنامه؛
+    // اگر برنامه با لینک یا فایل آزمون باز شده باشد مزاحم نمی‌شود. از تنظیمات هم دوباره باز می‌شود.
+    var showTour by rememberSaveable { mutableStateOf(incomingLink == null && !Onboarding.isHidden(context)) }
+    if (showTour) {
+        OnboardingDialog(
+            initialDontShow = Onboarding.isHidden(context),
+            onFinish = { dontShowAgain ->
+                Onboarding.setHidden(context, dontShowAgain)
+                showTour = false
+            }
+        )
+    }
+
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         CompositionLocalProvider(LocalSetHeaderTitle provides { t: String? -> headerTitle = t }, LocalUndo provides undo) {
         Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
@@ -542,7 +557,8 @@ fun AppRoot(
                         settings = settings,
                         onChange = onSettingsChange,
                         books = books,
-                        onRestoreReady = { pendingRestore = it }
+                        onRestoreReady = { pendingRestore = it },
+                        onShowTour = { showTour = true }
                     )
                     is Screen.StudentBook -> StudentBookScreen(
                         book = books.firstOrNull { it.name == s.bookName } ?: Book(s.bookName, emptyList()),

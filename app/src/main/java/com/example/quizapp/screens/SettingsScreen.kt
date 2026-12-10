@@ -67,9 +67,11 @@ fun SettingsScreen(
     settings: AppSettingsState,
     onChange: (AppSettingsState) -> Unit,
     books: List<Book>,
-    onRestoreReady: (List<Book>) -> Unit
+    onRestoreReady: (List<Book>) -> Unit,
+    onShowTour: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    var tourAtStart by remember { mutableStateOf(!Onboarding.isHidden(context)) }
     val scope = rememberCoroutineScope()
     var lastBackup by remember { mutableStateOf(BackupTarget.lastTime(context)) }
     var busy by remember { mutableStateOf(false) }
@@ -186,6 +188,22 @@ fun SettingsScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Ds.spaceLg, vertical = Ds.spaceMd)
     ) {
+
+        // اولین گزینهٔ تنظیمات: دیدن دوبارهٔ آموزش و روشن/خاموش‌کردنِ نمایشِ خودکارِ آن
+        SettingsCard(icon = "🎓", title = "آموزش برنامه") {
+            ActionRow("🎓", "دیدن آموزش برنامه", enabled = true) { onShowTour() }
+            SettingsDivider()
+            SwitchRow(
+                icon = "👁",
+                title = "نمایش آموزش هنگام باز کردن برنامه",
+                checked = tourAtStart,
+                onCheckedChange = {
+                    tourAtStart = it
+                    Onboarding.setHidden(context, !it)
+                }
+            )
+        }
+        Spacer(Modifier.height(14.dp))
 
         SettingsCard(icon = "🎨", title = "ظاهر برنامه") {
             SettingLabel("اندازهٔ نوشته‌ها")
