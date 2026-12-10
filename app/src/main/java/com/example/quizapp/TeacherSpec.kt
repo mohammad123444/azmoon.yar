@@ -422,17 +422,19 @@ class TeacherSpec(
         private val topicRe = Regex("^\\s*(?:\\d{1,3}\\s*[.)\\-]\\s*)?([^|]{2,30}?)\\s*\\|\\s*([^|]*?)\\s*\\|\\s*(.+?)\\s*$")
 
         /** یک سطر «نقشهٔ موضوع‌ها»: نوع | بخش درس | صفحه | بخش: ... | نسبت: ... (دو ستون آخر اختیاری و بی‌ترتیب) */
-        private fun parseTopic(line: String): TopicRef? {
+        private fun parseTopic(line: String, orig: String = ""): TopicRef? {
             val m = topicRe.find(line) ?: return null
             val cols = line.split("|").map { it.trim() }
+            // norm() نیم‌فاصله را فاصله می‌کند؛ نام بخش باید با املای اصلی («واژه‌آموزی») بماند (norm یک‌به‌یک است، پس ستون‌ها هم‌تراز می‌مانند)
+            val keepCols = orig.split("|").map { it.trim() }.takeIf { it.size == cols.size } ?: cols
             val head = cols[0].replace(Regex("^\\d{1,3}\\s*[.)\\-]\\s*"), "")
             var part = ""
             var rel = ""
             val pageParts = ArrayList<String>()
-            for (c in cols.drop(2)) {
+            for ((ci, c) in cols.withIndex().drop(2)) {
                 val k = c.indexOfFirst { it == ':' || it == '：' }
                 val key = if (k > 0) c.substring(0, k).trim() else ""
-                val v = if (k > 0) c.substring(k + 1).trim() else ""
+                val v = if (k > 0) keepCols[ci].let { kc -> kc.substring(minOf(k + 1, kc.length)).trim() } else ""
                 when {
                     key.startsWith("بخش") && !key.contains("درس") -> part = v.trim('«', '»', '"', ' ')
                     key.startsWith("نسبت") -> rel = relationOf(v)
@@ -512,7 +514,7 @@ class TeacherSpec(
                     if (isKeyLine(line)) inStyle = false else continue
                 }
                 if (inTopics) {
-                    val tr = if (isKeyLine(line)) null else parseTopic(line)
+                    val tr = if (isKeyLine(line)) null else parseTopic(line, keep.getOrNull(li).orEmpty())
                     if (tr != null) {
                         topics.add(tr)
                         continue
