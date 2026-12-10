@@ -406,6 +406,18 @@ object ExamStore {
     fun deleteBook(books: List<Book>, name: String): List<Book> =
         books.filter { it.name != name }
 
+    /** عکسِ مرور درس‌ها و «اشتباهات من» (پیش از حذف کتاب)، برای «برگردان» */
+    class Extras(val notes: String, val wrong: String)
+
+    fun snapshotExtras(context: Context): Extras =
+        Extras(NotesStore.exportAll(context), WrongStore.exportRaw(context))
+
+    /** بعد از برگرداندنِ کتاب‌ها صدا زده شود: مرور و اشتباهاتِ حذف‌شده برمی‌گردند (چیزی که الان هست پاک نمی‌شود) */
+    fun restoreExtras(context: Context, s: Extras) {
+        NotesStore.importAll(context, s.notes)
+        WrongStore.importRaw(context, s.wrong)
+    }
+
     /** حذف کتاب همراه با مرور درس‌ها و «اشتباهات من»ِ آن (تا به کتابِ تازه‌ای با همین نام وصل نشوند) */
     fun deleteBook(context: Context, books: List<Book>, name: String): List<Book> {
         NotesStore.purgeBook(context, name)
@@ -430,6 +442,16 @@ object ExamStore {
                 exams = book.exams.map { if (it.chapter == oldName) it.copy(chapter = newName) else it }
             )
         }
+
+    /**
+     * حذف فصل همراه با مرور درس‌ها و «اشتباهات من»ِ آن (تا به فصلِ تازه‌ای با همین نام وصل نشوند).
+     * نکته: برای «برگردان» باید قبل از صدا زدن، عکسِ آن‌ها گرفته شود (NotesStore.reviews و WrongStore.exportRaw).
+     */
+    fun deleteChapter(context: Context, books: List<Book>, bookName: String, chapter: String): List<Book> {
+        NotesStore.saveReviews(context, bookName, chapter, emptyList())
+        WrongStore.clearChapter(context, bookName, chapter)
+        return deleteChapter(books, bookName, chapter)
+    }
 
     /** فصل با همهٔ آزمون‌هایش حذف می‌شود */
     fun deleteChapter(books: List<Book>, bookName: String, chapter: String): List<Book> =

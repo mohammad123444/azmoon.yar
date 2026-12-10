@@ -83,6 +83,12 @@ fun ClassReportScreen(
     books: List<Book>,
     presetClassId: String,
     onBooksChange: (List<Book>) -> Unit,
+    /** کارنامهٔ دانش‌آموزانِ همین کلاس (شناسهٔ کلاسِ انتخاب‌شده) */
+    onOpenReportCards: (classId: String) -> Unit = {},
+    /** نمره‌های ریزِ یک درس در دفتر نمرات (کلاس، درس) */
+    onOpenGrades: (classId: String, subjectId: String) -> Unit = { _, _ -> },
+    /** مرور نتیجهٔ ثبت‌شدهٔ یک دانش‌آموز (شناسهٔ نتیجه، کلاس) */
+    onOpenResult: (resultId: String, classId: String) -> Unit = { _, _ -> },
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -114,6 +120,12 @@ fun ClassReportScreen(
         Insights.chapterStats(results, classes, cls.id, subject?.id, exam?.id)
     }
     val today = remember { GradeFmt.today() }
+    // آخرین نتیجهٔ ثبت‌شده‌ٔ یک دانش‌آموز در همین کلاس (و در صورت داشتن درس، همان درس)
+    fun latestResultId(studentId: String, subjectId: String?): String? =
+        results.filter { st ->
+            val g = st.reg
+            g != null && g.studentId == studentId && g.classId == cls.id && (subjectId.isNullOrBlank() || g.subjectId == subjectId)
+        }.maxByOrNull { it.receivedAt }?.result?.id
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Ds.spaceLg)
@@ -137,6 +149,11 @@ fun ClassReportScreen(
                 }
             }
         )
+        Spacer(Modifier.height(Ds.spaceMd))
+        androidx.compose.material3.OutlinedButton(
+            onClick = { onOpenReportCards(cls.id) },
+            modifier = Modifier.fillMaxWidth().height(44.dp)
+        ) { Text("🧾 کارنامهٔ دانش‌آموزان این کلاس") }
         Spacer(Modifier.height(Ds.spaceMd))
 
         // ---- انتخاب: کلاس، درس، آزمون ----
@@ -247,13 +264,17 @@ fun ClassReportScreen(
                 Tones.error().let { Pill("۳ نفر آخر", it.container, it.content) }
             }
             Spacer(Modifier.height(Ds.spaceSm))
-            RankAllList(rankedAll, report.subjectName != null)
+            RankAllList(
+                rankedAll, report.subjectName != null,
+                onRowClick = if (subject != null) ({ r -> onOpenGrades(cls.id, subject.id) }) else null
+            )
             Text(
                 "رتبه بر اساس " + when {
                     exam != null -> "نمرهٔ همین آزمون"
                     subject != null -> "میانگین آزمون‌های این درس"
                     else -> "میانگین کل درس‌ها"
-                } + " است. ▲▼ تغییر نسبت به آزمون قبلی را نشان می‌دهد.",
+                } + " است. ▲▼ تغییر نسبت به آزمون قبلی را نشان می‌دهد." +
+                    (if (subject != null) " برای دیدن نمره‌های ریزِ این درس، روی یک ردیف بزنید." else ""),
                 fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = Ds.spaceSm)
             )
@@ -272,6 +293,8 @@ fun ClassReportScreen(
                         RiskCard(
                             r,
                             message = messages[key],
+                            onGrades = { onOpenGrades(r.classId, r.subjectId) },
+                            onResult = latestResultId(r.studentId, r.subjectId)?.let { rid -> { onOpenResult(rid, r.classId) } },
                             onRemedial = {
                                 val index = InboxLogic.Index(books, sent)
                                 val picks = Insights.wrongQuestionsFor(r.studentId, results, { s ->
@@ -368,7 +391,7 @@ private fun trendText(t: Double?): String = when {
 
 /** همهٔ دانش‌آموزان در یک فهرست: ۳ نفر اول سبز، ۳ نفر آخر قرمز و بقیه آبی */
 @Composable
-private fun RankAllList(rows: List<Insights.Ranked>, showTrend: Boolean) {
+private fun RankAllList(rows: List<Insights.Ranked>, showTrend: Boolean, onRowClick: ((Insights.Ranked) -> Unit)? = null) {
     val n = rows.size
     PagedForEach(rows, "rankAllList", pageSize = 40) { i, r ->
         val tone = when {
@@ -379,7 +402,9 @@ private fun RankAllList(rows: List<Insights.Ranked>, showTrend: Boolean) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(MaterialTheme.shapes.small)
-                .background(tone.container).padding(horizontal = Ds.spaceSm, vertical = 7.dp)
+                .background(tone.container)
+                .then(if (onRowClick != null) Modifier.clickable { onRowClick(r) } else Modifier)
+                .padding(horizontal = Ds.spaceSm, vertical = 7.dp)
         ) {
             Box(
                 modifier = Modifier.size(28.dp).clip(CircleShape).background(tone.content.copy(alpha = 0.16f)),
@@ -428,7 +453,7 @@ private fun RankCard(title: String, tone: Tone, rows: List<Insights.Ranked>, sho
 }
 
 @Composable
-private fun RiskCard(r: Insights.Risk, message: String?, onRemedial: () -> Unit) {
+private fun RiskCard(r: Insights.Risk, message: String?, onGrades: () -> Unit, onResult: (() -> Unit)?, onRemedial: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val tone = if (r.severe) Tones.error() else Tones.warn()
     Card(
@@ -446,6 +471,11 @@ private fun RiskCard(r: Insights.Risk, message: String?, onRemedial: () -> Unit)
             Text(r.headline, fontSize = Ds.fsSmall, color = cs.onSurfaceVariant, lineHeight = 20.sp)
             Spacer(Modifier.height(Ds.spaceSm))
             TextAction("ساخت آزمون تقویتی فردی", onRemedial, tone = IconTone.PRIMARY, modifier = Modifier.fillMaxWidth(), height = 44.dp)
+            Spacer(Modifier.height(Ds.spaceXs))
+            Row(horizontalArrangement = Arrangement.spacedBy(Ds.spaceSm), modifier = Modifier.fillMaxWidth()) {
+                TextAction("📒 نمره‌ها در دفتر", onGrades, modifier = Modifier.weight(1f), height = 44.dp)
+                if (onResult != null) TextAction("📄 آخرین نتیجه", onResult, modifier = Modifier.weight(1f), height = 44.dp)
+            }
             if (message != null) {
                 Spacer(Modifier.height(Ds.spaceSm))
                 Text(message, fontSize = Ds.fsCaption, color = cs.onSurfaceVariant, lineHeight = 19.sp)

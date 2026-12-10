@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.quizapp.ExamClock
 import com.example.quizapp.ExamSearch
 import com.example.quizapp.ResultCodec
 import com.example.quizapp.ResultLogic
@@ -105,11 +106,15 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
     var finishedAt by remember { mutableLongStateOf(0L) }
     var confirmFinish by rememberSaveable { mutableStateOf(false) }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    // ساعتِ ضدِ عقب‌کشیدن (با تغییر ساعت گوشی زمان آزمون زیاد نمی‌شود)
+    val clock = remember { ExamClock() }
+    var nowMs by remember { mutableLongStateOf(clock.now()) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val tick = rememberTick()
     val strongTick = rememberStrongTick()
+    // در حین آزمون: بدون اسکرین‌شات و ضبط صفحه
+    SecureWindow(enabled = phase == 1)
 
     val chosen: List<Int> = remember(chosenText) {
         val l = chosenText.split(",").map { it.toIntOrNull() ?: -1 }
@@ -127,7 +132,7 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
 
     fun finish() {
         if (phase == 1) {
-            finishedAt = System.currentTimeMillis()
+            finishedAt = clock.now()
             phase = 2
         }
     }
@@ -135,7 +140,7 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
     // زمان‌سنج (فقط اگر آزمون زمان داشته باشد)
     LaunchedEffect(phase, limitSec) {
         while (phase == 1) {
-            nowMs = System.currentTimeMillis()
+            nowMs = clock.now()
             if (limitSec > 0 && (nowMs - startedAt) / 1000 >= limitSec) {
                 finish()
                 break
@@ -152,7 +157,7 @@ fun SealedExamScreen(shared: SharedExam, onExit: () -> Unit) {
         when (phase) {
             0 -> IntroPart(shared, name, { name = it.replace(Regex("\\s{2,}"), " ").take(60) }, onStart = {
                 context.getSharedPreferences("exam_student", Context.MODE_PRIVATE).edit().putString("name", name.trim()).apply()
-                startedAt = System.currentTimeMillis()
+                startedAt = clock.now()
                 nowMs = startedAt
                 phase = 1
             }, onExit = onExit)

@@ -3,3 +3,6 @@ build/
 local.properties
 *.iml
 .idea/
+*.jks
+RELEASE_KEYSTORE_B64.txt
+secrets-info.txt

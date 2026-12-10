@@ -22,7 +22,7 @@ android {
         targetSdk = 34
         // در GitHub Actions با هر بیلد خودکار بالا می‌رود تا نسخهٔ جدید روی قبلی نصب شود
         versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1) + 1000
-        versionName = "164" // باید با README و آخرین CHANGES-vN.md یکی باشد (tools/check-version.sh)
+        versionName = "168" // باید با README و آخرین CHANGES-vN.md یکی باشد (tools/check-version.sh)
     }
 
     // امضای ثابت: بدون آن، هر بیلد با کلید متفاوت امضا می‌شود و به‌روزرسانی ممکن نیست
@@ -33,6 +33,17 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // کلید واقعیِ انتشار (اختیاری): اگر این چهار متغیرِ محیطی (یا Secret در CI) تنظیم باشد، release با آن امضا می‌شود.
+        // توجه: عوض کردن کلید یعنی نسخهٔ جدید روی نسخهٔ نصب‌شده با کلید قبلی نصب نمی‌شود (باید یک بار پاک و نصب شود).
+        val relStore = System.getenv("RELEASE_KEYSTORE")
+        if (!relStore.isNullOrBlank() && file(relStore).exists()) {
+            create("release") {
+                storeFile = file(relStore)
+                storePassword = System.getenv("RELEASE_STORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -41,8 +52,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // با همان کلید ثابتِ دیباگ امضا می‌شود تا نسخهٔ release روی نسخهٔ قبلی نصب شود
-            signingConfig = signingConfigs.getByName("debug")
+            // کلید انتشار اگر تنظیم شده باشد؛ وگرنه همان کلید ثابتِ دیباگ (تا روی نسخهٔ قبلی نصب شود)
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

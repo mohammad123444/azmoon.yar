@@ -47,6 +47,21 @@ jobs:
       # ۳) ساخت APK (همان چیزی که کاربر نصب می‌کند)
       - name: Assemble APK
         run: gradle :app:assembleDebug --stacktrace
+      # ۴) APK امضاشده با کلید واقعی (فقط اگر Secretها تنظیم شده باشند؛ راهنما: SIGNING.md)
+      - name: Assemble signed release APK
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export RELEASE_KEYSTORE="$RUNNER_TEMP/release.jks"
+            gradle :app:assembleRelease --stacktrace
+          else
+            echo "کلید انتشار تنظیم نشده؛ این مرحله رد شد."
+          fi
       - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4
@@ -59,3 +74,9 @@ jobs:
         with:
           name: AzmoonYar
           path: app/build/outputs/apk/debug/AzmoonYar-debug.apk
+      - name: Upload signed release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AzmoonYar-release
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: ignore

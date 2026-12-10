@@ -85,7 +85,9 @@ fun ResultReviewScreen(
     resultId: String,
     onBack: () -> Unit,
     /** بعد از تأیید یا حذف: شناسهٔ نتیجهٔ منتظرِ بعدی در همان آزمون، یا null = برگشت به فهرست */
-    onNext: (String?) -> Unit
+    onNext: (String?) -> Unit,
+    /** باز کردن تحلیل همین آزمون (کلیدِ گروه) */
+    onOpenAnalysis: (groupKey: String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val stored = remember(resultId) { ResultStore.get(context, resultId) }
@@ -96,7 +98,7 @@ fun ResultReviewScreen(
         }
         return
     }
-    key(resultId) { ReviewBody(books, stored, onBack, onNext) }
+    key(resultId) { ReviewBody(books, stored, onBack, onNext, onOpenAnalysis) }
 }
 
 @Composable
@@ -152,7 +154,8 @@ private fun ReviewBody(
     books: List<Book>,
     stored: StoredResult,
     onBack: () -> Unit,
-    onNext: (String?) -> Unit
+    onNext: (String?) -> Unit,
+    onOpenAnalysis: (String) -> Unit
 ) {
     val context = LocalContext.current
     val r = stored.result
@@ -269,6 +272,18 @@ private fun ReviewBody(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             ManageHeader(title = "بررسی نتیجه", crumb = "معلم ‹ ورود آزمون‌های پاسخ داده شده", onBack = onBack)
+
+            // تحلیل همین آزمون (فقط وقتی خودِ آزمون روی گوشی هست)
+            val analysisKey = remember(stored.result.id) {
+                InboxLogic.groups(allStored, books, sentList)
+                    .firstOrNull { g -> g.source.exam != null && g.items.any { it.result.id == stored.result.id } }?.key
+            }
+            if (analysisKey != null) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { onOpenAnalysis(analysisKey) },
+                    modifier = Modifier.fillMaxWidth().height(44.dp)
+                ) { Text("📊 تحلیل این آزمون و سوال‌های سخت") }
+            }
 
             // ---------- خلاصه ----------
             HeroCard {

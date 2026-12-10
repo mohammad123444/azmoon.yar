@@ -57,6 +57,8 @@ fun HomeScreen(
     onResume: (SavedSession, Exam) -> Unit,
     onOpenBook: (String) -> Unit,
     onOpenExam: (String, Exam) -> Unit,
+    /** باز کردن صفحهٔ یک فصل (برای نتیجه‌های جستجو در مرور درس‌ها و اشتباهات) */
+    onOpenChapter: (String, String) -> Unit = { _, _ -> },
     onGoImport: () -> Unit,
     onGoTeacher: () -> Unit,
     onGoSettings: () -> Unit = {}
@@ -110,7 +112,7 @@ fun HomeScreen(
             Spacer(Modifier.height(8.dp))
             EmptyHome(onGoImport = onGoImport, onGoTeacher = onGoTeacher)
         } else {
-            HomeContent(visibleBooks, query, onQueryChange, resume, onResume, onOpenBook, onOpenExam)
+            HomeContent(visibleBooks, query, onQueryChange, resume, onResume, onOpenBook, onOpenExam, onOpenChapter)
         }
     }
 }
@@ -123,12 +125,19 @@ private fun ColumnScope.HomeContent(
     resume: Pair<SavedSession, Exam>?,
     onResume: (SavedSession, Exam) -> Unit,
     onOpenBook: (String) -> Unit,
-    onOpenExam: (String, Exam) -> Unit
+    onOpenExam: (String, Exam) -> Unit,
+    onOpenChapter: (String, String) -> Unit = { _, _ -> }
 ) {
     val hasQuery = query.isNotBlank()
     val hits = remember(visibleBooks, query) {
         if (hasQuery) ExamSearch.search(visibleBooks, query) else emptyList()
     }
+    // جستجو در مرور درس‌ها و «اشتباهات من»: با اولین حرف یک‌بار بارگذاری می‌شود (پس‌زمینه) و تا پاک شدن جستجو می‌ماند
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val noteEntries by androidx.compose.runtime.produceState(emptyList<NoteEntry>(), visibleBooks, hasQuery) {
+        value = if (hasQuery) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { NoteSearch.collect(context, visibleBooks) } else emptyList()
+    }
+    val noteHits = remember(noteEntries, query) { if (hasQuery) NoteSearch.search(noteEntries, query) else emptyList() }
 
     Spacer(Modifier.height(10.dp))
 
@@ -146,7 +155,7 @@ private fun ColumnScope.HomeContent(
         )
         Spacer(Modifier.width(Ds.spaceSm))
         Pill(
-            (if (hasQuery) hits.size else visibleBooks.size).toString(),
+            (if (hasQuery) hits.size + noteHits.size else visibleBooks.size).toString(),
             MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer
         )
         Spacer(Modifier.width(Ds.spaceMd))
@@ -159,7 +168,7 @@ private fun ColumnScope.HomeContent(
     }
 
     if (hasQuery) {
-        if (hits.isEmpty()) {
+        if (hits.isEmpty() && noteHits.isEmpty()) {
             EmptyHint("🔎", "نتیجه‌ای پیدا نشد\nعبارت ساده‌تری بنویسید یا املای آن را بررسی کنید.")
             Spacer(Modifier.height(12.dp))
             OutlinedButton(
@@ -184,6 +193,21 @@ private fun ColumnScope.HomeContent(
                         onClick = { onOpenExam(hit.bookName, hit.exam) },
                         modifier = Modifier.animateItem()
                     )
+                }
+                if (noteHits.isNotEmpty()) {
+                    item(key = "note-header") { SectionLabel("در مرور درس‌ها و اشتباهات من", noteHits.size) }
+                    itemsIndexed(noteHits, key = { i, _ -> "note$i" }) { _, n ->
+                        val where = if (n.chapter.isBlank()) n.bookName else n.bookName + " ‹ " + n.chapter
+                        ItemCard(
+                            icon = if (n.kind == NoteKind.REVIEW) "📝" else "❌",
+                            title = n.title.ifBlank { "—" },
+                            subtitle = if (n.snippet.isBlank()) where else where + "\n" + n.snippet,
+                            showSubtitle = true,
+                            chips = listOf(if (n.kind == NoteKind.REVIEW) "مرور درس" else "اشتباهات من"),
+                            onClick = { onOpenChapter(n.bookName, n.chapter) },
+                            modifier = Modifier.animateItem()
+                        )
+                    }
                 }
             }
         }

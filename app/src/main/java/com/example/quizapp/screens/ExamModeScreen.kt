@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.quizapp.Exam
+import com.example.quizapp.ExamClock
 import com.example.quizapp.LocalAppSettings
 import com.example.quizapp.Question
 import com.example.quizapp.ResultCodec
@@ -132,11 +133,13 @@ fun ExamModeScreen(
         mutableLongStateOf(startResume?.startedAt?.takeIf { it > 0L } ?: System.currentTimeMillis())
     }
     var finishedAt by remember(exam, count, attempt) { mutableLongStateOf(startResume?.finishedAt ?: 0L) }
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    // ساعتِ ضدِ عقب‌کشیدن؛ کفِ آن آخرین زمانِ ذخیرهٔ آزمونِ نیمه‌تمام است
+    val clock = remember(exam, count, attempt) { ExamClock(floor = startResume?.updatedAt ?: 0L) }
+    var nowMs by remember { mutableLongStateOf(clock.now()) }
     LaunchedEffect(finished, attempt, limitMin) {
         while (limitMin > 0 && !finished) {
             delay(1000)
-            nowMs = System.currentTimeMillis()
+            nowMs = clock.now()
         }
     }
     val remainingSec: Long =
@@ -156,7 +159,7 @@ fun ExamModeScreen(
             // خطا در تصحیح خودکار نباید جلوی پایان آزمون را بگیرد؛ سوال‌های تصحیح‌نشده «نادرست» حساب می‌شوند
             for (i in 0 until total) if (!marks.containsKey(i)) marks[i] = false
         }
-        val end = System.currentTimeMillis()
+        val end = clock.now()
         finishedAt = if (limitMin > 0) minOf(end, startedAt + limitMs) else end
         finished = true
     }

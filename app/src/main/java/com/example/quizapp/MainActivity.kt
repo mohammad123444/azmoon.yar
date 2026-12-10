@@ -549,6 +549,7 @@ fun AppRoot(
                             screen = if (exam.isFileExam) Screen.FileExam(bookName, exam)
                             else Screen.Setup(bookName, exam)
                         },
+                        onOpenChapter = { book, chapter -> screen = Screen.StudentChapter(book, chapter) },
                         onGoImport = { screen = Screen.Import() },
                         onGoTeacher = { screen = Screen.Teacher },
                         onGoSettings = { screen = Screen.Settings }
@@ -613,19 +614,30 @@ fun AppRoot(
                     )
                     is Screen.ReportCards -> com.example.quizapp.screens.ReportCardsScreen(
                         presetClassId = s.classId,
-                        onBack = { screen = Screen.TeacherHub }
+                        onBack = { screen = if (s.fromReport) Screen.ClassReport(s.classId) else Screen.TeacherHub }
                     )
                     is Screen.ClassReport -> com.example.quizapp.screens.ClassReportScreen(
                         books = books,
                         presetClassId = s.classId,
                         onBooksChange = { updateBooks(it) },
+                        onOpenReportCards = { id -> screen = Screen.ReportCards(id, fromReport = true) },
+                        onOpenGrades = { classId, subjectId ->
+                            GradeStore.setActive(context, classId) // صفحهٔ درس روی «کلاس فعال» باز می‌شود
+                            screen = Screen.Grades(subjectId, fromReport = classId)
+                        },
+                        onOpenResult = { resultId, classId -> screen = Screen.ResultReview(resultId, fromClassReport = classId) },
                         onBack = { screen = Screen.TeacherHub }
                     )
                     is Screen.ResultReview -> com.example.quizapp.screens.ResultReviewScreen(
                         books = books,
                         resultId = s.resultId,
-                        onBack = { screen = Screen.ResultsList },
-                        onNext = { next -> screen = if (next != null) Screen.ResultReview(next) else Screen.ResultsList }
+                        onBack = { screen = NavRules.parentOf(s, navEnv) },
+                        onNext = { next ->
+                            // از گزارش کلاس آمده‌ایم: بعد از تأیید یا حذف به همان گزارش برگرد (نتیجهٔ «بعدی» ربطی به گزارش ندارد)
+                            screen = if (next != null && s.fromClassReport.isBlank()) Screen.ResultReview(next, s.fromAnalysis)
+                            else NavRules.parentOf(s, navEnv)
+                        },
+                        onOpenAnalysis = { key -> screen = Screen.ItemAnalysis(key, fromResult = s.resultId) }
                     )
                     is Screen.TeacherAnalysis -> com.example.quizapp.screens.TeacherAnalysisScreen(
                         onBack = { screen = Screen.Import() },
@@ -650,7 +662,15 @@ fun AppRoot(
                         books = books,
                         groupKey = s.groupKey,
                         onBooksChange = { updateBooks(it) },
-                        onBack = { screen = Screen.AnalysisList }
+                        onOpenResult = { id -> screen = Screen.ResultReview(id, fromAnalysis = s.groupKey) },
+                        onEditExam = { book, e ->
+                            screen = when {
+                                e.isFileExam -> Screen.FileExamEditor(book, e.chapter, e.key)
+                                e.isTest -> Screen.TestEditor(book, e.chapter, e.key)
+                                else -> Screen.ExamEditor(book, e.chapter, e.key)
+                            }
+                        },
+                        onBack = { screen = if (s.fromResult.isNotBlank()) Screen.ResultReview(s.fromResult) else Screen.AnalysisList }
                     )
                     is Screen.ResultsList -> com.example.quizapp.screens.ResultsListScreen(
                         books = books,
@@ -671,7 +691,7 @@ fun AppRoot(
                     )
                     is Screen.Grades -> com.example.quizapp.screens.SubjectGradesScreen(
                         subjectId = s.subjectId,
-                        onBack = { screen = Screen.Gradebook }
+                        onBack = { screen = if (s.fromReport.isNotBlank()) Screen.ClassReport(s.fromReport) else Screen.Gradebook }
                     )
                     is Screen.Sealed -> com.example.quizapp.screens.SealedExamScreen(
                         shared = s.shared,

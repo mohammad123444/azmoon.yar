@@ -59,6 +59,10 @@ fun ItemAnalysisScreen(
     books: List<Book>,
     groupKey: String,
     onBooksChange: (List<Book>) -> Unit,
+    /** مرور نتیجهٔ دانش‌آموزانِ همین آزمون (شناسهٔ اولین نتیجه؛ منتظرِ بررسی‌ها اول‌اند) */
+    onOpenResult: (resultId: String) -> Unit = {},
+    /** باز کردن ویرایشگرِ خودِ آزمون (نام کتاب، آزمون)؛ null = نشان داده نشود */
+    onEditExam: ((bookName: String, exam: com.example.quizapp.Exam) -> Unit)? = null,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -75,6 +79,22 @@ fun ItemAnalysisScreen(
     ) {
         ManageHeader(title = "تحلیل آزمون", crumb = group?.title ?: "ورود آزمون‌های پاسخ داده شده", onBack = onBack)
         Spacer(Modifier.height(Ds.spaceMd))
+
+        if (group != null && report != null) {
+            val firstId = group.items.firstOrNull()?.result?.id
+            val exam = group.source.exam
+            Row(horizontalArrangement = Arrangement.spacedBy(Ds.spaceSm), modifier = Modifier.fillMaxWidth()) {
+                if (firstId != null) OutlinedButton(
+                    onClick = { onOpenResult(firstId) },
+                    modifier = Modifier.weight(1f).height(44.dp)
+                ) { Text("👥 نتیجهٔ دانش‌آموزان") }
+                if (exam != null && onEditExam != null) OutlinedButton(
+                    onClick = { onEditExam(group.source.bookName, exam) },
+                    modifier = Modifier.weight(1f).height(44.dp)
+                ) { Text("✏️ ویرایش آزمون") }
+            }
+            Spacer(Modifier.height(Ds.spaceMd))
+        }
 
         if (group == null || report == null) {
             EmptyHint(
