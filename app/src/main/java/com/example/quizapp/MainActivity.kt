@@ -337,7 +337,8 @@ fun AppRoot(
 
     val undo = remember { UndoState(onExpire = { ExamFiles.cleanup(context, books) }) }
 
-    fun updateBooks(newBooks: List<Book>) {
+    fun updateBooks(unsortedBooks: List<Book>) {
+        val newBooks = ExamStore.ordered(unsortedBooks) // کتاب‌ها همیشه به ترتیب الفبای فارسی
         ExamStore.save(context, newBooks)
         books = newBooks
         // فایل‌های PDF/عکسی که دیگر هیچ آزمونی از آن‌ها استفاده نمی‌کند پاک می‌شوند (فایل‌های تازه نگه داشته می‌شوند)

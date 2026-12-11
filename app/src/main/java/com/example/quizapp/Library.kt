@@ -38,7 +38,7 @@ object LibraryStore {
                 val o = arr.getJSONObject(it)
                 val id = o.getString("id")
                 if (validId(id) && file(context, id).exists()) LibSaved(id, o.optString("title", id), o.optInt("rev", 0), o.optString("year", ""), o.optString("src", "")) else null
-            }
+            }.sortedWith { a, b -> PersianSort.compare(a.title, b.title) } // کتاب‌های کتابخانه به ترتیب الفبای فارسی
         } catch (e: Exception) {
             emptyList()
         }
