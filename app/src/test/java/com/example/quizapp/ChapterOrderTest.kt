@@ -21,7 +21,8 @@ class ChapterOrderTest {
         check("allChapters sorted", b.allChapters == listOf("فصل اول", "فصل سوم"))
         // کتاب‌ها به ترتیب الفبای فارسی
         val bs = ExamStore.ordered(listOf(Book("ریاضی", emptyList()), Book("آمار", emptyList()), Book("ادبیات", emptyList()), Book("پیام", emptyList())))
-        check("books alphabetical", bs.map { it.name } == listOf("ادبیات", "آمار", "پیام", "ریاضی")   // آ مثل ا حساب می‌شود: «ادبیات» پیش از «آمار» (د پیش از م))
+        // آ مثل ا حساب می‌شود: «ادبیات» پیش از «آمار» (د پیش از م)
+        check("books alphabetical", bs.map { it.name } == listOf("ادبیات", "آمار", "پیام", "ریاضی"))
         Chk.assertNone()
     }
 }
