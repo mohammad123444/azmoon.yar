@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -80,6 +81,7 @@ fun TeacherAnalysisScreen(
     var pickBookId by remember { mutableStateOf("") }
     var yearText by remember { mutableStateOf("") }
     var noteText by remember { mutableStateOf("") }
+    var teacherText by remember { mutableStateOf("") }
     // خروجی/ورودی متنی: انتقال تحلیل‌ها بین گوشی‌ها و همکارها
     var exportOpen by remember { mutableStateOf(false) }
     var exportBook by remember { mutableStateOf<String?>(null) }
@@ -115,6 +117,7 @@ fun TeacherAnalysisScreen(
                 pickBookId = libBooks.firstOrNull()?.id.orEmpty()
                 yearText = PersianDate.parts(System.currentTimeMillis()).year
                 noteText = ""
+                teacherText = ""
                 newOpen = true
             },
             enabled = libBooks.isNotEmpty(),
@@ -172,7 +175,24 @@ fun TeacherAnalysisScreen(
                     fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = Ds.spaceSm)
                 )
-                items.sortedWith(compareByDescending<TeacherAnalysis> { it.year }.thenByDescending { it.createdAt }).forEach { a ->
+                // فیلتر معلم و سال (فقط وقتی بیش از یک گزینه هست)
+                var fTeacher by remember(title) { mutableStateOf("") }
+                var fYear by remember(title) { mutableStateOf("") }
+                val teachers = items.map { it.teacher.trim() }.filter { it.isNotEmpty() }.distinct()
+                val years = items.map { it.yearLabel }.distinct()
+                if (teachers.size > 1) {
+                    FilterRow("معلم", teachers, fTeacher) { fTeacher = it }
+                }
+                if (years.size > 1) {
+                    FilterRow("سال", years, fYear) { fYear = it }
+                }
+                val shownItems = items.filter {
+                    (fTeacher.isEmpty() || it.teacher.trim() == fTeacher) && (fYear.isEmpty() || it.yearLabel == fYear)
+                }
+                if (shownItems.isEmpty()) {
+                    Text("موردی با این فیلتر نیست.", fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                shownItems.sortedWith(compareByDescending<TeacherAnalysis> { it.year }.thenByDescending { it.createdAt }).forEach { a ->
                     val sp = TeacherAnalysisStore.specOf(a)
                     val samples = savedTeacherSamples(context, a.id).size
                     val lines = ArrayList<String>()
@@ -181,7 +201,7 @@ fun TeacherAnalysisScreen(
                     if (a.note.isNotBlank()) lines.add(a.note)
                     ItemCard(
                         icon = if (sp == null) "⏳" else "✅",
-                        title = "سال ${a.yearLabel}",
+                        title = "سال ${a.yearLabel}" + if (a.teacher.isNotBlank()) " • ${a.teacher}" else "",
                         subtitle = lines.joinToString("\n"),
                         showSubtitle = true,
                         onClick = { onOpen(a.id) }
@@ -372,10 +392,11 @@ fun TeacherAnalysisScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    TeacherField(teacherText, { teacherText = it }, TeacherAnalysisStore.knownTeachers(all))
                     OutlinedTextField(
                         value = noteText,
                         onValueChange = { noteText = it.take(60) },
-                        label = { Text("توضیح اختیاری (نام معلم، مدرسه، ...)") },
+                        label = { Text("توضیح اختیاری (مدرسه، ...)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -387,7 +408,7 @@ fun TeacherAnalysisScreen(
                     onClick = {
                         val b = libBooks.firstOrNull { it.id == pickBookId }
                         if (b != null) {
-                            val a = TeacherAnalysisStore.create(context, b.id, b.title, yearText, noteText)
+                            val a = TeacherAnalysisStore.create(context, b.id, b.title, yearText, noteText, teacherText)
                             newOpen = false
                             tick++
                             onOpen(a.id)
@@ -427,6 +448,8 @@ fun TeacherAnalysisEditScreen(
 
     var yearText by remember(a.id) { mutableStateOf(a.year) }
     var noteText by remember(a.id) { mutableStateOf(a.note) }
+    var teacherText by remember(a.id) { mutableStateOf(a.teacher) }
+    val knownTeachers = remember(a.id, tick) { TeacherAnalysisStore.knownTeachers(TeacherAnalysisStore.loadAll(context)) }
     var total by remember { mutableIntStateOf(0) }
     var from by remember { mutableStateOf("") }
     var to by remember { mutableStateOf("") }
@@ -437,6 +460,9 @@ fun TeacherAnalysisEditScreen(
     var partsOpen by remember { mutableStateOf(false) }
     var partsText by remember { mutableStateOf("") }
     var deleteAsk by remember { mutableStateOf(false) }
+    // نتیجهٔ اعتبارسنجیِ متن چسبانده‌شده؛ اگر هشدار مهم دارد تا تأیید معلم ثبت نمی‌شود
+    var pending by remember { mutableStateOf<Pair<String, com.example.quizapp.SpecCheck.Result>?>(null) }
+    var problemInfo by remember { mutableStateOf<List<String>?>(null) }
     var viewOpen by remember { mutableStateOf(false) }
 
     suspend fun reloadSamples(fs: List<File>) {
@@ -474,7 +500,7 @@ fun TeacherAnalysisEditScreen(
     }
 
     fun saveInfo() {
-        TeacherAnalysisStore.update(context, a.copy(year = yearText.trim(), note = noteText.trim()))
+        TeacherAnalysisStore.update(context, a.copy(year = yearText.trim(), note = noteText.trim(), teacher = teacherText.trim()))
         tick++
     }
 
@@ -509,24 +535,39 @@ fun TeacherAnalysisEditScreen(
         }
     }
 
+    fun saveSpec(raw: String, parsed: TeacherSpec) {
+        TeacherAnalysisStore.update(context, a.copy(raw = raw, parts = ""))
+        tick++
+        Toast.makeText(context, "تحلیل ثبت شد: ${parsed.total} سوال", Toast.LENGTH_LONG).show()
+    }
+
+    fun copyFixMessage(problems: List<String>) {
+        try {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("fix", com.example.quizapp.SpecCheck.fixMessage(problems)))
+            Toast.makeText(context, "پیام اصلاح کپی شد؛ برای هوش مصنوعی بفرستید", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) { }
+    }
+
     fun pasteSpec() {
         val raw = try {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
         } catch (e: Exception) { "" }
-        val parsed = if (raw.isBlank()) null else TeacherSpec.parse(raw)
-        if (parsed == null) {
-            Toast.makeText(
-                context,
-                if (raw.isBlank()) "چیزی کپی نشده است؛ جواب هوش مصنوعی را کپی کنید و دوباره بزنید"
-                else "مشخصات آزمون در متن کپی‌شده پیدا نشد؛ کل بلاک جواب را کپی کنید",
-                Toast.LENGTH_LONG
-            ).show()
+        if (raw.isBlank()) {
+            Toast.makeText(context, "چیزی کپی نشده است؛ جواب هوش مصنوعی را کپی کنید و دوباره بزنید", Toast.LENGTH_LONG).show()
             return
         }
-        TeacherAnalysisStore.update(context, a.copy(raw = raw, parts = ""))
-        tick++
-        Toast.makeText(context, "تحلیل ثبت شد: ${parsed.total} سوال", Toast.LENGTH_LONG).show()
+        val res = com.example.quizapp.SpecCheck.check(raw)
+        val parsed = res.spec
+        when {
+            parsed == null -> problemInfo = res.errors
+            res.serious.isNotEmpty() -> pending = raw to res
+            else -> {
+                saveSpec(raw, parsed)
+                if (res.minor.isNotEmpty()) Toast.makeText(context, "نکته: " + res.minor.first(), Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     Column(
@@ -550,17 +591,20 @@ fun TeacherAnalysisEditScreen(
                 label = { Text("سال") }, singleLine = true, modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(8.dp))
+            TeacherField(teacherText, { teacherText = it }, knownTeachers)
+            Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = noteText, onValueChange = { noteText = it.take(60) },
-                label = { Text("توضیح اختیاری (نام معلم، مدرسه، ...)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                label = { Text("توضیح اختیاری (مدرسه، ...)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
             )
-            if (yearText.trim() != a.year || noteText.trim() != a.note) {
+            if (yearText.trim() != a.year || noteText.trim() != a.note || teacherText.trim() != a.teacher) {
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = { saveInfo() },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
-                ) { Text("ذخیرهٔ سال و توضیح") }
+                ) { Text("ذخیرهٔ سال، معلم و توضیح") }
             }
         }
 
@@ -739,6 +783,55 @@ fun TeacherAnalysisEditScreen(
         )
     }
 
+    problemInfo?.let { errs ->
+        AlertDialog(
+            onDismissRequest = { problemInfo = null },
+            title = { Text("مشخصات خوانده نشد", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    errs.forEach { Text("• $it", fontSize = Ds.fsBody, lineHeight = 20.sp) }
+                    Text(
+                        "کل جواب هوش مصنوعی را از «مشخصات آزمون معلم» تا آخرین خط کپی کنید. یا پیام اصلاح را برایش بفرستید تا دوباره بنویسد.",
+                        fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { copyFixMessage(errs); problemInfo = null }) { Text("کپی پیام اصلاح") } },
+            dismissButton = { TextButton(onClick = { problemInfo = null }) { Text("بستن") } }
+        )
+    }
+
+    pending?.let { (raw, res) ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text("این متن ناقص یا ناهماهنگ است", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    res.serious.forEach { Text("⚠️ $it", fontSize = Ds.fsBody, lineHeight = 20.sp) }
+                    res.minor.forEach {
+                        Text("• $it", fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(
+                        "بهتر است پیام اصلاح را برای هوش مصنوعی بفرستید و جواب درست را دوباره بچسبانید. اگر مطمئنید، می‌توانید همین را ثبت کنید.",
+                        fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { copyFixMessage(res.problems); pending = null }) { Text("کپی پیام اصلاح") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    res.spec?.let { saveSpec(raw, it) }
+                    pending = null
+                }) { Text("ثبت با همین حال", color = Danger) }
+            }
+        )
+    }
+
     if (deleteAsk) {
         AlertDialog(
             onDismissRequest = { deleteAsk = false },
@@ -753,5 +846,49 @@ fun TeacherAnalysisEditScreen(
             },
             dismissButton = { TextButton(onClick = { deleteAsk = false }) { Text("انصراف") } }
         )
+    }
+}
+
+/** فیلد «معلم» با پیشنهادِ نام‌های ثبت‌شده (تا یک نام به چند شکل نوشته نشود) */
+@Composable
+private fun TeacherField(value: String, onChange: (String) -> Unit, known: List<String>) {
+    Column {
+        OutlinedTextField(
+            value = value, onValueChange = { onChange(it.take(40)) },
+            label = { Text("معلم (اختیاری)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+        )
+        val sugg = known.filter { it != value.trim() }.take(8)
+        if (sugg.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                sugg.forEach { n -> OutlinedButton(onClick = { onChange(n) }) { Text(n, maxLines = 1, fontSize = Ds.fsSmall) } }
+            }
+        }
+    }
+}
+
+/** ردیف فیلتر: «همه» و هر گزینه؛ گزینهٔ انتخاب‌شده سبز است. انتخاب دوباره‌اش فیلتر را برمی‌دارد */
+@Composable
+private fun FilterRow(label: String, options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label + ":", fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        (listOf("") + options).forEach { o ->
+            val on = o == selected
+            val text = if (o.isEmpty()) "همه" else o
+            if (on) {
+                Button(
+                    onClick = { onSelect("") },
+                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                ) { Text(text, maxLines = 1, fontSize = Ds.fsSmall) }
+            } else {
+                OutlinedButton(onClick = { onSelect(o) }) { Text(text, maxLines = 1, fontSize = Ds.fsSmall) }
+            }
+        }
     }
 }

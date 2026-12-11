@@ -22,7 +22,7 @@ android {
         targetSdk = 34
         // در GitHub Actions با هر بیلد خودکار بالا می‌رود تا نسخهٔ جدید روی قبلی نصب شود
         versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1) + 1000
-        versionName = "168" // باید با README و آخرین CHANGES-vN.md یکی باشد (tools/check-version.sh)
+        versionName = "172" // باید با README و آخرین CHANGES-vN.md یکی باشد (tools/check-version.sh)
     }
 
     // امضای ثابت: بدون آن، هر بیلد با کلید متفاوت امضا می‌شود و به‌روزرسانی ممکن نیست

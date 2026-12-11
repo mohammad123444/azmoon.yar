@@ -153,6 +153,7 @@ fun QuizScreen(
             QuizReview(questions = questions, results = results, onBack = { reviewing = false })
         } else {
             QuizResult(
+                bookName = bookName,
                 stats = stats,
                 total = total,
                 correct = results.values.count { it },
@@ -353,6 +354,7 @@ fun QuizScreen(
 
 @Composable
 private fun QuizResult(
+    bookName: String,
     stats: StudyStats.Snap?,
     total: Int,
     correct: Int,
@@ -381,6 +383,10 @@ private fun QuizResult(
                     Spacer(Modifier.height(Ds.spaceMd))
                     StreakResultChip(stats)
                 }
+                if (bookName.isNotBlank() && total > 0) {
+                    Spacer(Modifier.height(Ds.spaceMd))
+                    NextLevelCard(bookName, percent)
+                }
             }
 
             Spacer(Modifier.height(8.dp))
@@ -395,6 +401,43 @@ private fun QuizResult(
             }
         }
         if (good) FinishBurst(Modifier.fillMaxSize())
+    }
+}
+
+/** بازخورد بعد از آزمون: «آزمون بعدی چطور باشد؟» (مشابه، سخت‌تر، آسان‌تر)؛ انتخاب برای ساختن پیام آزمون بعدی یادآوری می‌شود */
+@Composable
+private fun NextLevelCard(bookName: String, percent: Int) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var picked by remember(bookName) { mutableStateOf(com.example.quizapp.NextLevelStore.get(context, bookName)) }
+    val suggested = remember(percent) { com.example.quizapp.NextLevelStore.suggest(percent) }
+    androidx.compose.material3.Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(Ds.spaceMd), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("آزمون بعدی چطور باشد؟", fontWeight = FontWeight.Bold, fontSize = Ds.fsBody)
+            Text(
+                "پیشنهاد: ${suggested.label}",
+                fontSize = Ds.fsCaption, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.example.quizapp.NextLevel.values().forEach { lv ->
+                    val on = picked == lv
+                    val pick = {
+                        picked = if (on) null else lv
+                        com.example.quizapp.NextLevelStore.set(context, bookName, picked)
+                    }
+                    if (on) {
+                        androidx.compose.material3.Button(
+                            onClick = pick, modifier = Modifier.weight(1f),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = Color.White)
+                        ) { Text(lv.label, maxLines = 1, fontSize = Ds.fsSmall) }
+                    } else {
+                        androidx.compose.material3.OutlinedButton(onClick = pick, modifier = Modifier.weight(1f)) {
+                            Text(lv.label, maxLines = 1, fontSize = Ds.fsSmall)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

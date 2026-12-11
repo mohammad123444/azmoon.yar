@@ -52,7 +52,7 @@ object ExamPrompts {
     fun build(
         test: Int, essay: Int, answers: Boolean, analysis: Boolean, summary: Boolean,
         skip: List<String> = emptyList(),
-        blank: Int = 0, tf: Int = 0, spec: TeacherSpec? = null
+        blank: Int = 0, tf: Int = 0, spec: TeacherSpec? = null, level: NextLevel? = null
     ): String {
         if (summary) return buildSummary(skip)
         val counts = linkedMapOf(
@@ -130,6 +130,7 @@ object ExamPrompts {
         } else {
             sb.append("- سوال‌ها تکراری نباشند. ترتیب سوال‌ها همان ترتیب نوع‌ها در «مشخصات آزمون معلم» است و درون هر نوع هم ترتیب «از آسان به سخت» لازم نیست؛ سختی را طبق مشخصات نمونه تنظیم کن. توزیع سوال‌ها بین بخش‌های کتاب هم طبق «نقشهٔ موضوع‌ها» باشد، نه به‌طور مساوی.\n")
         }
+        NextLevelStore.rule(level, spec != null)?.let { sb.append(it) }
         sb.append("- سوال‌ها را پشت‌سرهم از ۱ تا $total شماره‌گذاری کن، به شکل «1. متن سوال». بین دسته‌ها عنوان یا خط توضیح ننویس؛ هر سوال با شمارهٔ خودش شروع شود و دستورِ نوع سوال داخل خودِ همان سوال بیاید.\n")
         if (t > 0) {
             sb.append("- ${range(SpecType.TEST)} تستی چهارگزینه‌ای‌اند: هر سوال تستی دقیقاً ۴ گزینه داشته باشد؛ هر گزینه در یک خط جدا با برچسب «الف) ب) ج) د)».\n")

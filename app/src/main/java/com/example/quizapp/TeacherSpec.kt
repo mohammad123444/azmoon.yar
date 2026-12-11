@@ -288,15 +288,21 @@ class TeacherSpec(
          * چند «مشخصات» (مثلاً آزمون‌های چند سال) را یکی می‌کند: تعدادِ هر نوع میانگینِ سال‌هایی است که آن نوع را داشته‌اند،
          * بارم و دستورها از اولین سالی که نوشته، و نقشهٔ موضوع‌ها و بخش‌های کتاب جمعِ همه است.
          */
-        fun merge(list: List<TeacherSpec>): TeacherSpec? {
+        fun merge(list: List<TeacherSpec>, weights: List<Double>? = null): TeacherSpec? {
             if (list.isEmpty()) return null
             if (list.size == 1) return list[0]
+            // وزن هر مشخصات (مثلاً سال تازه‌تر بیشتر)؛ بدون وزن یا با وزن‌های ناهماهنگ، همه برابرند = میانگین ساده
+            val w = if (weights != null && weights.size == list.size) weights.map { it.coerceAtLeast(0.01) } else list.map { 1.0 }
+            val meanW = w.average()
             val counts = LinkedHashMap<SpecType, Int>()
             val bareme = HashMap<SpecType, String>()
             val phrases = HashMap<SpecType, String>()
             for (t in DEFAULT_ORDER) {
-                val vals = list.map { it.counts[t] ?: 0 }.filter { it > 0 }
-                if (vals.isNotEmpty()) counts[t] = Math.round(vals.sum().toDouble() / vals.size).toInt().coerceAtLeast(1)
+                val idx = list.indices.filter { (list[it].counts[t] ?: 0) > 0 }
+                if (idx.isNotEmpty()) {
+                    val num = idx.sumOf { w[it] * (list[it].counts[t] ?: 0) }
+                    counts[t] = Math.round(num / idx.sumOf { w[it] }).toInt().coerceAtLeast(1)
+                }
                 list.firstNotNullOfOrNull { it.bareme[t]?.takeIf { b -> b.isNotBlank() } }?.let { bareme[t] = it }
                 list.firstNotNullOfOrNull { it.phrases[t]?.takeIf { b -> b.isNotBlank() } }?.let { phrases[t] = it }
             }
@@ -305,8 +311,8 @@ class TeacherSpec(
             val levels = list.map { it.levels }.filter { it.isNotBlank() }.distinct().joinToString(" / ")
             val difficulty = list.map { it.difficulty }.filter { it.isNotBlank() }.distinct().joinToString(" / ")
             val topics = list.flatMap { it.topics }
-            val parts = LinkedHashMap<String, Int>()
-            for (sp in list) for ((k, v) in sp.effectiveParts()) parts[k] = (parts[k] ?: 0) + v
+            val parts = LinkedHashMap<String, Double>()
+            for ((i, sp) in list.withIndex()) for ((k, v) in sp.effectiveParts()) parts[k] = (parts[k] ?: 0.0) + v * (w[i] / meanW)
             // نمونه‌های سبک: از هر سال به نوبت (تا هر سال سهمی داشته باشد) و حداکثر MAX_STYLE برای هر نوع
             val style = ArrayList<StyleSample>()
             for (t in DEFAULT_ORDER) {
@@ -325,12 +331,19 @@ class TeacherSpec(
                 if (d.isNotEmpty()) notes[t] = d.joinToString(" / ").take(MAX_NOTE_LEN * 2)
             }
             return TeacherSpec(counts, bareme, order, levels, difficulty, phrases, topics)
-                .withParts(parts.map { it.key to it.value })
+                .withParts(parts.map { it.key to Math.round(it.value).toInt().coerceAtLeast(1) })
                 .also {
                     it.styleSamples = style; it.styleNotes = notes
-                    it.negativePct = list.mapNotNull { sp -> sp.negativePct }.takeIf { l -> l.isNotEmpty() }?.let { l -> Math.round(l.sum().toDouble() / l.size).toInt() }
-                    it.allNonePct = list.mapNotNull { sp -> sp.allNonePct }.takeIf { l -> l.isNotEmpty() }?.let { l -> Math.round(l.sum().toDouble() / l.size).toInt() }
+                    it.negativePct = weightedPct(list, w) { sp -> sp.negativePct }
+                    it.allNonePct = weightedPct(list, w) { sp -> sp.allNonePct }
                 }
+        }
+
+        /** میانگین وزنیِ یک درصد (فقط مشخصاتی که آن را گفته‌اند)؛ null = هیچ‌کدام نگفته‌اند */
+        private fun weightedPct(list: List<TeacherSpec>, w: List<Double>, sel: (TeacherSpec) -> Int?): Int? {
+            val idx = list.indices.filter { sel(list[it]) != null }
+            if (idx.isEmpty()) return null
+            return Math.round(idx.sumOf { w[it] * (sel(list[it]) ?: 0) } / idx.sumOf { w[it] }).toInt()
         }
 
         /**

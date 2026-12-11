@@ -17,7 +17,9 @@ data class TeacherAnalysis(
     val note: String = "",
     val raw: String = "",
     val parts: String = "",
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    /** نام معلم (فیلد جدا از «توضیح»)؛ برای فیلتر معلم و سال در شبیه‌سازی. خالی = ثبت نشده */
+    val teacher: String = ""
 ) {
     val analyzed: Boolean get() = raw.isNotBlank() && TeacherSpec.parse(raw) != null
     val yearLabel: String get() = year.ifBlank { "بدون سال" }
@@ -89,10 +91,10 @@ object TeacherAnalysisStore {
     fun get(context: Context, id: String): TeacherAnalysis? = loadAll(context).firstOrNull { it.id == id }
 
     /** تحلیل تازه (هنوز بدون مشخصات) می‌سازد و برمی‌گرداند */
-    fun create(context: Context, bookId: String, bookTitle: String, year: String, note: String = ""): TeacherAnalysis {
+    fun create(context: Context, bookId: String, bookTitle: String, year: String, note: String = "", teacher: String = ""): TeacherAnalysis {
         val a = TeacherAnalysis(
             id = "a" + System.currentTimeMillis() + "-" + java.util.UUID.randomUUID().toString().take(6), bookId = bookId, bookTitle = bookTitle,
-            year = year.trim(), note = note.trim(), createdAt = System.currentTimeMillis()
+            year = year.trim(), note = note.trim(), createdAt = System.currentTimeMillis(), teacher = teacher.trim()
         )
         saveAll(context, loadAll(context) + a)
         return a
@@ -111,6 +113,11 @@ object TeacherAnalysisStore {
     fun forBook(context: Context, title: String): List<TeacherAnalysis> =
         loadAll(context).filter { it.bookTitle == title }.sortedWith(compareByDescending<TeacherAnalysis> { it.year }.thenByDescending { it.createdAt })
 
+    /** نام معلم‌هایی که تا حالا ثبت شده‌اند (برای پیشنهادِ بی‌غلط‌نویسی)، بدون تکرار و به ترتیب پرتکرارتر */
+    fun knownTeachers(list: List<TeacherAnalysis>): List<String> =
+        list.map { it.teacher.trim() }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount()
+            .entries.sortedByDescending { it.value }.map { it.key }
+
     /** مشخصاتِ یک تحلیل (با اصلاحِ دستیِ بخش‌ها)؛ null = هنوز تحلیل نشده */
     fun specOf(a: TeacherAnalysis): TeacherSpec? {
         val sp = TeacherSpec.parse(a.raw) ?: return null
@@ -121,6 +128,42 @@ object TeacherAnalysisStore {
 
     /** چند تحلیل (مثلاً چند سال) را یکی می‌کند: میانگین تعدادها و جمع نقشهٔ موضوع‌ها */
     fun merged(list: List<TeacherAnalysis>): TeacherSpec? = TeacherSpec.merge(list.mapNotNull { specOf(it) })
+
+    /** سالِ یک تحلیل به‌صورت عدد (۱۴۰۳، 1403، «۱۴۰۲-۱۴۰۳» ← بزرگ‌ترین)؛ null = سال خوانده نشد */
+    fun yearOf(a: TeacherAnalysis): Int? {
+        val sb = StringBuilder()
+        for (ch in a.year) sb.append(
+            when (ch) { in '۰'..'۹' -> '0' + (ch - '۰'); in '٠'..'٩' -> '0' + (ch - '٠'); else -> ch }
+        )
+        return Regex("(?<!\\d)\\d{4}(?!\\d)").findAll(sb).mapNotNull { it.value.toIntOrNull() }.maxOrNull()
+    }
+
+    /**
+     * وزنِ هر تحلیل بر پایهٔ تازگی سال: تازه‌ترین سال ۱، سال‌های بعدی ۰٫۷، ۰٫۵ و ۰٫۳۵ (سال‌های قدیمی‌تر هم ۰٫۳۵)،
+     * بدون سال ۰٫۳۵. چند تحلیل در یک سال هم‌وزن‌اند. ورودی باید از تازه به قدیم مرتب باشد.
+     */
+    fun yearWeights(sorted: List<TeacherAnalysis>): List<Double> {
+        val years = sorted.map { yearOf(it) }
+        val distinct = years.filterNotNull().distinct().sortedDescending()
+        val steps = doubleArrayOf(1.0, 0.7, 0.5, 0.35)
+        return years.map { y -> if (y == null) steps[3] else steps[distinct.indexOf(y).coerceAtMost(3)] }
+    }
+
+    /** ادغام بر پایهٔ حالتِ انتخابیِ سال‌ها (میانگین ساده، تازه‌ترها بیشتر، یا فقط آخرین سال) */
+    fun mergedBy(list: List<TeacherAnalysis>, mode: YearMode): TeacherSpec? {
+        val ready = list.filter { specOf(it) != null }
+            .sortedWith(compareByDescending<TeacherAnalysis> { yearOf(it) ?: -1 }.thenByDescending { it.createdAt })
+        if (ready.isEmpty()) return null
+        return when (mode) {
+            YearMode.AVERAGE -> TeacherSpec.merge(ready.mapNotNull { specOf(it) })
+            YearMode.RECENT -> TeacherSpec.merge(ready.mapNotNull { specOf(it) }, yearWeights(ready))
+            YearMode.LAST -> {
+                val top = yearOf(ready.first())
+                val pick = if (top == null) listOf(ready.first()) else ready.filter { yearOf(it) == top }
+                TeacherSpec.merge(pick.mapNotNull { specOf(it) })
+            }
+        }
+    }
 
     /**
      * مشخصاتی که پیش از این مستقیم در پنجرهٔ شبیه‌سازی ثبت شده بود (به ازای هر کتاب) را یک بار به این فهرست می‌آورد
@@ -147,5 +190,16 @@ object TeacherAnalysisStore {
             mine.edit().putBoolean(flag, true).apply()
         }
         if (changed) saveAll(context, list)
+    }
+}
+
+/** چگونگی ترکیبِ چند سال تحلیل در «شبیه‌سازی آزمون معلم» */
+enum class YearMode(val label: String) {
+    AVERAGE("میانگین ساده"),
+    RECENT("تازه‌ترها بیشتر"),
+    LAST("فقط آخرین سال");
+
+    companion object {
+        fun of(name: String?): YearMode = values().firstOrNull { it.name == name } ?: RECENT
     }
 }

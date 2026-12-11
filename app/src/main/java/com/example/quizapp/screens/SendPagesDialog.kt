@@ -136,8 +136,12 @@ fun SendPagesDialog(
             }
         )
     }
-    val spec: com.example.quizapp.TeacherSpec? = remember(selectedIds, analyses) {
-        if (teacherSim) com.example.quizapp.TeacherAnalysisStore.merged(analyses.filter { it.id in selectedIds }) else null
+    // چند سال چطور ترکیب شوند: تازه‌ترها بیشتر (پیش‌فرض)، میانگین ساده، یا فقط آخرین سال
+    // سختیِ آزمون بعدی (از بازخوردِ بعد از آزمون؛ اینجا قابل تغییر یا برداشتن است)
+    var nextLevel by remember { mutableStateOf(com.example.quizapp.NextLevel.of(prefs.getString(com.example.quizapp.NextLevelStore.key(baseName), null))) }
+    var yearMode by remember { mutableStateOf(com.example.quizapp.YearMode.of(prefs.getString("sim_year_mode@$bookKey", null))) }
+    val spec: com.example.quizapp.TeacherSpec? = remember(selectedIds, analyses, yearMode) {
+        if (teacherSim) com.example.quizapp.TeacherAnalysisStore.mergedBy(analyses.filter { it.id in selectedIds }, yearMode) else null
     }
 
     // «تنظیمات بیشتر» تا وقتی چیزی انتخاب نشده بسته است تا پنجره شلوغ نباشد
@@ -185,7 +189,8 @@ fun SendPagesDialog(
             skip = skipList(),
             blank = if (tickBlank) (countBlank.toIntOrNull() ?: 0) else 0,
             tf = if (tickTf) (countTf.toIntOrNull() ?: 0) else 0,
-            spec = if (teacherSim) rangeSpec(sp) else null
+            spec = if (teacherSim) rangeSpec(sp) else null,
+            level = nextLevel
         )
         prefs.edit()
             .putString("p_skip_v2@$bookKey", com.example.quizapp.PrefLists.json(skipChosen)).putString("p_skip_custom@$bookKey", skipCustom)
@@ -216,7 +221,12 @@ fun SendPagesDialog(
     fun select(ids: Set<String>) {
         selectedIds = ids
         prefs.edit().putString("sim_sel_v2@$bookKey", com.example.quizapp.PrefLists.json(ids)).apply()
-        applySpec(com.example.quizapp.TeacherAnalysisStore.merged(analyses.filter { it.id in ids }))
+        applySpec(com.example.quizapp.TeacherAnalysisStore.mergedBy(analyses.filter { it.id in ids }, yearMode))
+    }
+    fun selectMode(m: com.example.quizapp.YearMode) {
+        yearMode = m
+        prefs.edit().putString("sim_year_mode@$bookKey", m.name).apply()
+        applySpec(com.example.quizapp.TeacherAnalysisStore.mergedBy(analyses.filter { it.id in selectedIds }, m))
     }
     LaunchedEffect(Unit) {
         // بار اولی که تحلیل هست و هیچ نوع سوالی انتخاب نشده، تعدادها از تحلیل پر می‌شوند
@@ -483,20 +493,58 @@ fun SendPagesDialog(
                                     ) { Text("📊 رفتن به تحلیل آزمون‌های معلم", fontWeight = FontWeight.Bold) }
                                 } else {
                                     Text(
-                                        "کتاب: $baseName. سال‌هایی را که الگوی معلم از آن‌ها گرفته شود انتخاب کنید (اگر چند سال انتخاب شود، میانگین آن‌ها حساب می‌شود).",
+                                        "کتاب: $baseName. معلم یا سال‌هایی را که الگو از آن‌ها گرفته شود انتخاب کنید.",
                                         fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Spacer(Modifier.height(8.dp))
+                                    // فیلتر معلم: با یک ضربه فقط تحلیل‌های همان معلم (همهٔ سال‌هایش) انتخاب می‌شود
+                                    val teachers = analyses.map { it.teacher.trim() }.filter { it.isNotEmpty() }.distinct()
+                                    if (teachers.isNotEmpty() && (teachers.size > 1 || analyses.any { it.teacher.isBlank() })) {
+                                        SendLabel("معلم")
+                                        val allIds = analyses.map { it.id }.toSet()
+                                        val opts = listOf("" to allIds) + teachers.map { t -> t to analyses.filter { it.teacher.trim() == t }.map { it.id }.toSet() }
+                                        opts.chunked(2).forEach { pair ->
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                pair.forEach { (name, ids) ->
+                                                    SelectChip(if (name.isEmpty()) "همه" else name, selectedIds == ids, true, Modifier.weight(1f)) { select(ids) }
+                                                }
+                                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                            }
+                                            Spacer(Modifier.height(8.dp))
+                                        }
+                                        SendLabel("سال")
+                                    }
                                     analyses.chunked(2).forEach { pair ->
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             pair.forEach { an ->
-                                                val label = an.yearLabel + if (an.note.isNotBlank()) " (" + an.note.take(12) + ")" else ""
+                                                val label = an.yearLabel + when {
+                                                    an.teacher.isNotBlank() -> " · " + an.teacher.take(12)
+                                                    an.note.isNotBlank() -> " (" + an.note.take(12) + ")"
+                                                    else -> ""
+                                                }
                                                 SelectChip(label, an.id in selectedIds, true, Modifier.weight(1f)) {
                                                     val next = if (an.id in selectedIds) selectedIds - an.id else selectedIds + an.id
                                                     if (next.isNotEmpty()) select(next)
                                                 }
                                             }
                                             if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                    }
+                                    if (selectedIds.size > 1) {
+                                        Text(
+                                            when (yearMode) {
+                                                com.example.quizapp.YearMode.AVERAGE -> "همهٔ سال‌های انتخاب‌شده برابر حساب می‌شوند."
+                                                com.example.quizapp.YearMode.RECENT -> "سال تازه‌تر وزن بیشتری دارد؛ سال‌های قدیمی‌تر کمتر اثر می‌گذارند."
+                                                com.example.quizapp.YearMode.LAST -> "فقط تازه‌ترین سالِ انتخاب‌شده به کار می‌رود."
+                                            },
+                                            fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            com.example.quizapp.YearMode.values().forEach { m ->
+                                                SelectChip(m.label, yearMode == m, true, Modifier.weight(1f)) { selectMode(m) }
+                                            }
                                         }
                                         Spacer(Modifier.height(8.dp))
                                     }
@@ -629,6 +677,30 @@ fun SendPagesDialog(
                                 }
 
                                 if (!teacherSim) SkipBlock()
+                            }
+
+                            if (!tickSummary) {
+                            SendCard {
+                                SendTitle("🎚️ سختیِ آزمون بعدی")
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    "نسبت به آزمونی که دانش‌آموز داده؛ روی گزینهٔ انتخاب‌شده دوباره بزنید تا برداشته شود.",
+                                    fontSize = Ds.fsCaption, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    com.example.quizapp.NextLevel.values().forEach { lv ->
+                                        SelectChip(lv.label, nextLevel == lv, true, Modifier.weight(1f)) {
+                                            nextLevel = if (nextLevel == lv) null else lv
+                                            prefs.edit().apply {
+                                                if (nextLevel == null) remove(com.example.quizapp.NextLevelStore.key(baseName))
+                                                else putString(com.example.quizapp.NextLevelStore.key(baseName), nextLevel!!.name)
+                                            }.apply()
+                                            regen()
+                                        }
+                                    }
+                                }
+                            }
                             }
 
                             // مقصد جواب: کتاب و فصلی که آزمون بعداً در آن ساخته می‌شود

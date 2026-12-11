@@ -23,7 +23,7 @@ object TeacherAnalysisExchange {
             arr.put(
                 JSONObject().put("id", it.id).put("bookId", it.bookId).put("bookTitle", it.bookTitle)
                     .put("year", it.year).put("note", it.note).put("raw", it.raw).put("parts", it.parts)
-                    .put("createdAt", it.createdAt)
+                    .put("createdAt", it.createdAt).put("teacher", it.teacher)
             )
         }
         return arr
@@ -55,7 +55,7 @@ object TeacherAnalysisExchange {
                 TeacherAnalysis(
                     id = id, bookId = f("bookId"), bookTitle = title, year = f("year"), note = f("note"),
                     raw = raw, parts = o.optString("parts").let { if (sanitize) it.take(MAX_RAW) else it },
-                    createdAt = o.optLong("createdAt", 0L)
+                    createdAt = o.optLong("createdAt", 0L), teacher = f("teacher")
                 )
             )
         }
@@ -119,6 +119,7 @@ object TeacherAnalysisExchange {
                     raw = cur.raw.ifBlank { a.raw },
                     parts = if (cur.raw.isBlank() || sameRaw(cur.raw, a.raw)) cur.parts.ifBlank { a.parts } else cur.parts,
                     note = cur.note.ifBlank { a.note },
+                    teacher = cur.teacher.ifBlank { a.teacher },
                     year = cur.year.ifBlank { a.year }
                 )
                 if (next != cur) { list[i] = next; filled++ } else same++
