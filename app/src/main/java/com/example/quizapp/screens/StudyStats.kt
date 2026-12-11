@@ -139,7 +139,8 @@ fun StudyStatsCard() {
         hour < 20 -> "عصر بخیر"
         else -> "شب بخیر"
     }
-    val occasion = remember { com.example.quizapp.Occasions.describe(System.currentTimeMillis()) }
+    val shown = remember { com.example.quizapp.Occasions.describeDay(System.currentTimeMillis()) }
+    val occasion = shown.text
     val onHero = Color.White
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -158,10 +159,17 @@ fun StudyStatsCard() {
             )
             if (occasion.isNotBlank()) {
                 Spacer(Modifier.height(Ds.spaceSm))
+                // روز تعطیل: متن قرمز روی یک نوار روشن (روی سبز تیره خوانا بماند)
+                val holidayRed = Color(0xFFC62828)
                 Text(
                     "📅 " + occasion,
-                    color = onHero, fontSize = Ds.fsBody, fontWeight = FontWeight.Medium,
-                    maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    color = if (shown.holiday) holidayRed else onHero,
+                    fontSize = Ds.fsBody,
+                    fontWeight = if (shown.holiday) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = if (shown.holiday)
+                        Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.95f)).padding(horizontal = 10.dp, vertical = 4.dp)
+                    else Modifier
                 )
             }
         }

@@ -21,6 +21,14 @@ class OccasionsTest {
         check("describe has countdown or today", d.contains("روز دیگر") || d.startsWith("فردا") || d.isNotBlank())
         // روزِ مناسبت‌دار: خودش را نشان بدهد (۲۲ بهمن ۱۴۰۵ = ۱۱ فوریه ۲۰۲۷)
         check("today occasion", Occasions.describe(millis(2027, 2, 11)).contains("پیروزی انقلاب"))
+        // تعطیل رسمی قرمز می‌شود؛ مناسبتِ غیرتعطیل نه
+        check("22 Bahman is holiday", Occasions.isHoliday(1405, 11, 22))
+        check("Eid Fitr is holiday", Occasions.isHoliday(1405, 12, 19) && Occasions.isHoliday(1405, 12, 20))
+        check("13 Rajab holiday", Occasions.isHoliday(1405, 10, 2))
+        check("Teacher day not holiday", !Occasions.isHoliday(1405, 2, 12))
+        check("Yalda not holiday", !Occasions.isHoliday(1405, 9, 30))
+        check("shown holiday flag", Occasions.describeDay(millis(2027, 2, 11)).holiday)
+        check("shown non-holiday flag", !Occasions.describeDay(millis(2026, 12, 10)).holiday)
         Chk.assertNone()
     }
 }
