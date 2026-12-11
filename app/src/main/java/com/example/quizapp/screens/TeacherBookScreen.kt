@@ -146,12 +146,6 @@ fun TeacherBookScreen(
                                 renameTarget = chapter
                                 renameText = chapter
                             },
-                            MenuAction("انتقال به بالا", "▲", enabled = chapter != chapters.first()) {
-                                onBooksChange(ExamStore.moveChapter(books, bookName, chapter, -1))
-                            },
-                            MenuAction("انتقال به پایین", "▼", enabled = chapter != chapters.last()) {
-                                onBooksChange(ExamStore.moveChapter(books, bookName, chapter, 1))
-                            },
                             MenuAction("حذف فصل", "🗑", danger = true) { deleteTarget = chapter }
                         )
                     )

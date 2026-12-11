@@ -123,9 +123,9 @@ data class Book(
     /** شناسهٔ کتابِ کتابخانهٔ وصل‌شده؛ خالی اگر وصل نیست */
     val linkedId: String get() = libId.takeIf { it.isNotBlank() && it != NO_LINK }.orEmpty()
 
-    /** همهٔ فصل‌ها به ترتیب: فصل‌های ساخته‌شده + فصل‌هایی که آزمون دارند */
+    /** همهٔ فصل‌ها به ترتیب طبیعی (فصل اول، دوم، سوم …؛ یا ۱، ۲، ۱۰): فصل‌های ساخته‌شده + فصل‌هایی که آزمون دارند، هر ترتیبی که ثبت شده باشند */
     val allChapters: List<String>
-        get() = (chapters + exams.map { it.chapter }.filter { it.isNotBlank() }).distinct()
+        get() = (chapters + exams.map { it.chapter }.filter { it.isNotBlank() }).distinct().sortedWith(ChapterOrder.comparator)
 
     /** آزمون‌های قدیمی که فصل ندارند */
     val unsortedExams: List<Exam> get() = exams.filter { it.chapter.isBlank() }
@@ -269,8 +269,11 @@ object ExamStore {
             if (bid.isBlank()) state.missingId = true // کتابِ قدیمیِ بدون شناسه: یک‌بار شناسه می‌گیرد و ذخیره می‌شود
             books.add(Book(bObj.getString("name"), exams.map { stampIds(it, null) }, readStrings(bObj.optJSONArray("chapters")), bObj.optString("lib", ""), bid.ifBlank { newEntityId() }))
         }
-        return books
+        return ordered(books)
     }
+
+    /** کتاب‌ها همیشه به ترتیب حروف الفبای فارسیِ نام (فصل‌ها هم خودشان در Book.allChapters به ترتیب طبیعی‌اند) */
+    fun ordered(books: List<Book>): List<Book> = books.sortedWith { a, b -> PersianSort.compare(a.name, b.name) }
 
     /** پیش‌خوانی دیتابیس در پس‌زمینه (فقط حافظهٔ میانی را گرم می‌کند؛ چیزی پارس یا نوشته نمی‌شود) */
     fun warmUp(context: Context) { DocDb.read(context, COLL) }
@@ -330,13 +333,13 @@ object ExamStore {
             for (c in b.chapters) result = addChapter(result, b.name, c)
             for (e in b.exams) result = saveExam(result, b.name, null, e)
         }
-        return result
+        return ordered(result)
     }
 
     // ---- عملیات خالص روی فهرست (بدون تغییر فهرست اصلی) ----
 
     fun addBook(books: List<Book>, name: String): List<Book> =
-        if (books.any { it.name == name }) books else books + Book(name, emptyList())
+        if (books.any { it.name == name }) books else ordered(books + Book(name, emptyList()))
 
     /** تغییر نام کتابِ آزمون‌ها همراه با چیزهایی که با نام نگه داشته شده‌اند: مرور درس‌ها و «اشتباهات من» */
     fun renameBook(context: Context, books: List<Book>, oldName: String, newName: String): List<Book> {
@@ -469,7 +472,7 @@ object ExamStore {
      * اگر کتاب وجود نداشته باشد ساخته می‌شود.
      */
     fun saveExam(books: List<Book>, bookName: String, originalKey: String?, exam: Exam): List<Book> {
-        val withBook = if (books.any { it.name == bookName }) books else books + Book(bookName, emptyList())
+        val withBook = if (books.any { it.name == bookName }) books else ordered(books + Book(bookName, emptyList()))
         return withBook.map { book ->
             if (book.name != bookName) {
                 book

@@ -90,6 +90,38 @@ object Occasions {
         )
     )
 
+    /** روزهای تعطیل رسمی شمسی (نوروز، ۱۲ و ۱۳ فروردین، ۱۴ و ۱۵ خرداد، ۲۲ بهمن، ۲۹ اسفند) */
+    private val solarHolidays: Set<Int> = setOf(
+        k(1, 1), k(1, 2), k(1, 3), k(1, 4), k(1, 12), k(1, 13), k(3, 14), k(3, 15), k(11, 22), k(12, 29)
+    )
+
+    /** تعطیلی‌های رسمیِ مذهبی به تاریخ شمسی (۱۳ و ۲۷ رجب، نیمه شعبان، ۲۱ رمضان، عید فطر و روز بعد). برای سال تازه اضافه کنید. */
+    private val religiousHolidays: Map<Int, Set<Int>> = mapOf(
+        1405 to setOf(k(10, 2), k(10, 16), k(11, 4), k(12, 9), k(12, 19), k(12, 20))
+    )
+
+    /** آیا این روز تعطیل رسمی است؟ (جمعه‌ها جدا حساب می‌شوند و اینجا نیستند) */
+    fun isHoliday(jy: Int, jm: Int, jd: Int): Boolean {
+        val key = k(jm, jd)
+        return key in solarHolidays || religiousHolidays[jy]?.contains(key) == true
+    }
+
+    /** آیا آن لحظه روزِ تعطیل است؟ (جمعه یا تعطیل رسمی) */
+    fun isOffDay(millis: Long): Boolean {
+        val cal = Calendar.getInstance().apply { timeInMillis = millis }
+        if (cal.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY) return true
+        val (jy, jm, jd) = PersianDate.jalaliOf(millis)
+        return isHoliday(jy, jm, jd)
+    }
+
+    /** نشانهٔ نوع مناسبت: 🕌 مذهبی، 🇮🇷 ملی (اگر هر دو بود هر دو) */
+    fun iconFor(jy: Int, jm: Int, jd: Int): String {
+        val key = k(jm, jd)
+        val rel = religious[jy]?.get(key).orEmpty().isNotEmpty()
+        val nat = solar[key].orEmpty().isNotEmpty()
+        return (if (rel) "🕌" else "") + (if (nat) "🇮🇷" else "")
+    }
+
     /** مناسبت‌های یک روزِ شمسی: اول مذهبی، بعد ملی */
     fun forDay(jy: Int, jm: Int, jd: Int): List<String> {
         val key = k(jm, jd)
@@ -102,21 +134,34 @@ object Occasions {
      * متن زیر «صبح بخیر»: مناسبت‌های امروز؛ اگر امروز مناسبتی نبود، نزدیک‌ترین مناسبتِ ۹۰ روز آینده («فردا: …» یا «۳ روز دیگر: …»).
      * اگر هیچ‌کدام نبود، متن خالی برمی‌گردد.
      */
-    fun describe(millis: Long): String {
+    fun describe(millis: Long): String = describeDay(millis).text
+
+    /** متن زیر «صبح بخیر» به‌همراه اینکه روزِ نشان‌داده‌شده تعطیل رسمی است یا نه (برای قرمزشدن) */
+    class Shown(
+        val text: String, val holiday: Boolean,
+        /** چند روز تا مناسبت (۰ = امروز) */ val days: Int = 0,
+        /** فقط نام مناسبت، بدون «فردا/N روز دیگر» */ val plain: String = "",
+        /** برچسب شمارش معکوس: «فردا» یا «۳ روز مانده»؛ برای امروز خالی */ val chip: String = "",
+        /** 🕌 مذهبی / 🇮🇷 ملی */ val icon: String = ""
+    )
+
+    fun describeDay(millis: Long): Shown {
         val cal = Calendar.getInstance().apply { timeInMillis = millis }
         for (i in 0..90) {
             val (jy, jm, jd) = PersianDate.jalaliOf(cal.timeInMillis)
             val list = forDay(jy, jm, jd)
             if (list.isNotEmpty()) {
                 val text = list.joinToString(" ، ")
-                return when (i) {
+                val shown = when (i) {
                     0 -> text
                     1 -> "فردا: $text"
                     else -> fa(i) + " روز دیگر: " + text
                 }
+                val chip = when (i) { 0 -> ""; 1 -> "فردا"; else -> fa(i) + " روز مانده" }
+                return Shown(shown, isHoliday(jy, jm, jd), i, text, chip, iconFor(jy, jm, jd))
             }
             cal.add(Calendar.DAY_OF_YEAR, 1)
         }
-        return ""
+        return Shown("", false)
     }
 }
