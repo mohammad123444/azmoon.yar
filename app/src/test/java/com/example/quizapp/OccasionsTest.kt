@@ -29,6 +29,19 @@ class OccasionsTest {
         check("Yalda not holiday", !Occasions.isHoliday(1405, 9, 30))
         check("shown holiday flag", Occasions.describeDay(millis(2027, 2, 11)).holiday)
         check("shown non-holiday flag", !Occasions.describeDay(millis(2026, 12, 10)).holiday)
+        // جمعه و تعطیل رسمی روز تعطیل‌اند؛ یک سه‌شنبهٔ عادی (۲۲ دی ۱۴۰۵) نه
+        check("friday off", Occasions.isOffDay(millis(2026, 12, 11)))
+        check("22 Bahman off", Occasions.isOffDay(millis(2027, 2, 11)))
+        check("plain weekday not off", !Occasions.isOffDay(millis(2027, 1, 12)))
+        // برچسب شمارش معکوس و نام بدون پیشوند
+        val up = Occasions.describeDay(millis(2026, 12, 10))   // ۱۹ آذر ← فردا ولادت امام محمد باقر (ع)
+        check("tomorrow chip", up.days == 1 && up.chip == "فردا" && up.plain.contains("باقر") && !up.plain.contains("فردا"))
+        val now = Occasions.describeDay(millis(2027, 2, 11))
+        check("today has no chip", now.days == 0 && now.chip.isEmpty() && now.plain.contains("پیروزی انقلاب"))
+        // نشانهٔ نوع مناسبت
+        check("religious icon", Occasions.iconFor(1405, 10, 2) == "🕌")
+        check("national icon", Occasions.iconFor(1405, 11, 22) == "🇮🇷")
+        check("no occasion no icon", Occasions.iconFor(1405, 9, 21).isEmpty())
         Chk.assertNone()
     }
 }

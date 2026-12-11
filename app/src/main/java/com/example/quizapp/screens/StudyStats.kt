@@ -131,7 +131,14 @@ fun StudyStatsCard() {
     val numericDate = remember { com.example.quizapp.PersianDate.format(System.currentTimeMillis()) }
     val cs = MaterialTheme.colorScheme
     val darkMode = cs.surface.luminance() < 0.5f
-    val heroColors = if (darkMode) listOf(Color(0xFF0B3B2E), Color(0xFF136B4F)) else listOf(GreenDark, GreenPrimary)
+    val offDay = remember { com.example.quizapp.Occasions.isOffDay(System.currentTimeMillis()) }
+    // روز تعطیل: کارت از سبز به قرمز شرابی می‌رود تا بدون خواندن متن هم معلوم باشد
+    val heroColors = when {
+        offDay && darkMode -> listOf(Color(0xFF0B3B2E), Color(0xFF6E1A27))
+        offDay -> listOf(GreenDark, Color(0xFF9B2335))
+        darkMode -> listOf(Color(0xFF0B3B2E), Color(0xFF136B4F))
+        else -> listOf(GreenDark, GreenPrimary)
+    }
     val greeting = when {
         hour < 5 -> "شب بخیر"
         hour < 12 -> "صبح بخیر"
@@ -155,23 +162,63 @@ fun StudyStatsCard() {
             Spacer(Modifier.height(2.dp))
             Text(
                 date.weekday + "\u00A0\u00A0\u00A0\u00A0\u00A0" + numericDate,
-                color = onHero.copy(alpha = 0.9f), fontSize = Ds.fsSmall, maxLines = 1
+                // امروز تعطیل (جمعه یا مناسبت رسمی): روز و تاریخ قرمز روشن
+                color = if (offDay) Color(0xFFFFB4AB) else onHero.copy(alpha = 0.9f),
+                fontWeight = if (offDay) FontWeight.Bold else FontWeight.Normal,
+                fontSize = Ds.fsSmall, maxLines = 1
             )
             if (occasion.isNotBlank()) {
-                Spacer(Modifier.height(Ds.spaceSm))
-                // روز تعطیل: متن قرمز روی یک نوار روشن (روی سبز تیره خوانا بماند)
-                val holidayRed = Color(0xFFC62828)
-                Text(
-                    "📅 " + occasion,
-                    color = if (shown.holiday) holidayRed else onHero,
-                    fontSize = Ds.fsBody,
-                    fontWeight = if (shown.holiday) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = if (shown.holiday)
-                        Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.95f)).padding(horizontal = 10.dp, vertical = 4.dp)
-                    else Modifier
-                )
+                // ظاهر شدن نرم مناسبت هنگام باز شدن صفحه (محو + باز شدن آهسته از بالا)
+                var visible by remember { mutableStateOf(false) }
+                androidx.compose.runtime.LaunchedEffect(Unit) { visible = true }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = visible,
+                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(600)) +
+                        androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(450))
+                ) {
+                    Column {
+                        Spacer(Modifier.height(Ds.spaceSm))
+                        val today = shown.days == 0
+                        // مناسبت امروز درشت؛ مناسبت‌های آینده کوچک‌تر و کم‌رنگ‌تر با برچسب شمارش معکوس
+                        val barColor = when {
+                            !shown.holiday -> Color.Transparent
+                            offDay -> Color.White.copy(alpha = 0.18f)   // کارت خودش قرمز است
+                            else -> Color(0xFFC62828)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(barColor)
+                                .padding(horizontal = if (shown.holiday) 10.dp else 0.dp, vertical = if (shown.holiday) 6.dp else 0.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (shown.holiday) {
+                                OccasionChip("تعطیل", Color.White, Color(0xFFC62828))
+                                Spacer(Modifier.width(6.dp))
+                            }
+                            if (!today) {
+                                OccasionChip(shown.chip, Color.White.copy(alpha = 0.22f), Color.White)
+                                Spacer(Modifier.width(6.dp))
+                            }
+                            Text(
+                                shown.icon.ifBlank { "📅" } + " " + shown.plain,
+                                color = if (today) onHero else onHero.copy(alpha = 0.85f),
+                                fontSize = if (today) Ds.fsBody else Ds.fsSmall,
+                                fontWeight = if (today || shown.holiday) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+/** برچسب کوچک گردِ داخل کارت «صبح بخیر» («تعطیل»، «فردا»، «۳ روز مانده») */
+@Composable
+private fun OccasionChip(text: String, bg: Color, fg: Color) {
+    Text(
+        text, color = fg, fontSize = Ds.fsSmall, fontWeight = FontWeight.Bold, maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(bg).padding(horizontal = 8.dp, vertical = 2.dp)
+    )
 }
